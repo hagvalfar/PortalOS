@@ -89,6 +89,55 @@ std::string get_wifi_status_text() {
   return "Disconnected";
 }
 
+std::string get_local_ip_address() {
+  std::string out = run_capture(
+      "ip -4 -o addr show scope global 2>/dev/null | awk '{print $4}' | cut -d/ -f1 | head -n 1");
+  while (!out.empty() && (out.back() == '\n' || out.back() == '\r' || out.back() == ' ')) {
+    out.pop_back();
+  }
+  if (!out.empty()) return out;
+
+  out = run_capture("hostname -I 2>/dev/null | awk '{print $1}'");
+  while (!out.empty() && (out.back() == '\n' || out.back() == '\r' || out.back() == ' ')) {
+    out.pop_back();
+  }
+  return out.empty() ? "Not connected" : out;
+}
+
+std::string get_mac_address() {
+  namespace fs = std::filesystem;
+  std::error_code ec;
+  const fs::path net_dir("/sys/class/net");
+  if (!fs::exists(net_dir, ec)) return "Unavailable";
+
+  auto read_mac = [&](const fs::path& iface) -> std::string {
+    std::ifstream in(iface / "address");
+    std::string mac;
+    if (in.is_open() && std::getline(in, mac)) {
+      while (!mac.empty() && (mac.back() == '\n' || mac.back() == '\r')) mac.pop_back();
+      if (!mac.empty() && mac != "00:00:00:00:00:00") return mac;
+    }
+    return {};
+  };
+
+  // Prefer wireless interfaces first (wlan0, wlp*, etc.)
+  for (const auto& entry : fs::directory_iterator(net_dir, ec)) {
+    const std::string name = entry.path().filename().string();
+    if (name == "lo") continue;
+    if (name.rfind("wl", 0) == 0) {
+      const std::string mac = read_mac(entry.path());
+      if (!mac.empty()) return mac;
+    }
+  }
+  for (const auto& entry : fs::directory_iterator(net_dir, ec)) {
+    const std::string name = entry.path().filename().string();
+    if (name == "lo") continue;
+    const std::string mac = read_mac(entry.path());
+    if (!mac.empty()) return mac;
+  }
+  return "Unavailable";
+}
+
 std::vector<WifiNetwork> scan_wifi_networks() {
   std::vector<WifiNetwork> list;
   if (has_cmd("nmcli")) {

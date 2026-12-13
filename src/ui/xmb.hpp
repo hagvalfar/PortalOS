@@ -45,6 +45,7 @@ enum class AppScreen {
   WifiSettingsView,
   BluetoothSettingsView,
   UpdateSettingsView,
+  SystemInfoView,
   Gameboot,
 };
 
@@ -112,6 +113,10 @@ class XmbApp {
 
   UpdateInfo update_info_;
   int update_cursor_ = 0;
+
+  std::string sysinfo_ip_;
+  std::string sysinfo_mac_;
+  std::string sysinfo_storage_;
 
   // First-run Setup Wizard state
   int setup_step_ = 0;

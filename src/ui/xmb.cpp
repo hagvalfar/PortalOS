@@ -1037,6 +1037,14 @@ XmbUpdateResult XmbApp::update(float dt, const InputState& input) {
     return res;
   }
 
+  if (screen_ == AppScreen::SystemInfoView) {
+    if (input.is_pressed(Action::Cancel) || input.is_pressed(Action::Confirm)) {
+      play_sfx(sfx_back_);
+      screen_ = AppScreen::MainXmb;
+    }
+    return res;
+  }
+
   if (screen_ == AppScreen::UpdateSettingsView) {
     if (input.is_pressed(Action::Cancel)) {
       play_sfx(sfx_back_);
@@ -1317,7 +1325,21 @@ XmbUpdateResult XmbApp::update(float dt, const InputState& input) {
           reload_libraries();
           show_toast("Bibliotheken / Libraries refreshed");
         } else {
-          show_toast("PortalOS 0.1.0 • Allwinner A523 / Mali-G57");
+          sysinfo_ip_ = get_local_ip_address();
+          sysinfo_mac_ = get_mac_address();
+          wifi_status_ = get_wifi_status_text();
+          std::error_code ec;
+          const auto sp = std::filesystem::space(cfg_.data_root, ec);
+          if (!ec && sp.capacity > 0) {
+            const double free_gb = static_cast<double>(sp.available) / (1024.0 * 1024.0 * 1024.0);
+            const double total_gb = static_cast<double>(sp.capacity) / (1024.0 * 1024.0 * 1024.0);
+            char sbuf[48];
+            std::snprintf(sbuf, sizeof(sbuf), "%.1f GB free / %.1f GB", free_gb, total_gb);
+            sysinfo_storage_ = sbuf;
+          } else {
+            sysinfo_storage_ = "Unknown";
+          }
+          screen_ = AppScreen::SystemInfoView;
         }
         break;
       case XmbCategory::Photo:
@@ -1807,6 +1829,28 @@ void XmbApp::render(Renderer& r) {
       }
       r.draw_text(bt_list_[i].name + (bt_list_[i].connected ? "  [CONNECTED]" : ""), 188.0f,
                   ry + 4.0f, 20, {1.0f, 1.0f, 1.0f, 1.0f});
+    }
+    return;
+  }
+
+  if (screen_ == AppScreen::SystemInfoView) {
+    r.draw_rounded_rect(180.0f, 120.0f, 920.0f, 440.0f, 18.0f, {0.05f, 0.09f, 0.17f, 0.88f});
+    r.draw_rounded_rect_outline(180.0f, 120.0f, 920.0f, 440.0f, 18.0f, 1.5f,
+                                {0.45f, 0.80f, 1.0f, 0.65f});
+    r.draw_text(tr(cfg_.language, "set.sysinfo"), 220.0f, 150.0f, 24, {1.0f, 1.0f, 1.0f, 1.0f});
+
+    const std::array<std::pair<std::string, std::string>, 6> rows = {{
+        {"System Software", std::string("PortalOS v") + kPortalOsVersion},
+        {"Hardware", "Trimui Smart Pro S (TG5050) • A523 / Mali-G57"},
+        {"MAC Address", sysinfo_mac_},
+        {"IP Address", sysinfo_ip_},
+        {"Wi-Fi", wifi_status_},
+        {"Storage", sysinfo_storage_},
+    }};
+    for (int i = 0; i < 6; ++i) {
+      const float ry = 216.0f + i * 50.0f;
+      r.draw_text(rows[i].first, 220.0f, ry, 19, {0.68f, 0.88f, 1.0f, 0.95f});
+      r.draw_text(rows[i].second, 1060.0f, ry, 19, {0.96f, 0.98f, 1.0f, 0.95f}, false, true);
     }
     return;
   }

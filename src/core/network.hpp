@@ -32,6 +32,8 @@ struct UpdateInfo {
 };
 
 std::string get_wifi_status_text();
+std::string get_local_ip_address();
+std::string get_mac_address();
 std::vector<WifiNetwork> scan_wifi_networks();
 bool connect_wifi(const std::string& ssid, const std::string& password, std::string& out_msg);
 
