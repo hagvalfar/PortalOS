@@ -34,6 +34,39 @@ std::string shell_quote(const std::string& s) {
   return out;
 }
 
+std::string fit_text(Renderer& r, const std::string& text, int size_px, float max_w) {
+  if (r.measure_text_width(text, size_px) <= static_cast<int>(max_w)) return text;
+  std::string out = text;
+  while (out.size() > 3 &&
+         r.measure_text_width(out + "...", size_px) > static_cast<int>(max_w)) {
+    out.pop_back();
+  }
+  return out + "...";
+}
+
+void draw_ui_button(Renderer& r,
+                    float cx,
+                    float y,
+                    float w,
+                    float h,
+                    const std::string& label,
+                    bool selected,
+                    Color4 glow_col) {
+  const float x = cx - w * 0.5f;
+  if (selected) {
+    r.draw_pill_glow(x - 6.0f, y - 4.0f, w + 12.0f, h + 8.0f, 14.0f, glow_col);
+  }
+  r.draw_rounded_rect(x, y, w, h, 12.0f,
+                      selected ? Color4{0.22f, 0.52f, 0.90f, 0.92f}
+                               : Color4{0.10f, 0.18f, 0.32f, 0.85f});
+  r.draw_rounded_rect_outline(x, y, w, h, 12.0f, selected ? 2.0f : 1.2f,
+                              selected ? Color4{0.85f, 0.95f, 1.0f, 0.95f}
+                                       : Color4{0.55f, 0.78f, 1.0f, 0.55f});
+  r.draw_text(label, cx, y + (h - 22.0f) * 0.5f, 19,
+              selected ? Color4{1.0f, 1.0f, 0.78f, 1.0f} : Color4{0.92f, 0.96f, 1.0f, 0.92f},
+              true);
+}
+
 Color4 theme_glow_color(const ThemeSpec& theme, bool use_monthly, float alpha) {
   RgbColor c = theme.wave_secondary;
   if (use_monthly && theme.use_monthly_colors) {
@@ -1472,12 +1505,9 @@ void XmbApp::render(Renderer& r) {
         r.draw_text("Rescan Wi-Fi Networks", 186.0f, rescan_y + 4.0f, 20,
                     {0.85f, 0.94f, 1.0f, 1.0f});
         const float next_y = rescan_y + 56.0f;
-        if (setup_cursor_ == real_n + 1) {
-          r.draw_pill_glow(160.0f, next_y - 6.0f, 960.0f, 44.0f, 12.0f,
-                           {0.22f, 0.52f, 0.90f, 0.55f});
-        }
-        r.draw_text(std::string(tr(cfg_.language, "common.next")) + " / Skip  ->",
-                    Renderer::kWidth * 0.5f, next_y + 4.0f, 21, {1.0f, 1.0f, 0.75f, 1.0f}, true);
+        draw_ui_button(r, Renderer::kWidth * 0.5f, next_y - 2.0f, 260.0f, 44.0f,
+                       tr(cfg_.language, "common.next"), setup_cursor_ == real_n + 1,
+                       theme_glow_color(current_theme_, cfg_.monthly_colors, 0.45f));
       }
     } else if (setup_step_ == 2) {
       r.draw_text("Current Version: v" + std::string(kPortalOsVersion) +
@@ -1489,38 +1519,28 @@ void XmbApp::render(Renderer& r) {
                                         : "System is up to date!")
                                  : (update_info_.error.empty() ? "Press Confirm to check GitHub"
                                                                : update_info_.error);
-      r.draw_text(st, 160.0f, 216.0f, 20, {1.0f, 1.0f, 1.0f, 1.0f});
+      r.draw_text(fit_text(r, st, 20, 940.0f), 160.0f, 216.0f, 20, {1.0f, 1.0f, 1.0f, 1.0f});
       const float ry0 = 286.0f;
-      if (setup_cursor_ == 0) {
-        r.draw_pill_glow(160.0f, ry0 - 6.0f, 960.0f, 48.0f, 12.0f, {0.22f, 0.52f, 0.90f, 0.52f});
-      }
-      r.draw_text("Check for Updates", 190.0f, ry0 + 6.0f, 21, {1.0f, 1.0f, 1.0f, 1.0f});
+      draw_ui_button(r, 340.0f, ry0, 320.0f, 46.0f, "Check for Updates", setup_cursor_ == 0,
+                     theme_glow_color(current_theme_, cfg_.monthly_colors, 0.45f));
       if (update_info_.available) {
-        const float ry1 = 348.0f;
-        if (setup_cursor_ == 1) {
-          r.draw_pill_glow(160.0f, ry1 - 6.0f, 960.0f, 48.0f, 12.0f, {0.22f, 0.52f, 0.90f, 0.52f});
-        }
-        r.draw_text("Download & Stage Update", 190.0f, ry1 + 6.0f, 21, {1.0f, 1.0f, 0.75f, 1.0f});
+        draw_ui_button(r, 700.0f, ry0, 320.0f, 46.0f, "Download & Stage", setup_cursor_ == 1,
+                       theme_glow_color(current_theme_, cfg_.monthly_colors, 0.45f));
       }
-      const float ry_next = update_info_.available ? 416.0f : 354.0f;
       const int next_idx = update_info_.available ? 2 : 1;
-      if (setup_cursor_ == next_idx) {
-        r.draw_pill_glow(160.0f, ry_next - 6.0f, 960.0f, 48.0f, 12.0f,
-                         {0.22f, 0.52f, 0.90f, 0.55f});
-      }
-      r.draw_text(std::string(tr(cfg_.language, "common.next")) + "  ->", Renderer::kWidth * 0.5f,
-                  ry_next + 6.0f, 21, {1.0f, 1.0f, 0.75f, 1.0f}, true);
+      draw_ui_button(r, Renderer::kWidth * 0.5f, 560.0f, 240.0f, 46.0f,
+                     tr(cfg_.language, "common.next"), setup_cursor_ == next_idx,
+                     theme_glow_color(current_theme_, cfg_.monthly_colors, 0.45f));
     } else if (setup_step_ == 3) {
-      const std::array<std::pair<std::string, std::string>, 7> rows = {{
+      const std::array<std::pair<std::string, std::string>, 6> rows = {{
           {"Year / Jahr", std::to_string(setup_year_)},
           {"Month / Monat", std::to_string(setup_month_)},
           {"Day / Tag", std::to_string(setup_day_)},
           {"Hour / Stunde", std::to_string(setup_hour_)},
           {"Minute", std::to_string(setup_minute_)},
           {"Clock Format", cfg_.clock_12h ? "12h (AM/PM)" : "24h"},
-          {tr(cfg_.language, "common.next"), "->"},
       }};
-      for (int i = 0; i < 7; ++i) {
+      for (int i = 0; i < 6; ++i) {
         const float ry = 192.0f + i * 54.0f;
         const bool sel = (i == setup_cursor_);
         if (sel) {
@@ -1529,22 +1549,25 @@ void XmbApp::render(Renderer& r) {
         }
         const Color4 col = sel ? Color4{1.0f, 1.0f, 0.75f, 1.0f} : Color4{0.9f, 0.95f, 1.0f, 0.9f};
         r.draw_text(rows[i].first, 190.0f, ry + 4.0f, 20, col);
-        r.draw_text((i < 6 ? "< " : "") + rows[i].second + (i < 6 ? " >" : ""), 1090.0f, ry + 4.0f,
-                    20, col, false, true);
+        r.draw_text("< " + rows[i].second + " >", 1090.0f, ry + 4.0f, 20, col, false, true);
       }
+      draw_ui_button(r, Renderer::kWidth * 0.5f, 560.0f, 240.0f, 46.0f,
+                     tr(cfg_.language, "common.next"), setup_cursor_ == 6,
+                     theme_glow_color(current_theme_, cfg_.monthly_colors, 0.45f));
     } else if (setup_step_ == 4) {
       for (size_t i = 0; i < store_catalog_.size(); ++i) {
         const float ry = 196.0f + static_cast<float>(i) * 92.0f;
         const bool sel = (static_cast<int>(i) == setup_cursor_);
         if (sel) {
           r.draw_pill_glow(160.0f, ry - 6.0f, 960.0f, 78.0f, 14.0f,
-                           {0.22f, 0.52f, 0.90f, 0.50f});
+                           theme_glow_color(current_theme_, cfg_.monthly_colors, 0.42f));
         }
         const auto& t = store_catalog_[i];
         r.draw_rounded_rect(180.0f, ry + 6.0f, 52.0f, 52.0f, 12.0f,
                             {t.wave_secondary.r, t.wave_secondary.g, t.wave_secondary.b, 1.0f});
         r.draw_text(t.name, 250.0f, ry + 6.0f, 22, {1.0f, 1.0f, 1.0f, 1.0f});
-        r.draw_text(t.description, 250.0f, ry + 36.0f, 17, {0.82f, 0.90f, 0.98f, 0.85f});
+        r.draw_text(fit_text(r, t.description, 17, 840.0f), 250.0f, ry + 36.0f, 17,
+                    {0.82f, 0.90f, 0.98f, 0.85f});
       }
     } else if (setup_step_ == 5) {
       r.draw_text(tr(cfg_.language, "setup.step4_note"), 160.0f, 170.0f, 17,
@@ -1555,21 +1578,17 @@ void XmbApp::render(Renderer& r) {
         const bool sel = (i == setup_cursor_);
         if (sel) {
           r.draw_pill_glow(160.0f, ry - 6.0f, 960.0f, 60.0f, 12.0f,
-                           {0.22f, 0.52f, 0.90f, 0.50f});
+                           theme_glow_color(current_theme_, cfg_.monthly_colors, 0.42f));
         }
         const std::string check = setup_app_selected_[i] ? "[x]  " : "[ ]  ";
         r.draw_text(check + app_catalog_[i].name, 184.0f, ry + 4.0f, 21,
                     {1.0f, 1.0f, 1.0f, 1.0f});
-        r.draw_text(app_catalog_[i].description, 232.0f, ry + 32.0f, 16,
+        r.draw_text(fit_text(r, app_catalog_[i].description, 16, 860.0f), 232.0f, ry + 32.0f, 16,
                     {0.80f, 0.90f, 0.98f, 0.85f});
       }
-      const float next_y = 216.0f + n * 74.0f + 10.0f;
-      if (setup_cursor_ == n) {
-        r.draw_pill_glow(160.0f, next_y - 6.0f, 960.0f, 48.0f, 12.0f,
-                         {0.22f, 0.52f, 0.90f, 0.55f});
-      }
-      r.draw_text(std::string(tr(cfg_.language, "common.next")) + "  ->", Renderer::kWidth * 0.5f,
-                  next_y + 6.0f, 22, {1.0f, 1.0f, 0.75f, 1.0f}, true);
+      draw_ui_button(r, Renderer::kWidth * 0.5f, 560.0f, 260.0f, 46.0f,
+                     tr(cfg_.language, "common.next"), setup_cursor_ == n,
+                     theme_glow_color(current_theme_, cfg_.monthly_colors, 0.45f));
     } else if (setup_step_ == 6) {
       const std::array<std::pair<std::string, std::string>, 7> controls = {{
           {"D-Pad / Analog Stick", "Navigate XMB & Lists"},
@@ -1586,9 +1605,9 @@ void XmbApp::render(Renderer& r) {
         r.draw_text(controls[i].second, 1080.0f, ry, 19, {0.95f, 0.98f, 1.0f, 0.92f}, false,
                     true);
       }
-      r.draw_pill_glow(320.0f, 558.0f, 640.0f, 48.0f, 14.0f, {0.22f, 0.52f, 0.90f, 0.60f});
-      r.draw_text(tr(cfg_.language, "common.finish"), Renderer::kWidth * 0.5f, 569.0f, 21,
-                  {1.0f, 1.0f, 0.75f, 1.0f}, true);
+      draw_ui_button(r, Renderer::kWidth * 0.5f, 560.0f, 360.0f, 48.0f,
+                     tr(cfg_.language, "common.finish"), true,
+                     theme_glow_color(current_theme_, cfg_.monthly_colors, 0.50f));
     }
     return;
   }
