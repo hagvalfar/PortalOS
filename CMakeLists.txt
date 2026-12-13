@@ -29,6 +29,7 @@ target_compile_definitions(portal-core-tests PRIVATE
 )
 target_link_libraries(portal-core-tests PRIVATE portal_core)
 
+find_package(Threads REQUIRED)
 find_package(PkgConfig QUIET)
 if(PkgConfig_FOUND)
   pkg_check_modules(SDL2 QUIET sdl2)
@@ -56,6 +57,7 @@ if(SDL2_FOUND AND SDL2_TTF_FOUND AND GLESV2_FOUND)
 
   target_link_libraries(portal-xmb PRIVATE
     portal_core
+    Threads::Threads
     ${SDL2_LIBRARIES}
     ${SDL2_TTF_LIBRARIES}
     ${GLESV2_LIBRARIES}
