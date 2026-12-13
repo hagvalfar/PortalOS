@@ -11,6 +11,9 @@ Lightweight PSP-inspired XMB Linux frontend for the **Trimui Smart Pro S (`TG505
 ## Flashing & Installing on Trimui Smart Pro S (`TG5050`)
 See [docs/TSPS_SETUP.md](docs/TSPS_SETUP.md).
 
+## Creating Themes & App Store Packages
+See [docs/THEMES_AND_APPS.md](docs/THEMES_AND_APPS.md).
+
 ## Publishing OTA Updates via GitHub
 1. Create a GitHub repository (e.g. `https://github.com/<your-user>/PortalOS`).
 2. Set `update_repo=<your-user>/PortalOS` in `portal.conf` (or `src/core/config.hpp`).
