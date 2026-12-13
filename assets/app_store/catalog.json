@@ -12,6 +12,86 @@
       "exec": "PortMaster/PortMaster.sh"
     },
     {
+      "id": "CheatDownloader",
+      "name": "Cheat Downloader",
+      "author": "ExpandedPlum",
+      "version": "1.0.0",
+      "category": "ROM Management",
+      "description": "Download & manage game cheat files directly over Wi-Fi.",
+      "url": "https://github.com/ExpandedPlum/another-nextui-cheat-downloader/releases/latest/download/Another.Cheat.Downloader.pak.zip",
+      "exec": "CheatDownloader/launch.sh"
+    },
+    {
+      "id": "Audiobookshelf",
+      "name": "Audiobook Player (ABS)",
+      "author": "ExpandedPlum",
+      "version": "0.4.1",
+      "category": "Media",
+      "description": "Stream and play audiobooks from your Audiobookshelf server.",
+      "url": "https://github.com/ExpandedPlum/ABS-NextUi/releases/latest/download/Audiobookshelf.pak.zip",
+      "exec": "Audiobookshelf/launch.sh"
+    },
+    {
+      "id": "FtpServer",
+      "name": "FTP Server",
+      "author": "josegonzalez",
+      "version": "0.4.0",
+      "category": "File Management",
+      "description": "Fast FTP server to transfer ISOs, music & saves over Wi-Fi.",
+      "url": "https://github.com/josegonzalez/minui-ftpserver-pak/releases/latest/download/FTP.Server.pak.zip",
+      "exec": "FtpServer/launch.sh"
+    },
+    {
+      "id": "Grout",
+      "name": "Grout (RomM Client)",
+      "author": "rommapp",
+      "version": "5.4.1.0",
+      "category": "ROM Management",
+      "description": "Browse & download your self-hosted RomM library directly on device.",
+      "url": "https://github.com/rommapp/grout/releases/latest/download/Grout.pak.zip",
+      "exec": "Grout/launch.sh"
+    },
+    {
+      "id": "ItchIo",
+      "name": "itch.io Store",
+      "author": "carroarmato0",
+      "version": "1.1.1",
+      "category": "Games & Store",
+      "description": "Browse & download indie games and homebrew from itch.io.",
+      "url": "https://github.com/carroarmato0/NextUI-Itchio-Pak/releases/latest/download/Itch-io.pak.zip",
+      "exec": "ItchIo/launch.sh"
+    },
+    {
+      "id": "Moonlight",
+      "name": "Moonlight Streaming",
+      "author": "josegonzalez",
+      "version": "0.4.0",
+      "category": "Streaming",
+      "description": "Stream PC games to your Trimui Smart Pro S via Sunshine/GameStream.",
+      "url": "https://github.com/josegonzalez/trimui-brick-moonlight-pak/releases/latest/download/Moonlight.pak.zip",
+      "exec": "Moonlight/launch.sh"
+    },
+    {
+      "id": "Pico8",
+      "name": "PICO-8 Fantasy Console",
+      "author": "josegonzalez",
+      "version": "0.13.0",
+      "category": "Emulation",
+      "description": "Run PICO-8 carts & Splore on your handheld (requires PICO-8 binary).",
+      "url": "https://github.com/josegonzalez/minui-pico-8-pak/releases/latest/download/PICO.pak.zip",
+      "exec": "Pico8/launch.sh"
+    },
+    {
+      "id": "PocketController",
+      "name": "Pocket Controller",
+      "author": "fnune",
+      "version": "0.3.0",
+      "category": "Tools",
+      "description": "Use your handheld as a wireless/USB gamepad for your PC.",
+      "url": "https://github.com/fnune/pocket-controller/releases/latest/download/PocketController-trimui-stock.zip",
+      "exec": "PocketController/launch.sh"
+    },
+    {
       "id": "HttpFilebrowser",
       "name": "HTTP File Browser",
       "author": "josegonzalez",

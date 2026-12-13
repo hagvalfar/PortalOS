@@ -261,10 +261,10 @@ bool install_app_from_catalog(const AppEntry& app, const std::string& data_root)
     if (std::system(uz.c_str()) != 0) {
       return false;
     }
-    // Flatten single nested *.pak directory if present (e.g. from NextUI pak.zip archives)
+    // Flatten single nested folder containing launch.sh (e.g. *.pak or PocketController/)
     if (app.id != "PortMaster" && !fs::exists(app_dir / "launch.sh", ec)) {
       for (const auto& entry : fs::directory_iterator(app_dir, ec)) {
-        if (entry.is_directory(ec) && entry.path().extension() == ".pak") {
+        if (entry.is_directory(ec) && fs::exists(entry.path() / "launch.sh", ec)) {
           for (const auto& inner : fs::directory_iterator(entry.path(), ec)) {
             fs::rename(inner.path(), app_dir / inner.path().filename(), ec);
           }
