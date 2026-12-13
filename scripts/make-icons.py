@@ -141,6 +141,32 @@ def make_sub_app_store(out_path: Path) -> None:
     finish_icon(img, out_path)
 
 
+def make_status_wifi(out_path: Path) -> None:
+    img = Image.new("RGBA", (S, S), TRANSPARENT)
+    d = ImageDraw.Draw(img)
+    cx, cy = S // 2, 376
+    for r in (250, 175, 100):
+        d.arc([cx - r, cy - r, cx + r, cy + r], start=225, end=315, fill=W, width=32)
+    d.ellipse([cx - 28, cy - 28, cx + 28, cy + 28], fill=W)
+    finish_icon(img, out_path)
+
+
+def make_status_bt(out_path: Path) -> None:
+    img = Image.new("RGBA", (S, S), TRANSPARENT)
+    d = ImageDraw.Draw(img)
+    cx = S // 2
+    pts = [
+        (cx - 84, 174),
+        (cx + 88, 332),
+        (cx, 412),
+        (cx, 100),
+        (cx + 88, 180),
+        (cx - 84, 338),
+    ]
+    d.line(pts, fill=W, width=30, joint="curve")
+    finish_icon(img, out_path)
+
+
 if __name__ == "__main__":
     root = Path(__file__).resolve().parent.parent / "assets" / "icons"
     make_gear(root / "cat_settings.png")
@@ -154,4 +180,6 @@ if __name__ == "__main__":
     make_sub_app(root / "sub_app.png")
     make_sub_theme_store(root / "sub_theme_store.png")
     make_sub_app_store(root / "sub_app_store.png")
-    print(f"Updated gear, store bag, and 9 submenu icons in {root}")
+    make_status_wifi(root / "status_wifi.png")
+    make_status_bt(root / "status_bt.png")
+    print(f"Updated gear, store bag, status wifi/bt, and 9 submenu icons in {root}")

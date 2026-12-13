@@ -34,6 +34,20 @@ std::string shell_quote(const std::string& s) {
   return out;
 }
 
+Color4 theme_glow_color(const ThemeSpec& theme, bool use_monthly, float alpha) {
+  RgbColor c = theme.wave_secondary;
+  if (use_monthly && theme.use_monthly_colors) {
+    std::time_t now = std::time(nullptr);
+    std::tm tm_now{};
+    localtime_r(&now, &tm_now);
+    const int m = std::clamp(tm_now.tm_mon, 0, 11);
+    c = theme.monthly_colors[m];
+  }
+  // Slightly lift toward white so the translucent glow blends cleanly with the wave
+  return {std::min(1.0f, c.r * 0.75f + 0.25f), std::min(1.0f, c.g * 0.75f + 0.25f),
+          std::min(1.0f, c.b * 0.75f + 0.25f), alpha};
+}
+
 std::string format_size_mb(uint64_t bytes) {
   const double mb = static_cast<double>(bytes) / (1024.0 * 1024.0);
   char buf[32];
@@ -1617,16 +1631,16 @@ void XmbApp::render(Renderer& r) {
   const char* bat_icon = (bat > 65) ? "status_bat_full.png"
                                     : (bat > 25 ? "status_bat_med.png" : "status_bat_low.png");
   if (GLuint t = r.load_image_texture(cfg_.assets_root + "/icons/" + bat_icon)) {
-    r.draw_texture(t, rx - 36.0f, 22.0f, 36.0f, 22.0f, 0.92f);
-    rx -= 46.0f;
+    r.draw_texture(t, rx - 32.0f, 23.0f, 32.0f, 20.0f, 0.92f);
+    rx -= 42.0f;
   }
   if (GLuint t = r.load_image_texture(cfg_.assets_root + "/icons/status_bt.png")) {
-    r.draw_texture(t, rx - 22.0f, 22.0f, 22.0f, 22.0f, 0.90f);
-    rx -= 30.0f;
+    r.draw_texture(t, rx - 18.0f, 24.0f, 18.0f, 18.0f, 0.90f);
+    rx -= 26.0f;
   }
   if (GLuint t = r.load_image_texture(cfg_.assets_root + "/icons/status_wifi.png")) {
-    r.draw_texture(t, rx - 22.0f, 22.0f, 22.0f, 22.0f, 0.90f);
-    rx -= 34.0f;
+    r.draw_texture(t, rx - 18.0f, 24.0f, 18.0f, 18.0f, 0.90f);
+    rx -= 28.0f;
   }
   if (cfg_.show_status_cpu) {
     r.draw_text(to_string(cfg_.cpu_profile), rx, 24.0f, 16, {0.88f, 0.94f, 1.0f, 0.85f},
@@ -1966,16 +1980,16 @@ void XmbApp::render(Renderer& r) {
     const std::string icon_path_copy = item_icon_path(cur_cat, i, is_wide);
 
     if (sel) {
+      const Color4 glow_col = theme_glow_color(current_theme_, cfg_.monthly_colors, 0.34f);
       GLuint icon_tex = icon_path_copy.empty() ? 0 : r.load_image_texture(icon_path_copy);
       if (icon_tex) {
         const float iw = is_wide ? 148.0f : 78.0f;
         const float ih = is_wide ? 84.0f : 78.0f;
         r.draw_pill_glow(anchor_x - iw * 0.5f - 8.0f, iy - 6.0f, iw + 16.0f, ih + 12.0f, 14.0f,
-                         {0.35f, 0.72f, 1.0f, 0.36f});
+                         glow_col);
         r.draw_texture(icon_tex, anchor_x - iw * 0.5f, iy, iw, ih, 1.0f);
       } else {
-        r.draw_pill_glow(anchor_x - 36.0f, iy + 6.0f, 72.0f, 44.0f, 12.0f,
-                         {0.35f, 0.72f, 1.0f, 0.35f});
+        r.draw_pill_glow(anchor_x - 36.0f, iy + 6.0f, 72.0f, 44.0f, 12.0f, glow_col);
       }
 
       // Right: xmb-menu-es-de metadata split line (x = 498px, y = 360px)
