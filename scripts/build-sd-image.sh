@@ -1,0 +1,73 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+SD_STAGE="${ROOT_DIR}/dist/PortalOS-SD"
+OUT_IMG="${ROOT_DIR}/dist/PortalOS-TG5050-SD.img"
+STOCK_BASE="${ROOT_DIR}/vendor/tsps-stock/trimui_smartpro_S_tg5050_sd_base_20251222.7z"
+TG_BIN="${ROOT_DIR}/build/tg5050/portal-xmb"
+
+if [[ ! -x "${TG_BIN}" ]]; then
+  echo "[PortalOS] TG5050 binary not found — running build-tg5050.sh..."
+  "${ROOT_DIR}/scripts/build-tg5050.sh"
+fi
+
+if [[ ! -f "${STOCK_BASE}" ]]; then
+  echo "[PortalOS] Stock SD base not found — running fetch-tsps-base.sh..."
+  "${ROOT_DIR}/scripts/fetch-tsps-base.sh"
+fi
+
+echo "[PortalOS] Staging SD card filesystem in ${SD_STAGE}..."
+rm -rf "${SD_STAGE}"
+mkdir -p "${SD_STAGE}"
+7z x -y -o"${SD_STAGE}" "${STOCK_BASE}" >/dev/null
+
+mkdir -p "${SD_STAGE}/PortalOS/bin" \
+         "${SD_STAGE}/Apps/PortalOS" \
+         "${SD_STAGE}/ISO" \
+         "${SD_STAGE}/PSP/GAME" \
+         "${SD_STAGE}/PSP/SAVEDATA" \
+         "${SD_STAGE}/Music" \
+         "${SD_STAGE}/Pictures" \
+         "${SD_STAGE}/Videos" \
+         "${SD_STAGE}/Themes"
+
+cp "${TG_BIN}" "${SD_STAGE}/PortalOS/bin/portal-xmb"
+chmod +x "${SD_STAGE}/PortalOS/bin/portal-xmb"
+cp -r "${ROOT_DIR}/assets" "${SD_STAGE}/PortalOS/"
+cp "${ROOT_DIR}/target/tg5050/"*.sh "${SD_STAGE}/PortalOS/"
+chmod +x "${SD_STAGE}/PortalOS/"*.sh
+cp -r "${ROOT_DIR}/target/tg5050/Apps/PortalOS/." "${SD_STAGE}/Apps/PortalOS/"
+chmod +x "${SD_STAGE}/Apps/PortalOS/launch.sh"
+cp -rn "${ROOT_DIR}/assets/themes/." "${SD_STAGE}/Themes/" 2>/dev/null || true
+
+# Compute required size (+512 MiB headroom for user games/media/cache)
+USED_MB="$(du -sm "${SD_STAGE}" | awk '{print $1}')"
+IMG_MB=$((USED_MB + 512))
+PART_OFFSET=$((1024 * 1024)) # 1 MiB alignment
+
+echo "[PortalOS] Creating ${IMG_MB} MiB FAT32 SD image at ${OUT_IMG}..."
+rm -f "${OUT_IMG}"
+truncate -s "${IMG_MB}M" "${OUT_IMG}"
+parted -s "${OUT_IMG}" mklabel msdos
+parted -s "${OUT_IMG}" mkpart primary fat32 1MiB 100%
+
+if command -v mcopy >/dev/null 2>&1 && command -v mkfs.vfat >/dev/null 2>&1; then
+  PART_LEN_SECTORS=$(( (IMG_MB * 1024 * 1024 - PART_OFFSET) / 512 ))
+  # Format partition in place using mformat/mkfs.vfat on a temporary partition file
+  PART_IMG="${ROOT_DIR}/dist/part_fat32.img"
+  rm -f "${PART_IMG}"
+  truncate -s "$((PART_LEN_SECTORS * 512))" "${PART_IMG}"
+  mkfs.vfat -F 32 -n PORTALOS "${PART_IMG}" >/dev/null
+  MTOOLS_SKIP_CHECK=1 mcopy -s -i "${PART_IMG}" "${SD_STAGE}/"* ::/
+  dd if="${PART_IMG}" of="${OUT_IMG}" bs=1M seek=1 conv=notrunc status=none
+  rm -f "${PART_IMG}"
+else
+  echo "[PortalOS] Note: 'mtools' (mcopy) not installed; skipping raw .img population."
+  echo "[PortalOS] Staged SD folder is ready at: ${SD_STAGE}"
+  echo "[PortalOS] Copy its contents to a FAT32 SD card, or install mtools and re-run."
+  exit 0
+fi
+
+echo "[PortalOS] Image ready: ${OUT_IMG}"
+ls -lh "${OUT_IMG}"

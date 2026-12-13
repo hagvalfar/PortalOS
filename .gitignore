@@ -1,4 +1,5 @@
 build/
+dist/
 vendor/
 portal_data/
 *.iso
