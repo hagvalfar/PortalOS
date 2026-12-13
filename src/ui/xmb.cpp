@@ -1658,12 +1658,12 @@ void XmbApp::render(Renderer& r) {
     rx -= 42.0f;
   }
   if (GLuint t = r.load_image_texture(cfg_.assets_root + "/icons/status_bt.png")) {
-    r.draw_texture(t, rx - 18.0f, 24.0f, 18.0f, 18.0f, 0.90f);
-    rx -= 26.0f;
+    r.draw_texture(t, rx - 22.0f, 22.0f, 22.0f, 22.0f, 0.90f);
+    rx -= 30.0f;
   }
   if (GLuint t = r.load_image_texture(cfg_.assets_root + "/icons/status_wifi.png")) {
-    r.draw_texture(t, rx - 18.0f, 24.0f, 18.0f, 18.0f, 0.90f);
-    rx -= 28.0f;
+    r.draw_texture(t, rx - 22.0f, 22.0f, 22.0f, 22.0f, 0.90f);
+    rx -= 34.0f;
   }
   if (cfg_.show_status_cpu) {
     r.draw_text(to_string(cfg_.cpu_profile), rx, 24.0f, 16, {0.88f, 0.94f, 1.0f, 0.85f},
