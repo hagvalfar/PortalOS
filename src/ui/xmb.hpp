@@ -98,6 +98,13 @@ class XmbApp {
   bool wifi_entering_pass_ = false;
   std::string wifi_target_ssid_;
   std::string wifi_password_;
+  int osk_row_ = 1;
+  int osk_col_ = 0;
+  bool osk_shift_ = false;
+  bool osk_show_pass_ = false;
+
+  void handle_wifi_osk_input(const InputState& input);
+  void render_wifi_osk(Renderer& r, float top_y) const;
 
   std::vector<BluetoothDevice> bt_list_;
   int bt_cursor_ = 0;

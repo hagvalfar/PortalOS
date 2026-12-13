@@ -11,6 +11,7 @@
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
+#include <cstring>
 #include <ctime>
 #include <filesystem>
 #include <fstream>
@@ -253,6 +254,141 @@ void XmbApp::play_sfx(void* chunk) const {
 #endif
 }
 
+void XmbApp::handle_wifi_osk_input(const InputState& input) {
+  static const char* kRowsLower[4] = {
+      "1234567890-",
+      "qwertyuiop_",
+      "asdfghjkl.@",
+      "zxcvbnm",
+  };
+  static const char* kRowsUpper[4] = {
+      "!@#$%^&*()_+",
+      "QWERTYUIOP+",
+      "ASDFGHJKL:,",
+      "ZXCVBNM",
+  };
+
+  if (!input.text_input.empty()) wifi_password_ += input.text_input;
+  if (input.backspace_pressed && !wifi_password_.empty()) wifi_password_.pop_back();
+
+  if (input.is_pressed(Action::Options)) {
+    osk_show_pass_ = !osk_show_pass_;
+    play_sfx(sfx_scroll_);
+  }
+
+  constexpr int kCols = 11;
+  if (input.is_pressed(Action::Up)) {
+    osk_row_ = (osk_row_ - 1 + 4) % 4;
+    play_sfx(sfx_scroll_);
+  }
+  if (input.is_pressed(Action::Down)) {
+    osk_row_ = (osk_row_ + 1) % 4;
+    play_sfx(sfx_scroll_);
+  }
+  if (input.is_pressed(Action::Left)) {
+    osk_col_ = (osk_col_ - 1 + kCols) % kCols;
+    play_sfx(sfx_scroll_);
+  }
+  if (input.is_pressed(Action::Right)) {
+    osk_col_ = (osk_col_ + 1) % kCols;
+    play_sfx(sfx_scroll_);
+  }
+
+  if (input.is_pressed(Action::Cancel)) {
+    wifi_entering_pass_ = false;
+    play_sfx(sfx_back_);
+    return;
+  }
+
+  if (input.is_pressed(Action::Confirm)) {
+    if (osk_row_ == 3 && osk_col_ >= 7) {
+      if (osk_col_ == 7) {
+        osk_shift_ = !osk_shift_;
+        play_sfx(sfx_scroll_);
+      } else if (osk_col_ == 8) {
+        wifi_password_.push_back(' ');
+        play_sfx(sfx_select_);
+      } else if (osk_col_ == 9) {
+        if (!wifi_password_.empty()) wifi_password_.pop_back();
+        play_sfx(sfx_back_);
+      } else if (osk_col_ == 10) {
+        std::string msg;
+        if (connect_wifi(wifi_target_ssid_, wifi_password_, msg)) {
+          wifi_status_ = msg;
+          wifi_list_ = scan_wifi_networks();
+        }
+        show_toast(msg);
+        wifi_entering_pass_ = false;
+        play_sfx(sfx_select_);
+      }
+      return;
+    }
+
+    const char* row_str = osk_shift_ ? kRowsUpper[osk_row_] : kRowsLower[osk_row_];
+    const int len = static_cast<int>(std::strlen(row_str));
+    if (osk_col_ < len) {
+      wifi_password_.push_back(row_str[osk_col_]);
+      play_sfx(sfx_select_);
+    }
+  }
+}
+
+void XmbApp::render_wifi_osk(Renderer& r, float top_y) const {
+  static const char* kRowsLower[4] = {
+      "1234567890-",
+      "qwertyuiop_",
+      "asdfghjkl.@",
+      "zxcvbnm",
+  };
+  static const char* kRowsUpper[4] = {
+      "!@#$%^&*()_",
+      "QWERTYUIOP+",
+      "ASDFGHJKL:,",
+      "ZXCVBNM",
+  };
+
+  r.draw_text("Password: " + wifi_target_ssid_, 180.0f, top_y, 20, {1.0f, 1.0f, 1.0f, 1.0f});
+  r.draw_rounded_rect(180.0f, top_y + 34.0f, 920.0f, 46.0f, 12.0f, {0.10f, 0.22f, 0.42f, 0.92f});
+  const std::string shown =
+      osk_show_pass_ ? wifi_password_ : std::string(wifi_password_.size(), '*');
+  r.draw_text(shown + "_", 198.0f, top_y + 44.0f, 22, {1.0f, 1.0f, 0.75f, 1.0f});
+
+  const float grid_x = 180.0f;
+  const float grid_y = top_y + 98.0f;
+  const float key_w = 78.0f;
+  const float key_h = 52.0f;
+  const float gap = 6.0f;
+
+  for (int row = 0; row < 4; ++row) {
+    const char* row_str = osk_shift_ ? kRowsUpper[row] : kRowsLower[row];
+    for (int col = 0; col < 11; ++col) {
+      const float kx = grid_x + col * (key_w + gap);
+      const float ky = grid_y + row * (key_h + gap);
+      const bool sel = (row == osk_row_ && col == osk_col_);
+
+      std::string label;
+      if (row == 3 && col == 7) label = osk_shift_ ? "ABC" : "abc";
+      else if (row == 3 && col == 8) label = "SPC";
+      else if (row == 3 && col == 9) label = "DEL";
+      else if (row == 3 && col == 10) label = "OK";
+      else if (col < static_cast<int>(std::strlen(row_str))) label = std::string(1, row_str[col]);
+
+      r.draw_rounded_rect(kx, ky, key_w, key_h, 10.0f,
+                          sel ? Color4{0.25f, 0.58f, 0.96f, 0.95f}
+                              : Color4{0.10f, 0.18f, 0.32f, 0.85f});
+      if (sel) {
+        r.draw_rounded_rect_outline(kx, ky, key_w, key_h, 10.0f, 2.0f,
+                                    {0.80f, 0.94f, 1.0f, 0.95f});
+      }
+      r.draw_text(label, kx + key_w * 0.5f, ky + 13.0f, 19,
+                  sel ? Color4{1.0f, 1.0f, 0.75f, 1.0f} : Color4{0.95f, 0.98f, 1.0f, 0.95f},
+                  true);
+    }
+  }
+  r.draw_text("Triangle/T: Show/Hide  •  Confirm: Key  •  OK: Connect", 180.0f,
+              grid_y + 4 * (key_h + gap) + 10.0f, 16, {0.78f, 0.90f, 1.0f, 0.86f});
+}
+
 void XmbApp::show_toast(const std::string& msg) {
   toast_msg_ = msg;
   toast_timer_ = 2.8f;
@@ -442,21 +578,7 @@ XmbUpdateResult XmbApp::update(float dt, const InputState& input) {
 
   if (screen_ == AppScreen::SetupWizard) {
     if (wifi_entering_pass_) {
-      if (!input.text_input.empty()) wifi_password_ += input.text_input;
-      if (input.backspace_pressed && !wifi_password_.empty()) wifi_password_.pop_back();
-      if (input.is_pressed(Action::Cancel)) {
-        wifi_entering_pass_ = false;
-        play_sfx(sfx_back_);
-      } else if (input.is_pressed(Action::Confirm)) {
-        std::string msg;
-        if (connect_wifi(wifi_target_ssid_, wifi_password_, msg)) {
-          wifi_status_ = msg;
-          wifi_list_ = scan_wifi_networks();
-        }
-        show_toast(msg);
-        wifi_entering_pass_ = false;
-        play_sfx(sfx_select_);
-      }
+      handle_wifi_osk_input(input);
       return res;
     }
 
@@ -822,21 +944,7 @@ XmbUpdateResult XmbApp::update(float dt, const InputState& input) {
 
   if (screen_ == AppScreen::WifiSettingsView) {
     if (wifi_entering_pass_) {
-      if (!input.text_input.empty()) wifi_password_ += input.text_input;
-      if (input.backspace_pressed && !wifi_password_.empty()) wifi_password_.pop_back();
-      if (input.is_pressed(Action::Cancel)) {
-        wifi_entering_pass_ = false;
-        play_sfx(sfx_back_);
-      } else if (input.is_pressed(Action::Confirm)) {
-        std::string msg;
-        if (connect_wifi(wifi_target_ssid_, wifi_password_, msg)) {
-          wifi_status_ = msg;
-          wifi_list_ = scan_wifi_networks();
-        }
-        show_toast(msg);
-        wifi_entering_pass_ = false;
-        play_sfx(sfx_select_);
-      }
+      handle_wifi_osk_input(input);
       return res;
     }
 
@@ -1303,13 +1411,7 @@ void XmbApp::render(Renderer& r) {
     } else if (setup_step_ == 1) {
       r.draw_text("Status: " + wifi_status_, 160.0f, 170.0f, 17, {0.82f, 0.92f, 1.0f, 0.90f});
       if (wifi_entering_pass_) {
-        r.draw_text("Password for " + wifi_target_ssid_ + ":", 160.0f, 230.0f, 21,
-                    {1.0f, 1.0f, 1.0f, 1.0f});
-        r.draw_rounded_rect(160.0f, 274.0f, 960.0f, 52.0f, 12.0f, {0.10f, 0.22f, 0.42f, 0.9f});
-        r.draw_text(std::string(wifi_password_.size(), '*'), 182.0f, 286.0f, 22,
-                    {1.0f, 1.0f, 0.75f, 1.0f});
-        r.draw_text("Type password & press Enter (Esc to cancel)", 160.0f, 346.0f, 17,
-                    {0.78f, 0.90f, 1.0f, 0.85f});
+        render_wifi_osk(r, 208.0f);
       } else {
         const int n = std::min(5, static_cast<int>(wifi_list_.size()));
         for (int i = 0; i < n; ++i) {
@@ -1515,8 +1617,8 @@ void XmbApp::render(Renderer& r) {
   const char* bat_icon = (bat > 65) ? "status_bat_full.png"
                                     : (bat > 25 ? "status_bat_med.png" : "status_bat_low.png");
   if (GLuint t = r.load_image_texture(cfg_.assets_root + "/icons/" + bat_icon)) {
-    r.draw_texture(t, rx - 26.0f, 22.0f, 26.0f, 22.0f, 0.92f);
-    rx -= 36.0f;
+    r.draw_texture(t, rx - 36.0f, 22.0f, 36.0f, 22.0f, 0.92f);
+    rx -= 46.0f;
   }
   if (GLuint t = r.load_image_texture(cfg_.assets_root + "/icons/status_bt.png")) {
     r.draw_texture(t, rx - 22.0f, 22.0f, 22.0f, 22.0f, 0.90f);
@@ -1637,13 +1739,7 @@ void XmbApp::render(Renderer& r) {
     r.draw_text(wifi_status_, 180.0f, 160.0f, 17, {0.65f, 0.88f, 1.0f, 0.92f});
 
     if (wifi_entering_pass_) {
-      r.draw_text("Password for " + wifi_target_ssid_ + ":", 180.0f, 224.0f, 20,
-                  {1.0f, 1.0f, 1.0f, 1.0f});
-      r.draw_rounded_rect(180.0f, 266.0f, 920.0f, 50.0f, 12.0f, {0.10f, 0.22f, 0.42f, 0.9f});
-      r.draw_text(std::string(wifi_password_.size(), '*'), 200.0f, 278.0f, 22,
-                  {1.0f, 1.0f, 0.75f, 1.0f});
-      r.draw_text("Type password & press Enter (Esc to cancel)", 180.0f, 336.0f, 17,
-                  {0.78f, 0.90f, 1.0f, 0.85f});
+      render_wifi_osk(r, 198.0f);
     } else {
       const int n = std::min(6, static_cast<int>(wifi_list_.size()));
       for (int i = 0; i < n; ++i) {
