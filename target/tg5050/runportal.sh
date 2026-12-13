@@ -12,6 +12,27 @@ export HOME="${SDCARD}"
 export LD_LIBRARY_PATH="${PORTAL_DIR}/lib:/mnt/SDCARD/lib:/usr/trimui/lib:/lib:/usr/lib:${LD_LIBRARY_PATH:-}"
 export SDL_GAMECONTROLLERCONFIG_FILE="${SDCARD}/Emus/PPSSPP/assets/gamecontrollerdb.txt"
 
+setup_zram() {
+  if grep -q zram0 /proc/swaps 2>/dev/null; then
+    return 0
+  fi
+  modprobe zram 2>/dev/null || true
+  if [ -w /sys/block/zram0/disksize ] && [ -b /dev/zram0 ]; then
+    if [ -w /sys/block/zram0/comp_algorithm ] && [ -r /sys/block/zram0/comp_algorithm ]; then
+      if grep -q lz4 /sys/block/zram0/comp_algorithm 2>/dev/null; then
+        echo lz4 > /sys/block/zram0/comp_algorithm 2>/dev/null || true
+      elif grep -q zstd /sys/block/zram0/comp_algorithm 2>/dev/null; then
+        echo zstd > /sys/block/zram0/comp_algorithm 2>/dev/null || true
+      fi
+    fi
+    echo 536870912 > /sys/block/zram0/disksize 2>/dev/null || true
+    mkswap /dev/zram0 >/dev/null 2>&1 || true
+    swapon -p 100 /dev/zram0 2>/dev/null || true
+    sysctl -w vm.swappiness=80 >/dev/null 2>&1 || true
+  fi
+}
+
+setup_zram
 rm -f "${LAUNCH_FLAG}" "${POWER_FLAG}"
 
 EXTRA_ARGS=""
