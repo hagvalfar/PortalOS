@@ -12,6 +12,46 @@
       "exec": "PortMaster/PortMaster.sh"
     },
     {
+      "id": "HttpFilebrowser",
+      "name": "HTTP File Browser",
+      "author": "josegonzalez",
+      "version": "0.10.0",
+      "category": "File Management",
+      "description": "Manage SD card files, ISOs & SAVEDATA from any web browser over Wi-Fi.",
+      "url": "https://github.com/josegonzalez/minui-filebrowser-pak/releases/latest/download/HTTP.Filebrowser.pak.zip",
+      "exec": "HttpFilebrowser/launch.sh"
+    },
+    {
+      "id": "HttpServer",
+      "name": "Wi-Fi File Server (Dufs)",
+      "author": "josegonzalez",
+      "version": "0.11.0",
+      "category": "File Management",
+      "description": "Fast HTTP file server to upload PSP ISOs, music & videos over Wi-Fi.",
+      "url": "https://github.com/josegonzalez/minui-dufs-server-pak/releases/latest/download/HTTP.Server.pak.zip",
+      "exec": "HttpServer/launch.sh"
+    },
+    {
+      "id": "Syncthing",
+      "name": "Syncthing (Save Sync)",
+      "author": "josegonzalez",
+      "version": "0.10.0",
+      "category": "Cloud & Sync",
+      "description": "Automatically sync /PSP/SAVEDATA across your PC and handheld.",
+      "url": "https://github.com/josegonzalez/minui-syncthing-pak/releases/latest/download/Syncthing.pak.zip",
+      "exec": "Syncthing/launch.sh"
+    },
+    {
+      "id": "SshServer",
+      "name": "SSH Server (Dropbear)",
+      "author": "josegonzalez",
+      "version": "0.9.0",
+      "category": "Developer Tools",
+      "description": "Lightweight SSH server for remote terminal access to your TSPS.",
+      "url": "https://github.com/josegonzalez/minui-dropbear-server-pak/releases/latest/download/SSH.Server.pak.zip",
+      "exec": "SshServer/launch.sh"
+    },
+    {
       "id": "BootRetroArch",
       "name": "RetroArch",
       "author": "Libretro",
@@ -20,26 +60,6 @@
       "description": "Launch RetroArch for PS1, GBA, SNES & Arcade (TSPS base pack).",
       "url": "",
       "exec": "BootRetroArch/launch.sh"
-    },
-    {
-      "id": "PortalFiles",
-      "name": "Portal File Manager",
-      "author": "PortalOS Team",
-      "version": "1.0.0",
-      "category": "System",
-      "description": "Lightweight file manager for ISO, SAVEDATA, Themes & USB transfer.",
-      "url": "",
-      "exec": "PortalFiles/launch.sh"
-    },
-    {
-      "id": "AdhocServer",
-      "name": "PPSSPP Ad-Hoc Helper",
-      "author": "PortalOS Team",
-      "version": "1.0.0",
-      "category": "Network",
-      "description": "Configure local Wi-Fi Ad-Hoc multiplayer for PSP games.",
-      "url": "",
-      "exec": "AdhocServer/launch.sh"
     }
   ]
 }

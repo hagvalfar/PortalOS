@@ -1573,8 +1573,11 @@ void XmbApp::render(Renderer& r) {
       r.draw_text(tr(cfg_.language, "setup.step4_note"), 160.0f, 170.0f, 17,
                   {0.85f, 0.92f, 1.0f, 0.88f});
       const int n = static_cast<int>(app_catalog_.size());
-      for (int i = 0; i < n; ++i) {
-        const float ry = 216.0f + i * 74.0f;
+      const int max_vis = 4;
+      const int win_start = std::max(0, std::min(setup_cursor_, n - 1) - max_vis + 1);
+      const int win_end = std::min(n, win_start + max_vis);
+      for (int i = win_start; i < win_end; ++i) {
+        const float ry = 216.0f + static_cast<float>(i - win_start) * 74.0f;
         const bool sel = (i == setup_cursor_);
         if (sel) {
           r.draw_pill_glow(160.0f, ry - 6.0f, 960.0f, 60.0f, 12.0f,
@@ -1770,18 +1773,24 @@ void XmbApp::render(Renderer& r) {
     r.draw_text("T: Online-Katalog aktualisieren  •  Bestätigen: App / PortMaster installieren",
                 150.0f, 152.0f, 17, {0.65f, 0.85f, 1.0f, 0.9f});
 
-    for (size_t i = 0; i < app_catalog_.size(); ++i) {
-      const float ry = 200.0f + static_cast<float>(i) * 94.0f;
-      const bool sel = (static_cast<int>(i) == app_store_cursor_);
+    const int total_apps = static_cast<int>(app_catalog_.size());
+    const int max_vis = 4;
+    const int win_start = std::max(0, app_store_cursor_ - max_vis + 1);
+    const int win_end = std::min(total_apps, win_start + max_vis);
+    for (int i = win_start; i < win_end; ++i) {
+      const float ry = 200.0f + static_cast<float>(i - win_start) * 94.0f;
+      const bool sel = (i == app_store_cursor_);
       if (sel) {
-        r.draw_pill_glow(142.0f, ry - 6.0f, 996.0f, 82.0f, 14.0f, {0.20f, 0.48f, 0.88f, 0.50f});
+        r.draw_pill_glow(142.0f, ry - 6.0f, 996.0f, 82.0f, 14.0f,
+                         theme_glow_color(current_theme_, cfg_.monthly_colors, 0.45f));
       }
       const auto& a = app_catalog_[i];
       r.draw_rounded_rect(164.0f, ry + 8.0f, 52.0f, 52.0f, 12.0f, {0.16f, 0.46f, 0.82f, 0.92f});
       r.draw_text(a.id.substr(0, 2), 190.0f, ry + 21.0f, 20, {1.0f, 1.0f, 1.0f, 1.0f}, true);
-      r.draw_text(a.name + (a.installed ? "  [Installiert]" : "  [Verfügbar]"),
+      r.draw_text(a.name + (a.installed ? "  [Installed]" : "  [Available]"),
                   234.0f, ry + 6.0f, 22, {1.0f, 1.0f, 1.0f, 1.0f});
-      r.draw_text(a.description + "  (" + a.category + " • v" + a.version + ")",
+      r.draw_text(fit_text(r, a.description + "  (" + a.category + " • v" + a.version + ")", 17,
+                           880.0f),
                   234.0f, ry + 38.0f, 17, {0.82f, 0.90f, 0.98f, 0.85f});
     }
     return;

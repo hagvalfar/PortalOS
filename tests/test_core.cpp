@@ -215,10 +215,10 @@ void test_media_and_themes(const fs::path& tmp) {
   assert(found_theme);
 
   auto apps = portal::load_app_store_catalog(tmp.string(), repo_assets.string(), "", false);
-  assert(apps.size() >= 4);
+  assert(apps.size() >= 6);
   assert(apps[0].id == "PortMaster");
-  // Install local stub app (BootRetroArch has empty url)
-  assert(portal::install_app_from_catalog(apps[1], tmp.string()));
+  // Install local stub app (BootRetroArch is the last item with empty url)
+  assert(portal::install_app_from_catalog(apps.back(), tmp.string()));
   const auto inst_apps = portal::discover_installed_apps(tmp.string());
   assert(inst_apps.size() == 1);
   assert(inst_apps[0].id == "BootRetroArch");

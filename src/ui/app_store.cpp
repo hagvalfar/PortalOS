@@ -253,11 +253,30 @@ bool install_app_from_catalog(const AppEntry& app, const std::string& data_root)
     if (std::system(dl.c_str()) != 0) {
       return false;
     }
-    // Extract into Apps/ (PortMaster trimui.portmaster.zip extracts its PortMaster/ folder)
+    const fs::path extract_target =
+        (app.id == "PortMaster") ? apps_dir : app_dir;
+    fs::create_directories(extract_target, ec);
     const std::string uz = "unzip -oq " + shell_quote(tmp_zip.string()) + " -d " +
-                           shell_quote(apps_dir.string()) + " >/dev/null 2>&1";
+                           shell_quote(extract_target.string()) + " >/dev/null 2>&1";
     if (std::system(uz.c_str()) != 0) {
       return false;
+    }
+    // Flatten single nested *.pak directory if present (e.g. from NextUI pak.zip archives)
+    if (app.id != "PortMaster" && !fs::exists(app_dir / "launch.sh", ec)) {
+      for (const auto& entry : fs::directory_iterator(app_dir, ec)) {
+        if (entry.is_directory(ec) && entry.path().extension() == ".pak") {
+          for (const auto& inner : fs::directory_iterator(entry.path(), ec)) {
+            fs::rename(inner.path(), app_dir / inner.path().filename(), ec);
+          }
+          fs::remove_all(entry.path(), ec);
+          break;
+        }
+      }
+    }
+    const std::string chmod_cmd =
+        "chmod +x " + shell_quote((app_dir / "launch.sh").string()) + " >/dev/null 2>&1";
+    if (std::system(chmod_cmd.c_str()) != 0) {
+      // Non-fatal if launch.sh does not exist
     }
     return fs::exists(app_dir, ec);
   }
