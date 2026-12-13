@@ -84,7 +84,7 @@ struct PortalConfig {
       "https://raw.githubusercontent.com/PortalOS-Handheld/PortalOS-Themes/main/catalog.json";
   std::string app_store_url =
       "https://raw.githubusercontent.com/PortalOS-Handheld/PortalOS-Apps/main/catalog.json";
-  std::string update_repo = "PortalOS-Handheld/PortalOS";
+  std::string update_repo = "hagvalfar/PortalOS";
 };
 
 const char* to_string(Language lang);
