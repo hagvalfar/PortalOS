@@ -34,7 +34,7 @@ Designed to turn the Trimui Smart Pro S into a sleek, dedicated modern PSP & med
   - **Video:** Fullscreen playback via `mpv`.
 - **Theme Store, App Store & OTA Updates:**
   - **Theme Store:** Browse and apply wave themes (`XMB Classic Blue`, `Emerald Green`, `Sunset Orange`, `Duotone`, or custom `.ptheme` packs).
-  - **App Store:** Install **PortMaster** and homebrew apps directly to `/Apps/`.
+  - **App Store (with NextUI `.pak.zip` support):** Install **PortMaster** and GitHub-hosted utility apps directly to `/Apps/` — including **HTTP File Browser**, **Wi-Fi File Server (Dufs)**, **Syncthing (Save Sync)**, **SSH Server (Dropbear)**, and **RetroArch**.
   - **Wi-Fi, Bluetooth & OTA Updater:** Built-in Wi-Fi scanner with On-Screen Keyboard, Bluetooth audio pairing, PSP-style System Information (IP, MAC, storage), and GitHub Releases OTA update checks.
 - **First-Run Setup Wizard & Bilingual UI:**
   - Guided 7-step setup on first boot (Language with **English** default / German, Wi-Fi, OTA update check, Date/Time & 12h/24h clock, Theme, Optional Apps, and Controls overview).
