@@ -1,0 +1,99 @@
+#pragma once
+
+#include <GLES3/gl3.h>
+#include <SDL.h>
+#include <SDL_ttf.h>
+
+#include <array>
+#include <string>
+#include <unordered_map>
+
+#include "ui/theme_store.hpp"
+
+namespace portal {
+
+enum class CategoryIcon {
+  Settings = 0,
+  Photo = 1,
+  Music = 2,
+  Video = 3,
+  Game = 4,
+  Store = 5,
+  Count = 6,
+};
+
+struct Color4 {
+  float r = 1.0f;
+  float g = 1.0f;
+  float b = 1.0f;
+  float a = 1.0f;
+};
+
+struct TextTexture {
+  GLuint tex = 0;
+  int w = 0;
+  int h = 0;
+};
+
+class Renderer {
+ public:
+  static constexpr int kWidth = 1280;
+  static constexpr int kHeight = 720;
+
+  Renderer() = default;
+  ~Renderer();
+
+  bool init(const std::string& assets_root);
+  void shutdown();
+
+  void begin_frame();
+  void end_frame(SDL_Window* window);
+
+  void draw_xmb_wave(float time_sec, const ThemeSpec& theme, bool use_monthly,
+                     float intensity = 1.0f);
+  void draw_rect(float x, float y, float w, float h, Color4 color);
+  void draw_rounded_rect(float x, float y, float w, float h, float radius, Color4 color);
+  void draw_rounded_rect_outline(float x, float y, float w, float h, float radius,
+                                 float thickness, Color4 color);
+  void draw_pill_glow(float x, float y, float w, float h, float radius, Color4 color);
+  void draw_texture(GLuint tex, float x, float y, float w, float h, float alpha = 1.0f,
+                    Color4 tint = {1.0f, 1.0f, 1.0f, 1.0f});
+
+  void draw_text(const std::string& text,
+                 float x,
+                 float y,
+                 int size_px,
+                 Color4 color,
+                 bool centered = false,
+                 bool right_aligned = false);
+  int measure_text_width(const std::string& text, int size_px);
+
+  void draw_category_icon(CategoryIcon icon, float cx, float cy, float size, Color4 color);
+
+  GLuint load_image_texture(const std::string& path, int* out_w = nullptr, int* out_h = nullptr);
+
+ private:
+  GLuint quad_program_ = 0;
+  GLuint tex_program_ = 0;
+  GLuint wave_program_ = 0;
+  GLuint rounded_program_ = 0;
+  GLuint quad_vao_ = 0;
+  GLuint quad_vbo_ = 0;
+
+  std::array<GLuint, static_cast<std::size_t>(CategoryIcon::Count)> cat_icons_{};
+
+  TTF_Font* font_small_ = nullptr;
+  TTF_Font* font_med_ = nullptr;
+  TTF_Font* font_large_ = nullptr;
+  TTF_Font* font_title_ = nullptr;
+
+  std::unordered_map<std::string, TextTexture> text_cache_;
+  std::unordered_map<std::string, GLuint> image_cache_;
+
+  TTF_Font* font_for_size(int size_px) const;
+  GLuint compile_shader(GLenum type, const char* src);
+  GLuint link_program(const char* vs_src, const char* fs_src);
+  void draw_quad_internal(GLuint prog, float x, float y, float w, float h, Color4 color, GLuint tex);
+};
+
+}  // namespace portal

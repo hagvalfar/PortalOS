@@ -1,0 +1,90 @@
+#!/bin/sh
+set -u
+
+if [ "$#" -lt 1 ]; then
+  echo "Usage: $0 <path-to-iso-cso-eboot>"
+  exit 1
+fi
+
+GAME_PATH="$1"
+SDCARD="${PORTAL_SDCARD:-/mnt/SDCARD}"
+PPSSPP_DIR="${SDCARD}/Emus/PPSSPP"
+CFG_FILE="${SDCARD}/PortalOS/portal.conf"
+PPSSPP_INI="${SDCARD}/.config/ppsspp/PSP/SYSTEM/ppsspp.ini"
+
+read_conf() {
+  key="$1"
+  default="$2"
+  if [ -f "${CFG_FILE}" ]; then
+    val="$(grep -E "^${key}=" "${CFG_FILE}" | tail -n 1 | cut -d= -f2-)"
+    if [ -n "${val}" ]; then
+      printf '%s' "${val}"
+      return
+    fi
+  fi
+  printf '%s' "${default}"
+}
+
+CPU_PROFILE="$(read_conf cpu_profile Balanced)"
+FAN_MODE="$(read_conf fan_mode Auto)"
+BACKEND="$(read_conf ppsspp_backend Vulkan)"
+RES="$(read_conf ppsspp_resolution 2)"
+
+apply_cpu_cluster() {
+  gov="$1"
+  min0="$2"
+  max0="$3"
+  min4="$4"
+  max4="$5"
+  for c in 0 1 2 3; do
+    p="/sys/devices/system/cpu/cpu${c}"
+    [ -w "${p}/online" ] && echo 1 > "${p}/online" 2>/dev/null || true
+    [ -w "${p}/cpufreq/scaling_governor" ] && echo "${gov}" > "${p}/cpufreq/scaling_governor" 2>/dev/null || true
+    [ -w "${p}/cpufreq/scaling_min_freq" ] && echo "${min0}" > "${p}/cpufreq/scaling_min_freq" 2>/dev/null || true
+    [ -w "${p}/cpufreq/scaling_max_freq" ] && echo "${max0}" > "${p}/cpufreq/scaling_max_freq" 2>/dev/null || true
+  done
+  for c in 4 5 6 7; do
+    p="/sys/devices/system/cpu/cpu${c}"
+    [ -w "${p}/online" ] && echo 1 > "${p}/online" 2>/dev/null || true
+    [ -w "${p}/cpufreq/scaling_governor" ] && echo "${gov}" > "${p}/cpufreq/scaling_governor" 2>/dev/null || true
+    [ -w "${p}/cpufreq/scaling_min_freq" ] && echo "${min4}" > "${p}/cpufreq/scaling_min_freq" 2>/dev/null || true
+    [ -w "${p}/cpufreq/scaling_max_freq" ] && echo "${max4}" > "${p}/cpufreq/scaling_max_freq" 2>/dev/null || true
+  done
+}
+
+case "${CPU_PROFILE}" in
+  Powersave)   apply_cpu_cluster ondemand    408000 1128000  672000 1488000 ;;
+  Performance) apply_cpu_cluster performance 1416000 1416000 1992000 2160000 ;;
+  Max)         apply_cpu_cluster performance 1416000 1416000 2160000 2160000 ;;
+  *)           apply_cpu_cluster ondemand    672000 1416000 1200000 1992000 ;;
+esac
+
+# Optional fan control sysfs hook (varies by TG5050 kernel driver)
+for fan_pwm in /sys/class/hwmon/hwmon*/pwm1 /sys/devices/platform/*fan*/pwm1; do
+  if [ -w "${fan_pwm}" ]; then
+    case "${FAN_MODE}" in
+      Quiet)       echo 80 > "${fan_pwm}" 2>/dev/null || true ;;
+      Performance) echo 255 > "${fan_pwm}" 2>/dev/null || true ;;
+      *)           echo 150 > "${fan_pwm}" 2>/dev/null || true ;;
+    esac
+  fi
+done
+
+if [ -f "${PPSSPP_INI}" ]; then
+  if [ "${BACKEND}" = "OpenGL ES" ]; then
+    sed -i 's/^GraphicsBackend = .*/GraphicsBackend = 2 (OPENGL_ES)/' "${PPSSPP_INI}"
+  else
+    sed -i 's/^GraphicsBackend = .*/GraphicsBackend = 3 (VULKAN)/' "${PPSSPP_INI}"
+  fi
+  sed -i "s/^InternalResolution = .*/InternalResolution = ${RES}/" "${PPSSPP_INI}"
+fi
+
+cd "${PPSSPP_DIR}" || exit 1
+export HOME="${SDCARD}"
+export SDL_GAMECONTROLLERCONFIG_FILE="${PPSSPP_DIR}/assets/gamecontrollerdb.txt"
+export LD_LIBRARY_PATH="./:${SDCARD}:${SDCARD}/lib:/usr/trimui/lib:/lib:/usr/lib:${PPSSPP_DIR}"
+
+./PPSSPPSDL "${GAME_PATH}"
+
+# Restore balanced clocks when returning to XMB
+apply_cpu_cluster ondemand 672000 1416000 840000 1800000

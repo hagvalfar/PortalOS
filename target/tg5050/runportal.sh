@@ -1,0 +1,42 @@
+#!/bin/sh
+set -u
+
+SDCARD="${PORTAL_SDCARD:-/mnt/SDCARD}"
+PORTAL_DIR="${SDCARD}/PortalOS"
+BIN="${PORTAL_DIR}/bin/portal-xmb"
+ASSETS="${PORTAL_DIR}/assets"
+LAUNCH_FLAG="/tmp/portal_launch_game"
+POWER_FLAG="/tmp/portal_power_action"
+
+export HOME="${SDCARD}"
+export LD_LIBRARY_PATH="${PORTAL_DIR}/lib:/mnt/SDCARD/lib:/usr/trimui/lib:/lib:/usr/lib:${LD_LIBRARY_PATH:-}"
+export SDL_GAMECONTROLLERCONFIG_FILE="${SDCARD}/Emus/PPSSPP/assets/gamecontrollerdb.txt"
+
+rm -f "${LAUNCH_FLAG}" "${POWER_FLAG}"
+
+EXTRA_ARGS=""
+while true; do
+  "${BIN}" --data-root "${SDCARD}" --assets "${ASSETS}" --fullscreen ${EXTRA_ARGS}
+  rc=$?
+
+  # Exit code 42 signals that portal-xmb unloaded itself to free RAM for PPSSPP.
+  if [ "${rc}" -eq 42 ] && [ -f "${LAUNCH_FLAG}" ]; then
+    GAME_PATH="$(cat "${LAUNCH_FLAG}")"
+    rm -f "${LAUNCH_FLAG}"
+    sh "${PORTAL_DIR}/launch_ppsspp.sh" "${GAME_PATH}"
+    EXTRA_ARGS="--skip-coldboot"
+    continue
+  fi
+
+  if [ -f "${POWER_FLAG}" ]; then
+    ACTION="$(cat "${POWER_FLAG}")"
+    rm -f "${POWER_FLAG}"
+    case "${ACTION}" in
+      reboot) sync; reboot; exit 0 ;;
+      shutdown) sync; poweroff; exit 0 ;;
+    esac
+  fi
+
+  # Clean exit (e.g. user exited back to stock shell)
+  break
+done

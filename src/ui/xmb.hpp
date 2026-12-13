@@ -1,0 +1,173 @@
+#pragma once
+
+#include <array>
+#include <atomic>
+#include <mutex>
+#include <string>
+#include <thread>
+#include <vector>
+
+#include "core/config.hpp"
+#include "core/input.hpp"
+#include "core/network.hpp"
+#include "media/media_scanner.hpp"
+#include "media/psp_scanner.hpp"
+#include "ui/app_store.hpp"
+#include "ui/renderer.hpp"
+#include "ui/theme_store.hpp"
+#include "ui/vsh_menu.hpp"
+
+namespace portal {
+
+enum class XmbCategory : int {
+  Settings = 0,
+  Photo = 1,
+  Music = 2,
+  Video = 3,
+  Game = 4,
+  Store = 5,
+  Count = 6,
+};
+
+enum class AppScreen {
+  Coldboot,
+  SetupWizard,
+  MainXmb,
+  VshOverlay,
+  PhotoViewer,
+  MusicPlayer,
+  ThemeStoreView,
+  AppStoreView,
+  CfwSettingsView,
+  StatusBarSettingsView,
+  RgbFnSettingsView,
+  LanguageSettingsView,
+  WifiSettingsView,
+  BluetoothSettingsView,
+  UpdateSettingsView,
+  Gameboot,
+};
+
+struct XmbUpdateResult {
+  bool should_quit = false;
+  int exit_code = 0;
+  std::string status_message;
+};
+
+class XmbApp {
+ public:
+  XmbApp(PortalConfig& cfg, const std::string& config_path);
+  ~XmbApp();
+
+  void init();
+  XmbUpdateResult update(float dt, const InputState& input);
+  void render(Renderer& r);
+
+ private:
+  PortalConfig& cfg_;
+  std::string config_path_;
+  bool config_dirty_ = false;
+
+  AppScreen screen_ = AppScreen::Coldboot;
+  float time_sec_ = 0.0f;
+  float state_timer_ = 0.0f;
+
+  int active_cat_ = static_cast<int>(XmbCategory::Game);
+  float smooth_cat_ = static_cast<float>(XmbCategory::Game);
+  std::array<int, static_cast<int>(XmbCategory::Count)> item_index_{};
+  float smooth_item_ = 0.0f;
+
+  ThemeSpec current_theme_;
+  std::vector<ThemeSpec> installed_themes_;
+  std::vector<ThemeSpec> store_catalog_;
+  int store_cursor_ = 0;
+
+  std::vector<AppEntry> app_catalog_;
+  std::vector<AppEntry> installed_apps_;
+  int app_store_cursor_ = 0;
+
+  int cfw_cursor_ = 0;
+  int status_cursor_ = 0;
+  int rgb_cursor_ = 0;
+  int lang_cursor_ = 0;
+
+  // Wi-Fi, Bluetooth & Update state
+  std::vector<WifiNetwork> wifi_list_;
+  int wifi_cursor_ = 0;
+  std::string wifi_status_;
+  bool wifi_entering_pass_ = false;
+  std::string wifi_target_ssid_;
+  std::string wifi_password_;
+
+  std::vector<BluetoothDevice> bt_list_;
+  int bt_cursor_ = 0;
+  bool bt_power_ = true;
+
+  UpdateInfo update_info_;
+  int update_cursor_ = 0;
+
+  // First-run Setup Wizard state
+  int setup_step_ = 0;
+  int setup_cursor_ = 0;
+  int setup_year_ = 2026;
+  int setup_month_ = 12;
+  int setup_day_ = 13;
+  int setup_hour_ = 21;
+  int setup_minute_ = 30;
+  std::vector<bool> setup_app_selected_;
+
+  std::vector<PspGameEntry> games_;
+  std::vector<MediaEntry> photos_;
+  std::vector<MediaEntry> music_;
+  std::vector<MediaEntry> videos_;
+
+  VshMenu vsh_menu_;
+
+  // Photo viewer state
+  int photo_cursor_ = 0;
+  float photo_zoom_ = 1.0f;
+  float photo_pan_x_ = 0.0f;
+  float photo_pan_y_ = 0.0f;
+
+  // Music player state
+  int music_cursor_ = -1;
+  bool music_playing_ = false;
+  bool music_paused_ = false;
+  void* music_handle_ = nullptr;
+
+  // Pending game launch
+  std::string pending_game_path_;
+  std::string pending_game_title_;
+  std::string pending_game_icon_;
+  std::string toast_msg_;
+  float toast_timer_ = 0.0f;
+
+  void reload_libraries();
+  void start_background_scraper();
+  void stop_background_scraper();
+  void apply_active_theme();
+  void init_setup_wizard();
+  void show_toast(const std::string& msg);
+
+  std::mutex games_mutex_;
+  std::thread scrape_thread_;
+  std::atomic<bool> scrape_stop_{false};
+
+  void play_music_index(int idx);
+  void stop_music();
+  void launch_video_player(const std::string& path);
+  void trigger_gameboot(const PspGameEntry& game);
+  void play_sfx(void* chunk) const;
+
+  void* sfx_scroll_ = nullptr;
+  void* sfx_select_ = nullptr;
+  void* sfx_back_ = nullptr;
+  void* sfx_launch_ = nullptr;
+
+  int item_count_for_category(XmbCategory cat) const;
+  std::string item_label(XmbCategory cat, int idx) const;
+  std::string item_sublabel(XmbCategory cat, int idx) const;
+  std::string item_icon_path(XmbCategory cat, int idx, bool& is_wide_thumb);
+};
+
+}  // namespace portal

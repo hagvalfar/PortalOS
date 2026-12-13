@@ -1,0 +1,84 @@
+cmake_minimum_required(VERSION 3.20)
+project(PortalOS VERSION 0.1.0 LANGUAGES CXX)
+
+set(CMAKE_CXX_STANDARD 20)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_CXX_EXTENSIONS OFF)
+
+option(PORTAL_TARGET_TG5050 "Build for Trimui Smart Pro S (TG5050 / DRM-KMS)" OFF)
+
+add_library(portal_core STATIC
+  src/core/config.cpp
+  src/core/hardware.cpp
+  src/core/i18n.cpp
+  src/core/network.cpp
+  src/media/psp_scanner.cpp
+  src/media/media_scanner.cpp
+  src/ui/app_store.cpp
+  src/ui/theme_store.cpp
+)
+
+target_include_directories(portal_core PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src)
+target_compile_options(portal_core PRIVATE -Wall -Wextra -Wpedantic)
+
+add_executable(portal-core-tests
+  tests/test_core.cpp
+)
+target_compile_definitions(portal-core-tests PRIVATE
+  SOURCE_DIR_ASSETS="${CMAKE_CURRENT_SOURCE_DIR}/assets"
+)
+target_link_libraries(portal-core-tests PRIVATE portal_core)
+
+find_package(PkgConfig QUIET)
+if(PkgConfig_FOUND)
+  pkg_check_modules(SDL2 QUIET sdl2)
+  pkg_check_modules(SDL2_TTF QUIET SDL2_ttf)
+  pkg_check_modules(SDL2_IMAGE QUIET SDL2_image)
+  pkg_check_modules(SDL2_MIXER QUIET SDL2_mixer)
+  pkg_check_modules(GLESV2 QUIET glesv2)
+endif()
+
+if(SDL2_FOUND AND SDL2_TTF_FOUND AND GLESV2_FOUND)
+  add_executable(portal-xmb
+    src/main.cpp
+    src/core/input.cpp
+    src/ui/renderer.cpp
+    src/ui/vsh_menu.cpp
+    src/ui/xmb.cpp
+  )
+
+  target_include_directories(portal-xmb PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/src
+    ${SDL2_INCLUDE_DIRS}
+    ${SDL2_TTF_INCLUDE_DIRS}
+    ${GLESV2_INCLUDE_DIRS}
+  )
+
+  target_link_libraries(portal-xmb PRIVATE
+    portal_core
+    ${SDL2_LIBRARIES}
+    ${SDL2_TTF_LIBRARIES}
+    ${GLESV2_LIBRARIES}
+  )
+
+  if(SDL2_IMAGE_FOUND)
+    target_compile_definitions(portal-xmb PRIVATE PORTAL_HAS_SDL_IMAGE=1)
+    target_include_directories(portal-xmb PRIVATE ${SDL2_IMAGE_INCLUDE_DIRS})
+    target_link_libraries(portal-xmb PRIVATE ${SDL2_IMAGE_LIBRARIES})
+  endif()
+
+  if(SDL2_MIXER_FOUND)
+    target_compile_definitions(portal-xmb PRIVATE PORTAL_HAS_SDL_MIXER=1)
+    target_include_directories(portal-xmb PRIVATE ${SDL2_MIXER_INCLUDE_DIRS})
+    target_link_libraries(portal-xmb PRIVATE ${SDL2_MIXER_LIBRARIES})
+  endif()
+
+  if(PORTAL_TARGET_TG5050)
+    target_compile_definitions(portal-xmb PRIVATE PORTAL_TARGET_TG5050=1)
+  endif()
+
+  target_compile_options(portal-xmb PRIVATE -Wall -Wextra -Wpedantic)
+  message(STATUS "PortalOS: building portal-xmb GUI + portal-core-tests")
+else()
+  message(STATUS "PortalOS: SDL2/SDL2_ttf/GLESv2 dev packages not found — building portal-core-tests only")
+endif()

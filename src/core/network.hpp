@@ -1,0 +1,48 @@
+#pragma once
+
+#include <string>
+#include <vector>
+
+namespace portal {
+
+constexpr const char* kPortalOsVersion = "0.1.0";
+
+struct WifiNetwork {
+  std::string ssid;
+  int signal = 0;
+  bool secured = true;
+  bool connected = false;
+};
+
+struct BluetoothDevice {
+  std::string mac;
+  std::string name;
+  bool paired = false;
+  bool connected = false;
+};
+
+struct UpdateInfo {
+  bool checked = false;
+  bool available = false;
+  std::string current_version = kPortalOsVersion;
+  std::string latest_version;
+  std::string download_url;
+  std::string notes;
+  std::string error;
+};
+
+std::string get_wifi_status_text();
+std::vector<WifiNetwork> scan_wifi_networks();
+bool connect_wifi(const std::string& ssid, const std::string& password, std::string& out_msg);
+
+bool set_bluetooth_power(bool on);
+std::vector<BluetoothDevice> scan_bluetooth_devices();
+bool connect_bluetooth(const std::string& mac, std::string& out_msg);
+
+UpdateInfo check_github_update(const std::string& repo_slug,
+                               const std::string& current_ver = kPortalOsVersion);
+bool download_and_stage_update(const UpdateInfo& info,
+                               const std::string& data_root,
+                               std::string& out_msg);
+
+}  // namespace portal

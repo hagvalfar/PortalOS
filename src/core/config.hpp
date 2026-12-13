@@ -1,0 +1,109 @@
+#pragma once
+
+#include <string>
+
+namespace portal {
+
+enum class Language {
+  English = 0,
+  German = 1,
+};
+
+enum class CpuProfile {
+  Powersave = 0,
+  Balanced = 1,
+  Performance = 2,
+  Max = 3,
+};
+
+enum class FanMode {
+  Auto = 0,
+  Quiet = 1,
+  Performance = 2,
+};
+
+enum class PpssppBackend {
+  Vulkan = 0,
+  OpenGLES = 1,
+};
+
+enum class RgbMode {
+  Off = 0,
+  ThemeSync = 1,
+  Static = 2,
+  Pulse = 3,
+};
+
+enum class RgbColorPreset {
+  CyanBlue = 0,
+  White = 1,
+  Red = 2,
+  Green = 3,
+  Purple = 4,
+  Orange = 5,
+};
+
+enum class FnAction {
+  TogglePerformance = 0,
+  ToggleRgb = 1,
+  ToggleFanMax = 2,
+  MuteAudio = 3,
+  Disabled = 4,
+};
+
+struct PortalConfig {
+  Language language = Language::English;
+  bool setup_completed = false;
+
+  CpuProfile cpu_profile = CpuProfile::Balanced;
+  FanMode fan_mode = FanMode::Auto;
+  PpssppBackend ppsspp_backend = PpssppBackend::Vulkan;
+  int ppsspp_resolution = 2;  // 1x, 2x, 3x
+
+  RgbMode rgb_mode = RgbMode::ThemeSync;
+  RgbColorPreset rgb_color = RgbColorPreset::CyanBlue;
+  int rgb_brightness = 80;  // 20, 50, 80, 100
+  FnAction fn_action = FnAction::TogglePerformance;
+
+  bool swap_xo = false;        // false: Cross=confirm, true: Circle=confirm
+  bool skip_coldboot = false;
+  bool skip_gameboot = false;
+  bool show_pic1 = true;
+  bool monthly_colors = false;
+  bool auto_resume = false;
+  bool auto_scrape_boxart = true;
+  bool show_battery_percent = true;
+  bool clock_12h = false;
+  bool show_status_cpu = false;
+
+  std::string active_theme = "default";
+  std::string custom_wallpaper;
+  std::string data_root = "./portal_data";
+  std::string assets_root = "./assets";
+  std::string theme_store_url =
+      "https://raw.githubusercontent.com/PortalOS-Handheld/PortalOS-Themes/main/catalog.json";
+  std::string app_store_url =
+      "https://raw.githubusercontent.com/PortalOS-Handheld/PortalOS-Apps/main/catalog.json";
+  std::string update_repo = "PortalOS-Handheld/PortalOS";
+};
+
+const char* to_string(Language lang);
+const char* to_string(CpuProfile profile);
+const char* to_string(FanMode mode);
+const char* to_string(PpssppBackend backend);
+const char* to_string(RgbMode mode);
+const char* to_string(RgbColorPreset color);
+const char* to_string(FnAction action);
+
+Language language_from_string(const std::string& s);
+CpuProfile cpu_profile_from_string(const std::string& s);
+FanMode fan_mode_from_string(const std::string& s);
+PpssppBackend ppsspp_backend_from_string(const std::string& s);
+RgbMode rgb_mode_from_string(const std::string& s);
+RgbColorPreset rgb_color_from_string(const std::string& s);
+FnAction fn_action_from_string(const std::string& s);
+
+bool load_config(const std::string& path, PortalConfig& out);
+bool save_config(const std::string& path, const PortalConfig& cfg);
+
+}  // namespace portal

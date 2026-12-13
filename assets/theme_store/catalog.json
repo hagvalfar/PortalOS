@@ -1,0 +1,57 @@
+{
+  "catalog_version": 1,
+  "themes": [
+    {
+      "id": "default",
+      "name": "XMB Classic Blue",
+      "author": "PortalOS / xmb-menu-es-de",
+      "version": "1.1.0",
+      "description": "Das ikonische PSP-Blau (#0012BD -> #2FE0FE).",
+      "wave_primary": [0, 18, 189],
+      "wave_secondary": [47, 224, 254],
+      "accent_color": [120, 224, 255],
+      "text_color": [248, 250, 255],
+      "wave_speed": 1.0,
+      "url": ""
+    },
+    {
+      "id": "xmb-green",
+      "name": "XMB Emerald Green",
+      "author": "xmb-menu-es-de",
+      "version": "1.0.0",
+      "description": "Sattes PSP-Smaragdgrün (#083700 -> #0A8908).",
+      "wave_primary": [8, 55, 0],
+      "wave_secondary": [10, 137, 8],
+      "accent_color": [110, 240, 130],
+      "text_color": [242, 255, 244],
+      "wave_speed": 0.95,
+      "url": ""
+    },
+    {
+      "id": "xmb-orange",
+      "name": "XMB Sunset Orange",
+      "author": "xmb-menu-es-de",
+      "version": "1.0.0",
+      "description": "Warmes Kupfer-Orange (#B33000 -> #FE8022).",
+      "wave_primary": [179, 48, 0],
+      "wave_secondary": [254, 128, 34],
+      "accent_color": [255, 195, 125],
+      "text_color": [255, 248, 242],
+      "wave_speed": 1.0,
+      "url": ""
+    },
+    {
+      "id": "xmb-duotone",
+      "name": "XMB Duotone Cyan-Magenta",
+      "author": "xmb-menu-es-de",
+      "version": "1.0.0",
+      "description": "Modernes Cyan-zu-Magenta Duotone (#007096 -> #D800AD).",
+      "wave_primary": [0, 112, 150],
+      "wave_secondary": [216, 0, 173],
+      "accent_color": [255, 140, 235],
+      "text_color": [250, 246, 255],
+      "wave_speed": 1.05,
+      "url": ""
+    }
+  ]
+}

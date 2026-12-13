@@ -1,0 +1,45 @@
+{
+  "catalog_version": 1,
+  "apps": [
+    {
+      "id": "PortMaster",
+      "name": "PortMaster (Trimui)",
+      "author": "PortsMaster Team",
+      "version": "2026.12",
+      "category": "Ports & Games",
+      "description": "Installiere hunderte native Linux-Ports (Stardew Valley, Celeste, Balatro, Half-Life uvm.) direkt auf dem Trimui Smart Pro S.",
+      "url": "https://github.com/PortsMaster/PortMaster-GUI/releases/latest/download/trimui.portmaster.zip",
+      "exec": "PortMaster/PortMaster.sh"
+    },
+    {
+      "id": "BootRetroArch",
+      "name": "RetroArch",
+      "author": "Libretro",
+      "version": "1.22.2",
+      "category": "Emulation",
+      "description": "Startet RetroArch für PS1, GBA, SNES & Arcade (nutzt das TSPS-Basispaket).",
+      "url": "",
+      "exec": "BootRetroArch/launch.sh"
+    },
+    {
+      "id": "PortalFiles",
+      "name": "Portal File Manager",
+      "author": "PortalOS Team",
+      "version": "1.0.0",
+      "category": "System",
+      "description": "Schlanker Dateimanager für ISO, SAVEDATA, Themes & USB-Transfer.",
+      "url": "",
+      "exec": "PortalFiles/launch.sh"
+    },
+    {
+      "id": "AdhocServer",
+      "name": "PPSSPP Ad-Hoc Helper",
+      "author": "PortalOS Team",
+      "version": "1.0.0",
+      "category": "Netzwerk",
+      "description": "Konfiguriert lokalen WLAN-Ad-Hoc-Multiplayer für PSP-Spiele.",
+      "url": "",
+      "exec": "AdhocServer/launch.sh"
+    }
+  ]
+}

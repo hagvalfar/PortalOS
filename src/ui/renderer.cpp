@@ -1,0 +1,525 @@
+#include "ui/renderer.hpp"
+
+#ifdef PORTAL_HAS_SDL_IMAGE
+#include <SDL_image.h>
+#endif
+
+#include <algorithm>
+#include <cmath>
+#include <ctime>
+#include <filesystem>
+#include <iostream>
+#include <vector>
+
+namespace portal {
+namespace {
+
+const char* kQuadVertexShader = R"(#version 300 es
+layout(location = 0) in vec2 aPos;
+layout(location = 1) in vec2 aUv;
+uniform vec4 uRect;
+uniform vec2 uScreen;
+out vec2 vUv;
+void main() {
+  vec2 px = uRect.xy + aPos * uRect.zw;
+  vec2 ndc = vec2((px.x / uScreen.x) * 2.0 - 1.0,
+                  1.0 - (px.y / uScreen.y) * 2.0);
+  gl_Position = vec4(ndc, 0.0, 1.0);
+  vUv = aUv;
+}
+)";
+
+const char* kSolidFragmentShader = R"(#version 300 es
+precision mediump float;
+uniform vec4 uColor;
+out vec4 FragColor;
+void main() {
+  FragColor = uColor;
+}
+)";
+
+const char* kTexFragmentShader = R"(#version 300 es
+precision mediump float;
+in vec2 vUv;
+uniform sampler2D uTex;
+uniform vec4 uColor;
+out vec4 FragColor;
+void main() {
+  FragColor = texture(uTex, vUv) * uColor;
+}
+)";
+
+// Anti-aliased SDF rounded rectangle / outline / soft glow shader
+const char* kRoundedFragmentShader = R"(#version 300 es
+precision highp float;
+in vec2 vUv;
+uniform vec2 uSize;
+uniform float uRadius;
+uniform float uThickness; // <= 0: filled, > 0: outline
+uniform float uSoftness;  // > 0: soft glow falloff
+uniform vec4 uColor;
+out vec4 FragColor;
+
+float sdRoundedBox(vec2 p, vec2 b, float r) {
+  vec2 q = abs(p) - b + vec2(r);
+  return min(max(q.x, q.y), 0.0) + length(max(q, 0.0)) - r;
+}
+
+void main() {
+  vec2 halfSize = uSize * 0.5;
+  vec2 p = (vUv - 0.5) * uSize;
+  float r = min(uRadius, min(halfSize.x, halfSize.y));
+  float d = sdRoundedBox(p, halfSize - vec2(max(uSoftness, 1.0)), r);
+
+  float alpha = 0.0;
+  if (uSoftness > 0.5) {
+    alpha = exp(-max(d, 0.0) / uSoftness) * smoothstep(uSoftness * 2.5, 0.0, d);
+    if (d < 0.0) alpha = 1.0;
+  } else if (uThickness > 0.0) {
+    float outer = 1.0 - smoothstep(-0.75, 0.75, d);
+    float inner = 1.0 - smoothstep(-0.75, 0.75, d + uThickness);
+    alpha = clamp(outer - inner, 0.0, 1.0);
+  } else {
+    alpha = 1.0 - smoothstep(-0.75, 0.75, d);
+  }
+  FragColor = vec4(uColor.rgb, uColor.a * alpha);
+}
+)";
+
+const char* kWaveVertexShader = R"(#version 300 es
+layout(location = 0) in vec2 aPos;
+out vec2 vUv;
+void main() {
+  vUv = aPos;
+  gl_Position = vec4(aPos * 2.0 - 1.0, 0.0, 1.0);
+}
+)";
+
+// Authentic PSP XMB silky translucent flowing ribbons.
+const char* kWaveFragmentShader = R"(#version 300 es
+precision highp float;
+in vec2 vUv;
+uniform float uTime;
+uniform vec3 uPrimary;
+uniform vec3 uSecondary;
+uniform float uSpeed;
+uniform float uAmp;
+uniform float uIntensity;
+out vec4 FragColor;
+
+float waveRibbon(vec2 uv, float phase, float freq, float amp, float yOff, float width) {
+  float s1 = sin(uv.x * freq + uTime * uSpeed * 0.65 + phase);
+  float s2 = sin(uv.x * (freq * 0.48) - uTime * uSpeed * 0.42 + phase * 1.6);
+  float curve = yOff + (s1 * 0.65 + s2 * 0.35) * amp * uAmp;
+  float dist = uv.y - curve;
+  // Asymmetric PSP ribbon: sharp bright upper rim + soft fading tail below
+  float rim = exp(-abs(dist) * (1.0 / max(width, 0.003))) * 0.55;
+  float body = smoothstep(-width * 8.0, 0.0, dist) * smoothstep(width * 2.2, 0.0, dist) * 0.28;
+  return rim + body;
+}
+
+void main() {
+  vec2 uv = vUv;
+  // Classic PSP diagonal atmospheric gradient
+  float diag = clamp(uv.y * 0.72 + (1.0 - uv.x) * 0.28, 0.0, 1.0);
+  vec3 deepBg = uPrimary * 0.30;
+  vec3 midBg  = mix(uPrimary * 0.95, uSecondary * 0.62, 0.40);
+  vec3 col = mix(deepBg, midBg, smoothstep(0.0, 1.0, diag));
+
+  float w1 = waveRibbon(uv, 0.2, 2.8, 0.13, 0.52, 0.010);
+  float w2 = waveRibbon(uv, 1.9, 2.2, 0.16, 0.48, 0.014);
+  float w3 = waveRibbon(uv, 3.7, 3.3, 0.10, 0.56, 0.008);
+  float w4 = waveRibbon(uv, 5.1, 1.7, 0.19, 0.44, 0.018);
+
+  vec3 highlight = mix(uSecondary, vec3(0.95, 0.98, 1.0), 0.55);
+  float totalWave = (w1 * 0.75 + w2 * 0.65 + w3 * 0.55 + w4 * 0.40) * uIntensity;
+  col += highlight * totalWave;
+
+  // Soft edge vignette
+  float vig = smoothstep(1.30, 0.20, length(uv - vec2(0.5, 0.48)));
+  col *= mix(0.72, 1.04, vig);
+  FragColor = vec4(col, 1.0);
+}
+)";
+
+std::string find_font_file(const std::string& assets_root) {
+  const std::vector<std::string> candidates = {
+      assets_root + "/fonts/PortalSans.otf",
+      assets_root + "/fonts/PortalSans.ttf",
+      "/usr/share/fonts/truetype/lato/Lato-Regular.ttf",
+      "/usr/share/fonts/truetype/lato/Lato-Light.ttf",
+      "/usr/share/fonts/truetype/ubuntu/Ubuntu-R.ttf",
+      "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
+      "/usr/share/fonts/truetype/liberation/LiberationSans-Regular.ttf",
+      "/usr/trimui/res/font/font.ttf",
+  };
+  for (const auto& p : candidates) {
+    if (std::filesystem::exists(p)) return p;
+  }
+  return {};
+}
+
+}  // namespace
+
+Renderer::~Renderer() {
+  shutdown();
+}
+
+GLuint Renderer::compile_shader(GLenum type, const char* src) {
+  GLuint sh = glCreateShader(type);
+  glShaderSource(sh, 1, &src, nullptr);
+  glCompileShader(sh);
+  GLint ok = 0;
+  glGetShaderiv(sh, GL_COMPILE_STATUS, &ok);
+  if (!ok) {
+    char log[512];
+    glGetShaderInfoLog(sh, sizeof(log), nullptr, log);
+    std::cerr << "[PortalOS] Shader compile error: " << log << "\n";
+    glDeleteShader(sh);
+    return 0;
+  }
+  return sh;
+}
+
+GLuint Renderer::link_program(const char* vs_src, const char* fs_src) {
+  GLuint vs = compile_shader(GL_VERTEX_SHADER, vs_src);
+  GLuint fs = compile_shader(GL_FRAGMENT_SHADER, fs_src);
+  if (!vs || !fs) {
+    if (vs) glDeleteShader(vs);
+    if (fs) glDeleteShader(fs);
+    return 0;
+  }
+  GLuint prog = glCreateProgram();
+  glAttachShader(prog, vs);
+  glAttachShader(prog, fs);
+  glLinkProgram(prog);
+  glDeleteShader(vs);
+  glDeleteShader(fs);
+  GLint ok = 0;
+  glGetProgramiv(prog, GL_LINK_STATUS, &ok);
+  if (!ok) {
+    char log[512];
+    glGetProgramInfoLog(prog, sizeof(log), nullptr, log);
+    std::cerr << "[PortalOS] Program link error: " << log << "\n";
+    glDeleteProgram(prog);
+    return 0;
+  }
+  return prog;
+}
+
+bool Renderer::init(const std::string& assets_root) {
+  if (TTF_Init() != 0) {
+    std::cerr << "[PortalOS] TTF_Init failed: " << TTF_GetError() << "\n";
+    return false;
+  }
+#ifdef PORTAL_HAS_SDL_IMAGE
+  IMG_Init(IMG_INIT_PNG | IMG_INIT_JPG);
+#endif
+
+  const std::string font_path = find_font_file(assets_root);
+  if (font_path.empty()) {
+    std::cerr << "[PortalOS] No TTF font found!\n";
+    return false;
+  }
+
+  font_small_ = TTF_OpenFont(font_path.c_str(), 17);
+  font_med_ = TTF_OpenFont(font_path.c_str(), 22);
+  font_large_ = TTF_OpenFont(font_path.c_str(), 30);
+  font_title_ = TTF_OpenFont(font_path.c_str(), 66);
+  if (!font_small_ || !font_med_ || !font_large_ || !font_title_) {
+    std::cerr << "[PortalOS] Failed to open font: " << font_path << "\n";
+    return false;
+  }
+
+  quad_program_ = link_program(kQuadVertexShader, kSolidFragmentShader);
+  tex_program_ = link_program(kQuadVertexShader, kTexFragmentShader);
+  wave_program_ = link_program(kWaveVertexShader, kWaveFragmentShader);
+  rounded_program_ = link_program(kQuadVertexShader, kRoundedFragmentShader);
+  if (!quad_program_ || !tex_program_ || !wave_program_ || !rounded_program_) return false;
+
+  const float verts[] = {
+      0.0f, 0.0f, 0.0f, 0.0f,
+      1.0f, 0.0f, 1.0f, 0.0f,
+      0.0f, 1.0f, 0.0f, 1.0f,
+      1.0f, 1.0f, 1.0f, 1.0f,
+  };
+  glGenVertexArrays(1, &quad_vao_);
+  glGenBuffers(1, &quad_vbo_);
+  glBindVertexArray(quad_vao_);
+  glBindBuffer(GL_ARRAY_BUFFER, quad_vbo_);
+  glBufferData(GL_ARRAY_BUFFER, sizeof(verts), verts, GL_STATIC_DRAW);
+  glEnableVertexAttribArray(0);
+  glVertexAttribPointer(0, 2, GL_FLOAT, GL_FALSE, 4 * sizeof(float), nullptr);
+  glEnableVertexAttribArray(1);
+  glVertexAttribPointer(1, 2, GL_FLOAT, GL_FALSE, 4 * sizeof(float),
+                        reinterpret_cast<void*>(2 * sizeof(float)));
+  glBindVertexArray(0);
+
+  // Load smooth anti-aliased category icons
+  const std::array<const char*, static_cast<std::size_t>(CategoryIcon::Count)> icon_names = {{
+      "cat_settings.png",
+      "cat_photo.png",
+      "cat_music.png",
+      "cat_video.png",
+      "cat_game.png",
+      "cat_store.png",
+  }};
+  for (std::size_t i = 0; i < icon_names.size(); ++i) {
+    cat_icons_[i] = load_image_texture(assets_root + "/icons/" + icon_names[i]);
+  }
+
+  glEnable(GL_BLEND);
+  glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+  return true;
+}
+
+void Renderer::shutdown() {
+  for (auto& [_, t] : text_cache_) {
+    if (t.tex) glDeleteTextures(1, &t.tex);
+  }
+  text_cache_.clear();
+
+  for (auto& [_, tex] : image_cache_) {
+    if (tex) glDeleteTextures(1, &tex);
+  }
+  image_cache_.clear();
+  cat_icons_.fill(0);
+
+  if (quad_vbo_) { glDeleteBuffers(1, &quad_vbo_); quad_vbo_ = 0; }
+  if (quad_vao_) { glDeleteVertexArrays(1, &quad_vao_); quad_vao_ = 0; }
+  if (quad_program_) { glDeleteProgram(quad_program_); quad_program_ = 0; }
+  if (tex_program_) { glDeleteProgram(tex_program_); tex_program_ = 0; }
+  if (wave_program_) { glDeleteProgram(wave_program_); wave_program_ = 0; }
+  if (rounded_program_) { glDeleteProgram(rounded_program_); rounded_program_ = 0; }
+
+  auto close_font = [](TTF_Font*& f) {
+    if (f) { TTF_CloseFont(f); f = nullptr; }
+  };
+  close_font(font_small_);
+  close_font(font_med_);
+  close_font(font_large_);
+  close_font(font_title_);
+
+#ifdef PORTAL_HAS_SDL_IMAGE
+  IMG_Quit();
+#endif
+  if (TTF_WasInit()) TTF_Quit();
+}
+
+void Renderer::begin_frame() {
+  glViewport(0, 0, kWidth, kHeight);
+  glClearColor(0.0f, 0.0f, 0.0f, 1.0f);
+  glClear(GL_COLOR_BUFFER_BIT);
+}
+
+void Renderer::end_frame(SDL_Window* window) {
+  SDL_GL_SwapWindow(window);
+}
+
+void Renderer::draw_xmb_wave(float time_sec, const ThemeSpec& theme, bool use_monthly,
+                             float intensity) {
+  RgbColor pri = theme.wave_primary;
+  RgbColor sec = theme.wave_secondary;
+
+  if (use_monthly && theme.use_monthly_colors) {
+    std::time_t now = std::time(nullptr);
+    std::tm tm_now{};
+    localtime_r(&now, &tm_now);
+    const int m = std::clamp(tm_now.tm_mon, 0, 11);
+    const RgbColor mc = theme.monthly_colors[m];
+    pri = {mc.r * 0.42f, mc.g * 0.42f, mc.b * 0.42f};
+    sec = mc;
+  }
+
+  glUseProgram(wave_program_);
+  glUniform1f(glGetUniformLocation(wave_program_, "uTime"), time_sec);
+  glUniform3f(glGetUniformLocation(wave_program_, "uPrimary"), pri.r, pri.g, pri.b);
+  glUniform3f(glGetUniformLocation(wave_program_, "uSecondary"), sec.r, sec.g, sec.b);
+  glUniform1f(glGetUniformLocation(wave_program_, "uSpeed"), theme.wave_speed);
+  glUniform1f(glGetUniformLocation(wave_program_, "uAmp"), theme.wave_amplitude);
+  glUniform1f(glGetUniformLocation(wave_program_, "uIntensity"), intensity);
+
+  glBindVertexArray(quad_vao_);
+  glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
+  glBindVertexArray(0);
+}
+
+void Renderer::draw_quad_internal(GLuint prog,
+                                  float x,
+                                  float y,
+                                  float w,
+                                  float h,
+                                  Color4 color,
+                                  GLuint tex) {
+  glUseProgram(prog);
+  glUniform4f(glGetUniformLocation(prog, "uRect"), x, y, w, h);
+  glUniform2f(glGetUniformLocation(prog, "uScreen"), static_cast<float>(kWidth),
+              static_cast<float>(kHeight));
+  glUniform4f(glGetUniformLocation(prog, "uColor"), color.r, color.g, color.b, color.a);
+  if (tex != 0) {
+    glActiveTexture(GL_TEXTURE0);
+    glBindTexture(GL_TEXTURE_2D, tex);
+    glUniform1i(glGetUniformLocation(prog, "uTex"), 0);
+  }
+  glBindVertexArray(quad_vao_);
+  glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
+  glBindVertexArray(0);
+}
+
+void Renderer::draw_rect(float x, float y, float w, float h, Color4 color) {
+  draw_quad_internal(quad_program_, x, y, w, h, color, 0);
+}
+
+void Renderer::draw_rounded_rect(float x, float y, float w, float h, float radius, Color4 color) {
+  glUseProgram(rounded_program_);
+  glUniform2f(glGetUniformLocation(rounded_program_, "uSize"), w, h);
+  glUniform1f(glGetUniformLocation(rounded_program_, "uRadius"), radius);
+  glUniform1f(glGetUniformLocation(rounded_program_, "uThickness"), 0.0f);
+  glUniform1f(glGetUniformLocation(rounded_program_, "uSoftness"), 0.0f);
+  draw_quad_internal(rounded_program_, x, y, w, h, color, 0);
+}
+
+void Renderer::draw_rounded_rect_outline(float x, float y, float w, float h, float radius,
+                                         float thickness, Color4 color) {
+  glUseProgram(rounded_program_);
+  glUniform2f(glGetUniformLocation(rounded_program_, "uSize"), w, h);
+  glUniform1f(glGetUniformLocation(rounded_program_, "uRadius"), radius);
+  glUniform1f(glGetUniformLocation(rounded_program_, "uThickness"), thickness);
+  glUniform1f(glGetUniformLocation(rounded_program_, "uSoftness"), 0.0f);
+  draw_quad_internal(rounded_program_, x, y, w, h, color, 0);
+}
+
+void Renderer::draw_pill_glow(float x, float y, float w, float h, float radius, Color4 color) {
+  glUseProgram(rounded_program_);
+  glUniform2f(glGetUniformLocation(rounded_program_, "uSize"), w, h);
+  glUniform1f(glGetUniformLocation(rounded_program_, "uRadius"), radius);
+  glUniform1f(glGetUniformLocation(rounded_program_, "uThickness"), 0.0f);
+  glUniform1f(glGetUniformLocation(rounded_program_, "uSoftness"), 10.0f);
+  draw_quad_internal(rounded_program_, x, y, w, h, color, 0);
+}
+
+void Renderer::draw_texture(GLuint tex, float x, float y, float w, float h, float alpha,
+                            Color4 tint) {
+  if (!tex) return;
+  draw_quad_internal(tex_program_, x, y, w, h, {tint.r, tint.g, tint.b, tint.a * alpha}, tex);
+}
+
+TTF_Font* Renderer::font_for_size(int size_px) const {
+  if (size_px >= 48) return font_title_;
+  if (size_px >= 27) return font_large_;
+  if (size_px >= 20) return font_med_;
+  return font_small_;
+}
+
+int Renderer::measure_text_width(const std::string& text, int size_px) {
+  if (text.empty()) return 0;
+  TTF_Font* f = font_for_size(size_px);
+  int w = 0, h = 0;
+  if (TTF_SizeUTF8(f, text.c_str(), &w, &h) == 0) return w;
+  return static_cast<int>(text.size() * (size_px * 0.55f));
+}
+
+void Renderer::draw_text(const std::string& text,
+                         float x,
+                         float y,
+                         int size_px,
+                         Color4 color,
+                         bool centered,
+                         bool right_aligned) {
+  if (text.empty()) return;
+  const std::string key = std::to_string(size_px) + "|" + text;
+  auto it = text_cache_.find(key);
+  if (it == text_cache_.end()) {
+    if (text_cache_.size() > 512) {
+      for (auto& [_, t] : text_cache_) {
+        if (t.tex) glDeleteTextures(1, &t.tex);
+      }
+      text_cache_.clear();
+    }
+    TTF_Font* f = font_for_size(size_px);
+    SDL_Color white{255, 255, 255, 255};
+    SDL_Surface* surf = TTF_RenderUTF8_Blended(f, text.c_str(), white);
+    if (!surf) return;
+    SDL_Surface* rgba = SDL_ConvertSurfaceFormat(surf, SDL_PIXELFORMAT_RGBA32, 0);
+    SDL_FreeSurface(surf);
+    if (!rgba) return;
+
+    GLuint tex = 0;
+    glGenTextures(1, &tex);
+    glBindTexture(GL_TEXTURE_2D, tex);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, rgba->w, rgba->h, 0, GL_RGBA, GL_UNSIGNED_BYTE,
+                 rgba->pixels);
+
+    TextTexture tt{tex, rgba->w, rgba->h};
+    SDL_FreeSurface(rgba);
+    it = text_cache_.emplace(key, tt).first;
+  }
+
+  float draw_x = x;
+  if (centered) draw_x -= it->second.w * 0.5f;
+  else if (right_aligned) draw_x -= static_cast<float>(it->second.w);
+
+  draw_quad_internal(tex_program_, draw_x + 1.5f, y + 1.5f, static_cast<float>(it->second.w),
+                     static_cast<float>(it->second.h), {0.0f, 0.0f, 0.0f, color.a * 0.55f},
+                     it->second.tex);
+  draw_quad_internal(tex_program_, draw_x, y, static_cast<float>(it->second.w),
+                     static_cast<float>(it->second.h), color, it->second.tex);
+}
+
+void Renderer::draw_category_icon(CategoryIcon icon, float cx, float cy, float size, Color4 color) {
+  const auto idx = static_cast<std::size_t>(icon);
+  if (idx < cat_icons_.size() && cat_icons_[idx] != 0) {
+    draw_texture(cat_icons_[idx], cx - size * 0.5f, cy - size * 0.5f, size, size, 1.0f, color);
+    return;
+  }
+  // Minimal rounded fallback if icon PNG is missing
+  draw_rounded_rect_outline(cx - size * 0.35f, cy - size * 0.35f, size * 0.70f, size * 0.70f,
+                            size * 0.18f, 2.5f, color);
+}
+
+GLuint Renderer::load_image_texture(const std::string& path, int* out_w, int* out_h) {
+  if (path.empty() || !std::filesystem::exists(path)) return 0;
+  auto it = image_cache_.find(path);
+  if (it != image_cache_.end()) return it->second;
+
+  SDL_Surface* surf = nullptr;
+#ifdef PORTAL_HAS_SDL_IMAGE
+  surf = IMG_Load(path.c_str());
+#else
+  surf = SDL_LoadBMP(path.c_str());
+#endif
+  if (!surf) return 0;
+
+  SDL_Surface* rgba = SDL_ConvertSurfaceFormat(surf, SDL_PIXELFORMAT_RGBA32, 0);
+  SDL_FreeSurface(surf);
+  if (!rgba) return 0;
+
+  if (out_w) *out_w = rgba->w;
+  if (out_h) *out_h = rgba->h;
+
+  GLuint tex = 0;
+  glGenTextures(1, &tex);
+  glBindTexture(GL_TEXTURE_2D, tex);
+  glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+  glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+  glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+  glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+  glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, rgba->w, rgba->h, 0, GL_RGBA, GL_UNSIGNED_BYTE,
+               rgba->pixels);
+  SDL_FreeSurface(rgba);
+
+  if (image_cache_.size() > 64) {
+    for (auto& [_, old] : image_cache_) {
+      if (old) glDeleteTextures(1, &old);
+    }
+    image_cache_.clear();
+  }
+  image_cache_[path] = tex;
+  return tex;
+}
+
+}  // namespace portal

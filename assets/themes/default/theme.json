@@ -1,0 +1,28 @@
+{
+  "id": "default",
+  "name": "XMB Classic Blue",
+  "author": "PortalOS / xmb-menu-es-de",
+  "version": "1.1.0",
+  "description": "Klassisches PSP-XMB-Blau (#0012BD -> #2FE0FE) mit seidigen Wellen und Rodin-Typografie.",
+  "wave_primary": [0, 18, 189],
+  "wave_secondary": [47, 224, 254],
+  "accent_color": [120, 224, 255],
+  "text_color": [248, 250, 255],
+  "wave_speed": 1.0,
+  "wave_amplitude": 1.0,
+  "use_monthly_colors": false,
+  "monthly_colors": [
+    [205, 215, 225],
+    [225, 195, 65],
+    [115, 195, 75],
+    [225, 130, 175],
+    [45, 145, 70],
+    [135, 110, 195],
+    [40, 170, 210],
+    [25, 85, 195],
+    [135, 55, 175],
+    [220, 135, 45],
+    [140, 95, 55],
+    [205, 45, 45]
+  ]
+}

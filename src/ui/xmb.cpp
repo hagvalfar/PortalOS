@@ -1,0 +1,1943 @@
+#include "ui/xmb.hpp"
+
+#include "core/hardware.hpp"
+#include "core/i18n.hpp"
+
+#ifdef PORTAL_HAS_SDL_MIXER
+#include <SDL_mixer.h>
+#endif
+
+#include <algorithm>
+#include <cmath>
+#include <cstdio>
+#include <cstdlib>
+#include <ctime>
+#include <filesystem>
+#include <fstream>
+
+namespace portal {
+namespace {
+
+float exp_approach(float current, float target, float speed, float dt) {
+  const float factor = 1.0f - std::exp(-speed * dt);
+  return current + (target - current) * factor;
+}
+
+std::string shell_quote(const std::string& s) {
+  std::string out = "'";
+  for (char c : s) {
+    if (c == '\'') out += "'\\''";
+    else out.push_back(c);
+  }
+  out.push_back('\'');
+  return out;
+}
+
+std::string format_size_mb(uint64_t bytes) {
+  const double mb = static_cast<double>(bytes) / (1024.0 * 1024.0);
+  char buf[32];
+  std::snprintf(buf, sizeof(buf), "%.1f MB", mb);
+  return buf;
+}
+
+int read_battery_percent() {
+  const char* paths[] = {
+      "/sys/class/power_supply/battery/capacity",
+      "/sys/class/power_supply/axp2202-battery/capacity",
+      "/sys/class/power_supply/BAT0/capacity",
+  };
+  for (const char* p : paths) {
+    std::ifstream in(p);
+    int pct = -1;
+    if (in.is_open() && (in >> pct)) {
+      return std::clamp(pct, 0, 100);
+    }
+  }
+  return 100;
+}
+
+std::string current_clock_str(bool use_12h) {
+  std::time_t now = std::time(nullptr);
+  std::tm tm_now{};
+  localtime_r(&now, &tm_now);
+  char buf[24];
+  if (use_12h) {
+    int h = tm_now.tm_hour % 12;
+    if (h == 0) h = 12;
+    const char* ampm = (tm_now.tm_hour >= 12) ? "PM" : "AM";
+    std::snprintf(buf, sizeof(buf), "%02d:%02d %s", h, tm_now.tm_min, ampm);
+  } else {
+    std::snprintf(buf, sizeof(buf), "%02d:%02d", tm_now.tm_hour, tm_now.tm_min);
+  }
+  return buf;
+}
+
+const std::array<const char*, 6> kCategoryKeys = {{
+    "cat.settings",
+    "cat.photo",
+    "cat.music",
+    "cat.video",
+    "cat.game",
+    "cat.store",
+}};
+
+const std::array<const char*, 10> kSettingsKeys = {{
+    "set.cfw",
+    "set.rgb",
+    "set.lang",
+    "set.status",
+    "set.wifi",
+    "set.bt",
+    "set.update",
+    "set.setup",
+    "set.rescan",
+    "set.sysinfo",
+}};
+
+const std::array<const char*, 10> kSettingsSubKeys = {{
+    "set.cfw_sub",
+    "set.rgb_sub",
+    "set.lang_sub",
+    "set.status_sub",
+    "set.wifi_sub",
+    "set.bt_sub",
+    "set.update_sub",
+    "set.setup_sub",
+    "set.rescan_sub",
+    "set.sysinfo_sub",
+}};
+
+const std::array<const char*, 2> kStoreKeys = {{
+    "store.themes",
+    "store.apps",
+}};
+
+const std::array<const char*, 2> kStoreSubKeys = {{
+    "store.themes_sub",
+    "store.apps_sub",
+}};
+
+}  // namespace
+
+XmbApp::XmbApp(PortalConfig& cfg, const std::string& config_path)
+    : cfg_(cfg), config_path_(config_path) {}
+
+XmbApp::~XmbApp() {
+  stop_background_scraper();
+  stop_music();
+#ifdef PORTAL_HAS_SDL_MIXER
+  auto free_sfx = [](void*& c) {
+    if (c) {
+      Mix_FreeChunk(static_cast<Mix_Chunk*>(c));
+      c = nullptr;
+    }
+  };
+  free_sfx(sfx_scroll_);
+  free_sfx(sfx_select_);
+  free_sfx(sfx_back_);
+  free_sfx(sfx_launch_);
+  Mix_CloseAudio();
+#endif
+  if (config_dirty_) {
+    save_config(config_path_, cfg_);
+  }
+}
+
+void XmbApp::init() {
+#ifdef PORTAL_HAS_SDL_MIXER
+  Mix_OpenAudio(44100, MIX_DEFAULT_FORMAT, 2, 2048);
+  sfx_scroll_ = Mix_LoadWAV((cfg_.assets_root + "/sounds/scroll.wav").c_str());
+  sfx_select_ = Mix_LoadWAV((cfg_.assets_root + "/sounds/select.wav").c_str());
+  sfx_back_ = Mix_LoadWAV((cfg_.assets_root + "/sounds/back.wav").c_str());
+  sfx_launch_ = Mix_LoadWAV((cfg_.assets_root + "/sounds/launch.wav").c_str());
+#endif
+  reload_libraries();
+  apply_active_theme();
+  apply_rgb_leds(cfg_, current_theme_);
+  if (!cfg_.setup_completed) {
+    init_setup_wizard();
+  }
+  screen_ = cfg_.skip_coldboot ? (cfg_.setup_completed ? AppScreen::MainXmb : AppScreen::SetupWizard)
+                               : AppScreen::Coldboot;
+  state_timer_ = 0.0f;
+}
+
+void XmbApp::init_setup_wizard() {
+  setup_step_ = 0;
+  setup_cursor_ = (cfg_.language == Language::German) ? 1 : 0;
+  std::time_t now = std::time(nullptr);
+  std::tm tm_now{};
+  localtime_r(&now, &tm_now);
+  setup_year_ = tm_now.tm_year + 1900;
+  setup_month_ = tm_now.tm_mon + 1;
+  setup_day_ = tm_now.tm_mday;
+  setup_hour_ = tm_now.tm_hour;
+  setup_minute_ = tm_now.tm_min;
+  store_catalog_ =
+      load_theme_store_catalog(cfg_.data_root, cfg_.assets_root, cfg_.theme_store_url, false);
+  app_catalog_ =
+      load_app_store_catalog(cfg_.data_root, cfg_.assets_root, cfg_.app_store_url, false);
+  setup_app_selected_.assign(app_catalog_.size(), false);
+  wifi_status_ = get_wifi_status_text();
+  wifi_list_ = scan_wifi_networks();
+  wifi_entering_pass_ = false;
+  wifi_password_.clear();
+  update_info_ = UpdateInfo{};
+}
+
+void XmbApp::stop_background_scraper() {
+  scrape_stop_.store(true);
+  if (scrape_thread_.joinable()) {
+    scrape_thread_.join();
+  }
+}
+
+void XmbApp::start_background_scraper() {
+  stop_background_scraper();
+  if (!cfg_.auto_scrape_boxart) return;
+
+  std::vector<PspGameEntry> snapshot;
+  {
+    std::lock_guard<std::mutex> lock(games_mutex_);
+    snapshot = games_;
+  }
+  if (snapshot.empty()) return;
+
+  scrape_stop_.store(false);
+  const std::string data_root = cfg_.data_root;
+  scrape_thread_ = std::thread([this, snapshot = std::move(snapshot), data_root]() mutable {
+    for (std::size_t i = 0; i < snapshot.size(); ++i) {
+      if (scrape_stop_.load()) break;
+      if (!snapshot[i].icon_path.empty()) continue;
+      if (scrape_psp_boxart(snapshot[i], data_root, false)) {
+        std::lock_guard<std::mutex> lock(games_mutex_);
+        if (i < games_.size() && games_[i].path == snapshot[i].path) {
+          games_[i].icon_path = snapshot[i].icon_path;
+        }
+      }
+    }
+  });
+}
+
+void XmbApp::reload_libraries() {
+  stop_background_scraper();
+  {
+    std::lock_guard<std::mutex> lock(games_mutex_);
+    games_ = scan_psp_games(cfg_.data_root);
+  }
+  installed_apps_ = discover_installed_apps(cfg_.data_root);
+  photos_ = scan_media_dir(cfg_.data_root, MediaKind::Photo);
+  music_ = scan_media_dir(cfg_.data_root, MediaKind::Music);
+  videos_ = scan_media_dir(cfg_.data_root, MediaKind::Video);
+  installed_themes_ = discover_installed_themes(cfg_.data_root, cfg_.assets_root);
+  start_background_scraper();
+}
+
+void XmbApp::apply_active_theme() {
+  current_theme_ = make_default_theme();
+  for (const auto& t : installed_themes_) {
+    if (t.id == cfg_.active_theme) {
+      current_theme_ = t;
+      break;
+    }
+  }
+}
+
+void XmbApp::play_sfx(void* chunk) const {
+#ifdef PORTAL_HAS_SDL_MIXER
+  if (chunk) {
+    Mix_PlayChannel(-1, static_cast<Mix_Chunk*>(chunk), 0);
+  }
+#else
+  (void)chunk;
+#endif
+}
+
+void XmbApp::show_toast(const std::string& msg) {
+  toast_msg_ = msg;
+  toast_timer_ = 2.8f;
+}
+
+void XmbApp::play_music_index(int idx) {
+  if (idx < 0 || idx >= static_cast<int>(music_.size())) return;
+  stop_music();
+#ifdef PORTAL_HAS_SDL_MIXER
+  Mix_Music* m = Mix_LoadMUS(music_[idx].path.c_str());
+  if (m) {
+    Mix_PlayMusic(m, 1);
+    music_handle_ = m;
+    music_cursor_ = idx;
+    music_playing_ = true;
+    music_paused_ = false;
+    return;
+  }
+#endif
+  music_cursor_ = idx;
+  music_playing_ = true;
+  music_paused_ = false;
+  show_toast("Audio-Preview: " + music_[idx].display_name);
+}
+
+void XmbApp::stop_music() {
+#ifdef PORTAL_HAS_SDL_MIXER
+  if (music_handle_) {
+    Mix_HaltMusic();
+    Mix_FreeMusic(static_cast<Mix_Music*>(music_handle_));
+    music_handle_ = nullptr;
+  }
+#endif
+  music_playing_ = false;
+  music_paused_ = false;
+}
+
+void XmbApp::launch_video_player(const std::string& path) {
+  stop_music();
+  const std::string cmd = "mpv --fs --really-quiet " + shell_quote(path) + " >/dev/null 2>&1";
+  const int rc = std::system(cmd.c_str());
+  if (rc != 0) {
+    show_toast("mpv nicht gefunden oder Wiedergabe fehlgeschlagen");
+  }
+}
+
+void XmbApp::trigger_gameboot(const PspGameEntry& game) {
+  stop_music();
+  play_sfx(sfx_launch_);
+  pending_game_path_ = game.path;
+  pending_game_title_ = game.title;
+  pending_game_icon_ = game.icon_path;
+  state_timer_ = cfg_.skip_gameboot ? 1.55f : 0.0f;
+  screen_ = AppScreen::Gameboot;
+}
+
+int XmbApp::item_count_for_category(XmbCategory cat) const {
+  switch (cat) {
+    case XmbCategory::Settings: return static_cast<int>(kSettingsKeys.size());
+    case XmbCategory::Photo: return std::max(1, static_cast<int>(photos_.size()));
+    case XmbCategory::Music: return std::max(1, static_cast<int>(music_.size()));
+    case XmbCategory::Video: return std::max(1, static_cast<int>(videos_.size()));
+    case XmbCategory::Game:
+      return std::max(1, static_cast<int>(games_.size() + installed_apps_.size()));
+    case XmbCategory::Store: return static_cast<int>(kStoreKeys.size());
+    default: return 1;
+  }
+}
+
+std::string XmbApp::item_label(XmbCategory cat, int idx) const {
+  switch (cat) {
+    case XmbCategory::Settings: return tr(cfg_.language, kSettingsKeys[idx]);
+    case XmbCategory::Photo:
+      return photos_.empty() ? tr(cfg_.language, "empty.photo") : photos_[idx].display_name;
+    case XmbCategory::Music:
+      return music_.empty() ? tr(cfg_.language, "empty.music") : music_[idx].display_name;
+    case XmbCategory::Video:
+      return videos_.empty() ? tr(cfg_.language, "empty.video") : videos_[idx].display_name;
+    case XmbCategory::Game: {
+      if (games_.empty() && installed_apps_.empty()) return tr(cfg_.language, "empty.game");
+      if (idx < static_cast<int>(games_.size())) return games_[idx].title;
+      const int app_idx = idx - static_cast<int>(games_.size());
+      return installed_apps_[app_idx].name;
+    }
+    case XmbCategory::Store: return tr(cfg_.language, kStoreKeys[idx]);
+    default: return "";
+  }
+}
+
+std::string XmbApp::item_sublabel(XmbCategory cat, int idx) const {
+  switch (cat) {
+    case XmbCategory::Settings: return tr(cfg_.language, kSettingsSubKeys[idx]);
+    case XmbCategory::Photo:
+      return photos_.empty() ? tr(cfg_.language, "empty.photo_sub")
+                             : format_size_mb(photos_[idx].size_bytes);
+    case XmbCategory::Music:
+      return music_.empty() ? tr(cfg_.language, "empty.music_sub")
+                            : format_size_mb(music_[idx].size_bytes);
+    case XmbCategory::Video:
+      return videos_.empty() ? tr(cfg_.language, "empty.video_sub")
+                             : format_size_mb(videos_[idx].size_bytes);
+    case XmbCategory::Game: {
+      if (games_.empty() && installed_apps_.empty()) return tr(cfg_.language, "empty.game_sub");
+      if (idx < static_cast<int>(games_.size())) {
+        return games_[idx].format + "  •  " +
+               (games_[idx].disc_id.empty() ? "PSP" : games_[idx].disc_id) + "  •  " +
+               format_size_mb(games_[idx].size_bytes);
+      }
+      return "App / Port  •  /Apps";
+    }
+    case XmbCategory::Store: return tr(cfg_.language, kStoreSubKeys[idx]);
+    default: return "";
+  }
+}
+
+std::string XmbApp::item_icon_path(XmbCategory cat, int idx, bool& is_wide_thumb) {
+  is_wide_thumb = false;
+  const std::string icons = cfg_.assets_root + "/icons/";
+  switch (cat) {
+    case XmbCategory::Settings:
+      if (idx == 0) return icons + "sub_cfw.png";
+      if (idx == 1) return icons + "cat_settings.png";
+      if (idx == 2) return icons + "sub_info.png";
+      if (idx == 3) return icons + "sub_clock.png";
+      if (idx == 4) return icons + "status_wifi.png";
+      if (idx == 5) return icons + "status_bt.png";
+      if (idx == 6) return icons + "sub_app_store.png";
+      if (idx == 7) return icons + "sub_app.png";
+      if (idx == 8) return icons + "sub_refresh.png";
+      return icons + "sub_info.png";
+    case XmbCategory::Photo:
+      if (!photos_.empty() && idx < static_cast<int>(photos_.size())) {
+        is_wide_thumb = true;
+        return photos_[idx].cover_path;
+      }
+      return icons + "cat_photo.png";
+    case XmbCategory::Music:
+      if (!music_.empty() && idx < static_cast<int>(music_.size()) &&
+          !music_[idx].cover_path.empty()) {
+        return music_[idx].cover_path;
+      }
+      return icons + "sub_music_note.png";
+    case XmbCategory::Video:
+      if (!videos_.empty() && idx < static_cast<int>(videos_.size()) &&
+          !videos_[idx].cover_path.empty()) {
+        is_wide_thumb = true;
+        return videos_[idx].cover_path;
+      }
+      return icons + "sub_video.png";
+    case XmbCategory::Game:
+      if (idx < static_cast<int>(games_.size())) {
+        is_wide_thumb = true;
+        std::string p;
+        {
+          std::lock_guard<std::mutex> lock(games_mutex_);
+          p = games_[idx].icon_path;
+        }
+        return p.empty() ? (icons + "default_game.png") : p;
+      }
+      return icons + "sub_app.png";
+    case XmbCategory::Store:
+      return icons + ((idx == 0) ? "sub_theme_store.png" : "sub_app_store.png");
+    default:
+      return {};
+  }
+}
+
+XmbUpdateResult XmbApp::update(float dt, const InputState& input) {
+  XmbUpdateResult res;
+  time_sec_ += dt;
+  if (toast_timer_ > 0.0f) {
+    toast_timer_ = std::max(0.0f, toast_timer_ - dt);
+  }
+  if (input.quit_requested) {
+    res.should_quit = true;
+    return res;
+  }
+
+  if (screen_ == AppScreen::Coldboot) {
+    state_timer_ += dt;
+    if (state_timer_ >= 3.0f || input.is_pressed(Action::Confirm) ||
+        input.is_pressed(Action::Start)) {
+      screen_ = cfg_.setup_completed ? AppScreen::MainXmb : AppScreen::SetupWizard;
+    }
+    return res;
+  }
+
+  if (screen_ == AppScreen::SetupWizard) {
+    if (wifi_entering_pass_) {
+      if (!input.text_input.empty()) wifi_password_ += input.text_input;
+      if (input.backspace_pressed && !wifi_password_.empty()) wifi_password_.pop_back();
+      if (input.is_pressed(Action::Cancel)) {
+        wifi_entering_pass_ = false;
+        play_sfx(sfx_back_);
+      } else if (input.is_pressed(Action::Confirm)) {
+        std::string msg;
+        if (connect_wifi(wifi_target_ssid_, wifi_password_, msg)) {
+          wifi_status_ = msg;
+          wifi_list_ = scan_wifi_networks();
+        }
+        show_toast(msg);
+        wifi_entering_pass_ = false;
+        play_sfx(sfx_select_);
+      }
+      return res;
+    }
+
+    if (input.is_pressed(Action::Cancel) && setup_step_ > 0) {
+      play_sfx(sfx_back_);
+      --setup_step_;
+      setup_cursor_ = 0;
+      return res;
+    }
+
+    if (setup_step_ == 0) {
+      if (input.is_pressed(Action::Up) || input.is_pressed(Action::Down) ||
+          input.is_pressed(Action::Left) || input.is_pressed(Action::Right)) {
+        setup_cursor_ = 1 - setup_cursor_;
+        cfg_.language = (setup_cursor_ == 1) ? Language::German : Language::English;
+        play_sfx(sfx_scroll_);
+      }
+      if (input.is_pressed(Action::Confirm)) {
+        play_sfx(sfx_select_);
+        setup_step_ = 1;
+        setup_cursor_ = 0;
+      }
+    } else if (setup_step_ == 1) {
+      const int n = static_cast<int>(wifi_list_.size());
+      const int total = n + 2;
+      if (input.is_pressed(Action::Up)) {
+        setup_cursor_ = (setup_cursor_ - 1 + total) % total;
+        play_sfx(sfx_scroll_);
+      }
+      if (input.is_pressed(Action::Down)) {
+        setup_cursor_ = (setup_cursor_ + 1) % total;
+        play_sfx(sfx_scroll_);
+      }
+      if (input.is_pressed(Action::Confirm)) {
+        play_sfx(sfx_select_);
+        if (setup_cursor_ < n) {
+          wifi_target_ssid_ = wifi_list_[setup_cursor_].ssid;
+          if (wifi_list_[setup_cursor_].secured) {
+            wifi_password_.clear();
+            wifi_entering_pass_ = true;
+          } else {
+            std::string msg;
+            connect_wifi(wifi_target_ssid_, "", msg);
+            wifi_status_ = get_wifi_status_text();
+            show_toast(msg);
+          }
+        } else if (setup_cursor_ == n) {
+          wifi_list_ = scan_wifi_networks();
+          wifi_status_ = get_wifi_status_text();
+          show_toast("Wi-Fi scan complete");
+        } else {
+          setup_step_ = 2;
+          setup_cursor_ = 0;
+        }
+      }
+    } else if (setup_step_ == 2) {
+      const int total = update_info_.available ? 3 : 2;
+      if (input.is_pressed(Action::Up)) {
+        setup_cursor_ = (setup_cursor_ - 1 + total) % total;
+        play_sfx(sfx_scroll_);
+      }
+      if (input.is_pressed(Action::Down)) {
+        setup_cursor_ = (setup_cursor_ + 1) % total;
+        play_sfx(sfx_scroll_);
+      }
+      if (input.is_pressed(Action::Confirm)) {
+        play_sfx(sfx_select_);
+        if (setup_cursor_ == 0) {
+          update_info_ = check_github_update(cfg_.update_repo);
+          show_toast(update_info_.available ? ("Update: " + update_info_.latest_version)
+                                            : (update_info_.error.empty() ? "Up to date"
+                                                                          : update_info_.error));
+        } else if (update_info_.available && setup_cursor_ == 1) {
+          std::string msg;
+          download_and_stage_update(update_info_, cfg_.data_root, msg);
+          show_toast(msg);
+        } else {
+          setup_step_ = 3;
+          setup_cursor_ = 0;
+        }
+      }
+    } else if (setup_step_ == 3) {
+      constexpr int kDateRows = 7;
+      if (input.is_pressed(Action::Up)) {
+        setup_cursor_ = (setup_cursor_ - 1 + kDateRows) % kDateRows;
+        play_sfx(sfx_scroll_);
+      }
+      if (input.is_pressed(Action::Down)) {
+        setup_cursor_ = (setup_cursor_ + 1) % kDateRows;
+        play_sfx(sfx_scroll_);
+      }
+      int lr = 0;
+      if (input.is_pressed(Action::Left)) lr = -1;
+      if (input.is_pressed(Action::Right)) lr = 1;
+      if (lr != 0) {
+        play_sfx(sfx_scroll_);
+        switch (setup_cursor_) {
+          case 0: setup_year_ = std::clamp(setup_year_ + lr, 2024, 2035); break;
+          case 1: setup_month_ = 1 + ((setup_month_ - 1 + lr + 12) % 12); break;
+          case 2: setup_day_ = 1 + ((setup_day_ - 1 + lr + 31) % 31); break;
+          case 3: setup_hour_ = (setup_hour_ + lr + 24) % 24; break;
+          case 4: setup_minute_ = (setup_minute_ + lr + 60) % 60; break;
+          case 5: cfg_.clock_12h = !cfg_.clock_12h; break;
+          default: break;
+        }
+      }
+      if (input.is_pressed(Action::Confirm)) {
+        if (setup_cursor_ == 5) {
+          cfg_.clock_12h = !cfg_.clock_12h;
+          play_sfx(sfx_select_);
+        } else {
+          apply_system_datetime(setup_year_, setup_month_, setup_day_, setup_hour_, setup_minute_);
+          play_sfx(sfx_select_);
+          setup_step_ = 4;
+          setup_cursor_ = 0;
+        }
+      }
+    } else if (setup_step_ == 4) {
+      const int n = static_cast<int>(store_catalog_.size());
+      if (n > 0) {
+        if (input.is_pressed(Action::Up)) {
+          setup_cursor_ = (setup_cursor_ - 1 + n) % n;
+          current_theme_ = store_catalog_[setup_cursor_];
+          play_sfx(sfx_scroll_);
+        }
+        if (input.is_pressed(Action::Down)) {
+          setup_cursor_ = (setup_cursor_ + 1) % n;
+          current_theme_ = store_catalog_[setup_cursor_];
+          play_sfx(sfx_scroll_);
+        }
+        if (input.is_pressed(Action::Confirm)) {
+          const auto& chosen = store_catalog_[setup_cursor_];
+          install_theme_from_catalog(chosen, cfg_.data_root);
+          cfg_.active_theme = chosen.id;
+          installed_themes_ = discover_installed_themes(cfg_.data_root, cfg_.assets_root);
+          apply_active_theme();
+          apply_rgb_leds(cfg_, current_theme_);
+          play_sfx(sfx_select_);
+          setup_step_ = 5;
+          setup_cursor_ = 0;
+        }
+      } else if (input.is_pressed(Action::Confirm)) {
+        setup_step_ = 5;
+        setup_cursor_ = 0;
+      }
+    } else if (setup_step_ == 5) {
+      const int n = static_cast<int>(app_catalog_.size());
+      const int total_rows = n + 1;
+      if (input.is_pressed(Action::Up)) {
+        setup_cursor_ = (setup_cursor_ - 1 + total_rows) % total_rows;
+        play_sfx(sfx_scroll_);
+      }
+      if (input.is_pressed(Action::Down)) {
+        setup_cursor_ = (setup_cursor_ + 1) % total_rows;
+        play_sfx(sfx_scroll_);
+      }
+      if (setup_cursor_ < n && (input.is_pressed(Action::Left) ||
+                                input.is_pressed(Action::Right) ||
+                                input.is_pressed(Action::Confirm))) {
+        setup_app_selected_[setup_cursor_] = !setup_app_selected_[setup_cursor_];
+        play_sfx(sfx_select_);
+      } else if (setup_cursor_ == n && input.is_pressed(Action::Confirm)) {
+        for (int i = 0; i < n; ++i) {
+          if (setup_app_selected_[i]) {
+            install_app_from_catalog(app_catalog_[i], cfg_.data_root);
+          }
+        }
+        installed_apps_ = discover_installed_apps(cfg_.data_root);
+        play_sfx(sfx_select_);
+        setup_step_ = 6;
+        setup_cursor_ = 0;
+      }
+    } else if (setup_step_ == 6) {
+      if (input.is_pressed(Action::Confirm) || input.is_pressed(Action::Start)) {
+        cfg_.setup_completed = true;
+        config_dirty_ = true;
+        save_config(config_path_, cfg_);
+        apply_rgb_leds(cfg_, current_theme_);
+        play_sfx(sfx_select_);
+        screen_ = AppScreen::MainXmb;
+      }
+    }
+    return res;
+  }
+
+  if (screen_ == AppScreen::Gameboot) {
+    state_timer_ += dt;
+    if (state_timer_ >= 1.6f) {
+#ifndef PORTAL_TARGET_TG5050
+      // On desktop PC without wrapper runner, check if PPSSPP is installed before closing window
+      if (!std::getenv("PORTAL_RUNNER")) {
+        const bool has_ppsspp =
+            (std::system("which PPSSPPSDL ppsspp >/dev/null 2>&1") == 0) ||
+            (std::system("flatpak info org.ppsspp.PPSSPP >/dev/null 2>&1") == 0);
+        if (!has_ppsspp) {
+          screen_ = AppScreen::MainXmb;
+          show_toast("Kein PPSSPP auf PC gefunden (auf TSPS startet PPSSPPSDL direkt)");
+          return res;
+        }
+      }
+#endif
+      std::ofstream out("/tmp/portal_launch_game", std::ios::trunc);
+      out << pending_game_path_;
+      out.close();
+      if (config_dirty_) save_config(config_path_, cfg_);
+      res.should_quit = true;
+      res.exit_code = 42;
+    }
+    return res;
+  }
+
+  if (screen_ == AppScreen::VshOverlay) {
+    const VshAction act = vsh_menu_.update(input, cfg_, config_dirty_);
+    if (act == VshAction::Close) {
+      if (config_dirty_) {
+        save_config(config_path_, cfg_);
+        config_dirty_ = false;
+      }
+      screen_ = AppScreen::MainXmb;
+    } else if (act == VshAction::TriggerUsbTransfer) {
+      show_toast("USB Mass Storage: bitte USB-C Kabel anschließen");
+      screen_ = AppScreen::MainXmb;
+    } else if (act == VshAction::Reboot) {
+      std::ofstream f("/tmp/portal_power_action", std::ios::trunc);
+      f << "reboot";
+      res.should_quit = true;
+    } else if (act == VshAction::Shutdown) {
+      std::ofstream f("/tmp/portal_power_action", std::ios::trunc);
+      f << "shutdown";
+      res.should_quit = true;
+    }
+    return res;
+  }
+
+  if (screen_ == AppScreen::PhotoViewer) {
+    if (input.is_pressed(Action::Cancel)) {
+      screen_ = AppScreen::MainXmb;
+      return res;
+    }
+    if (input.is_pressed(Action::Left) && !photos_.empty()) {
+      photo_cursor_ = (photo_cursor_ - 1 + static_cast<int>(photos_.size())) %
+                      static_cast<int>(photos_.size());
+      photo_zoom_ = 1.0f;
+      photo_pan_x_ = photo_pan_y_ = 0.0f;
+    }
+    if (input.is_pressed(Action::Right) && !photos_.empty()) {
+      photo_cursor_ = (photo_cursor_ + 1) % static_cast<int>(photos_.size());
+      photo_zoom_ = 1.0f;
+      photo_pan_x_ = photo_pan_y_ = 0.0f;
+    }
+    if (input.is_pressed(Action::R1)) photo_zoom_ = std::min(4.0f, photo_zoom_ + 0.5f);
+    if (input.is_pressed(Action::L1)) photo_zoom_ = std::max(1.0f, photo_zoom_ - 0.5f);
+    if (input.is_pressed(Action::Options) && !photos_.empty()) {
+      cfg_.custom_wallpaper = photos_[photo_cursor_].path;
+      config_dirty_ = true;
+      save_config(config_path_, cfg_);
+      show_toast("Als XMB-Hintergrundbild festgelegt");
+    }
+    return res;
+  }
+
+  if (screen_ == AppScreen::MusicPlayer) {
+    if (input.is_pressed(Action::Cancel)) {
+      screen_ = AppScreen::MainXmb;
+      return res;
+    }
+    if (input.is_pressed(Action::Confirm)) {
+#ifdef PORTAL_HAS_SDL_MIXER
+      if (music_paused_) {
+        Mix_ResumeMusic();
+        music_paused_ = false;
+      } else if (music_playing_) {
+        Mix_PauseMusic();
+        music_paused_ = true;
+      }
+#else
+      music_paused_ = !music_paused_;
+#endif
+    }
+    if (input.is_pressed(Action::Left) || input.is_pressed(Action::L1)) {
+      if (!music_.empty()) {
+        const int next = (music_cursor_ - 1 + static_cast<int>(music_.size())) %
+                         static_cast<int>(music_.size());
+        play_music_index(next);
+      }
+    }
+    if (input.is_pressed(Action::Right) || input.is_pressed(Action::R1)) {
+      if (!music_.empty()) {
+        const int next = (music_cursor_ + 1) % static_cast<int>(music_.size());
+        play_music_index(next);
+      }
+    }
+    return res;
+  }
+
+  if (screen_ == AppScreen::ThemeStoreView) {
+    if (input.is_pressed(Action::Cancel)) {
+      screen_ = AppScreen::MainXmb;
+      return res;
+    }
+    if (!store_catalog_.empty()) {
+      if (input.is_pressed(Action::Up)) {
+        store_cursor_ = (store_cursor_ - 1 + static_cast<int>(store_catalog_.size())) %
+                        static_cast<int>(store_catalog_.size());
+      }
+      if (input.is_pressed(Action::Down)) {
+        store_cursor_ = (store_cursor_ + 1) % static_cast<int>(store_catalog_.size());
+      }
+      if (input.is_pressed(Action::Confirm)) {
+        auto& item = store_catalog_[store_cursor_];
+        if (install_theme_from_catalog(item, cfg_.data_root)) {
+          item.installed = true;
+          cfg_.active_theme = item.id;
+          config_dirty_ = true;
+          save_config(config_path_, cfg_);
+          installed_themes_ = discover_installed_themes(cfg_.data_root, cfg_.assets_root);
+          apply_active_theme();
+          show_toast("Theme aktiviert: " + item.name);
+        } else {
+          show_toast("Theme-Installation fehlgeschlagen");
+        }
+      }
+      if (input.is_pressed(Action::Options)) {
+        store_catalog_ = load_theme_store_catalog(cfg_.data_root, cfg_.assets_root,
+                                                  cfg_.theme_store_url, true);
+        show_toast("Theme Store Katalog aktualisiert");
+      }
+    }
+    return res;
+  }
+
+  if (screen_ == AppScreen::AppStoreView) {
+    if (input.is_pressed(Action::Cancel)) {
+      screen_ = AppScreen::MainXmb;
+      return res;
+    }
+    if (!app_catalog_.empty()) {
+      if (input.is_pressed(Action::Up)) {
+        app_store_cursor_ = (app_store_cursor_ - 1 + static_cast<int>(app_catalog_.size())) %
+                            static_cast<int>(app_catalog_.size());
+      }
+      if (input.is_pressed(Action::Down)) {
+        app_store_cursor_ = (app_store_cursor_ + 1) % static_cast<int>(app_catalog_.size());
+      }
+      if (input.is_pressed(Action::Confirm)) {
+        auto& app = app_catalog_[app_store_cursor_];
+        if (install_app_from_catalog(app, cfg_.data_root)) {
+          app.installed = true;
+          installed_apps_ = discover_installed_apps(cfg_.data_root);
+          show_toast("Installiert unter /Apps/" + app.id);
+        } else {
+          show_toast("Download fehlgeschlagen (WLAN aktiv?)");
+        }
+      }
+      if (input.is_pressed(Action::Options)) {
+        app_catalog_ = load_app_store_catalog(cfg_.data_root, cfg_.assets_root,
+                                              cfg_.app_store_url, true);
+        show_toast("App Store Katalog aktualisiert");
+      }
+    }
+    return res;
+  }
+
+  if (screen_ == AppScreen::WifiSettingsView) {
+    if (wifi_entering_pass_) {
+      if (!input.text_input.empty()) wifi_password_ += input.text_input;
+      if (input.backspace_pressed && !wifi_password_.empty()) wifi_password_.pop_back();
+      if (input.is_pressed(Action::Cancel)) {
+        wifi_entering_pass_ = false;
+        play_sfx(sfx_back_);
+      } else if (input.is_pressed(Action::Confirm)) {
+        std::string msg;
+        if (connect_wifi(wifi_target_ssid_, wifi_password_, msg)) {
+          wifi_status_ = msg;
+          wifi_list_ = scan_wifi_networks();
+        }
+        show_toast(msg);
+        wifi_entering_pass_ = false;
+        play_sfx(sfx_select_);
+      }
+      return res;
+    }
+
+    if (input.is_pressed(Action::Cancel)) {
+      play_sfx(sfx_back_);
+      screen_ = AppScreen::MainXmb;
+      return res;
+    }
+    const int n = static_cast<int>(wifi_list_.size());
+    const int total = n + 1;
+    if (input.is_pressed(Action::Up)) {
+      wifi_cursor_ = (wifi_cursor_ - 1 + total) % total;
+      play_sfx(sfx_scroll_);
+    }
+    if (input.is_pressed(Action::Down)) {
+      wifi_cursor_ = (wifi_cursor_ + 1) % total;
+      play_sfx(sfx_scroll_);
+    }
+    if (input.is_pressed(Action::Confirm)) {
+      play_sfx(sfx_select_);
+      if (wifi_cursor_ < n) {
+        wifi_target_ssid_ = wifi_list_[wifi_cursor_].ssid;
+        if (wifi_list_[wifi_cursor_].secured) {
+          wifi_password_.clear();
+          wifi_entering_pass_ = true;
+        } else {
+          std::string msg;
+          connect_wifi(wifi_target_ssid_, "", msg);
+          wifi_status_ = get_wifi_status_text();
+          show_toast(msg);
+        }
+      } else {
+        wifi_list_ = scan_wifi_networks();
+        wifi_status_ = get_wifi_status_text();
+        show_toast("Wi-Fi scan complete");
+      }
+    }
+    return res;
+  }
+
+  if (screen_ == AppScreen::BluetoothSettingsView) {
+    if (input.is_pressed(Action::Cancel)) {
+      play_sfx(sfx_back_);
+      screen_ = AppScreen::MainXmb;
+      return res;
+    }
+    const int n = static_cast<int>(bt_list_.size());
+    const int total = n + 2;
+    if (input.is_pressed(Action::Up)) {
+      bt_cursor_ = (bt_cursor_ - 1 + total) % total;
+      play_sfx(sfx_scroll_);
+    }
+    if (input.is_pressed(Action::Down)) {
+      bt_cursor_ = (bt_cursor_ + 1) % total;
+      play_sfx(sfx_scroll_);
+    }
+    if (input.is_pressed(Action::Confirm)) {
+      play_sfx(sfx_select_);
+      if (bt_cursor_ == 0) {
+        bt_power_ = !bt_power_;
+        set_bluetooth_power(bt_power_);
+      } else if (bt_cursor_ == 1) {
+        bt_list_ = scan_bluetooth_devices();
+        show_toast("Bluetooth scan complete");
+      } else {
+        const int idx = bt_cursor_ - 2;
+        if (idx >= 0 && idx < n) {
+          std::string msg;
+          connect_bluetooth(bt_list_[idx].mac, msg);
+          bt_list_ = scan_bluetooth_devices();
+          show_toast(msg);
+        }
+      }
+    }
+    return res;
+  }
+
+  if (screen_ == AppScreen::UpdateSettingsView) {
+    if (input.is_pressed(Action::Cancel)) {
+      play_sfx(sfx_back_);
+      screen_ = AppScreen::MainXmb;
+      return res;
+    }
+    const int total = update_info_.available ? 2 : 1;
+    if (input.is_pressed(Action::Up) || input.is_pressed(Action::Down)) {
+      update_cursor_ = (update_cursor_ + 1) % total;
+      play_sfx(sfx_scroll_);
+    }
+    if (input.is_pressed(Action::Confirm)) {
+      play_sfx(sfx_select_);
+      if (update_cursor_ == 0) {
+        update_info_ = check_github_update(cfg_.update_repo);
+        show_toast(update_info_.available ? ("Update: " + update_info_.latest_version)
+                                          : (update_info_.error.empty() ? "Up to date"
+                                                                        : update_info_.error));
+      } else if (update_info_.available) {
+        std::string msg;
+        download_and_stage_update(update_info_, cfg_.data_root, msg);
+        show_toast(msg);
+      }
+    }
+    return res;
+  }
+
+  if (screen_ == AppScreen::RgbFnSettingsView) {
+    constexpr int kRgbCount = 4;
+    if (input.is_pressed(Action::Cancel)) {
+      play_sfx(sfx_back_);
+      if (config_dirty_) {
+        save_config(config_path_, cfg_);
+        config_dirty_ = false;
+      }
+      screen_ = AppScreen::MainXmb;
+      return res;
+    }
+    if (input.is_pressed(Action::Up)) {
+      rgb_cursor_ = (rgb_cursor_ - 1 + kRgbCount) % kRgbCount;
+      play_sfx(sfx_scroll_);
+    }
+    if (input.is_pressed(Action::Down)) {
+      rgb_cursor_ = (rgb_cursor_ + 1) % kRgbCount;
+      play_sfx(sfx_scroll_);
+    }
+    int lr = 0;
+    if (input.is_pressed(Action::Left)) lr = -1;
+    if (input.is_pressed(Action::Right) || input.is_pressed(Action::Confirm)) lr = 1;
+    if (lr != 0) {
+      play_sfx(sfx_select_);
+      config_dirty_ = true;
+      switch (rgb_cursor_) {
+        case 0:
+          cfg_.rgb_mode =
+              static_cast<RgbMode>((static_cast<int>(cfg_.rgb_mode) + lr + 4) % 4);
+          break;
+        case 1:
+          cfg_.rgb_color =
+              static_cast<RgbColorPreset>((static_cast<int>(cfg_.rgb_color) + lr + 6) % 6);
+          break;
+        case 2: {
+          const int levels[4] = {20, 50, 80, 100};
+          int cur_idx = 2;
+          for (int k = 0; k < 4; ++k) {
+            if (levels[k] == cfg_.rgb_brightness) cur_idx = k;
+          }
+          cfg_.rgb_brightness = levels[(cur_idx + lr + 4) % 4];
+          break;
+        }
+        case 3:
+          cfg_.fn_action =
+              static_cast<FnAction>((static_cast<int>(cfg_.fn_action) + lr + 5) % 5);
+          break;
+        default: break;
+      }
+      apply_rgb_leds(cfg_, current_theme_);
+    }
+    return res;
+  }
+
+  if (screen_ == AppScreen::LanguageSettingsView) {
+    if (input.is_pressed(Action::Cancel)) {
+      play_sfx(sfx_back_);
+      if (config_dirty_) {
+        save_config(config_path_, cfg_);
+        config_dirty_ = false;
+      }
+      screen_ = AppScreen::MainXmb;
+      return res;
+    }
+    if (input.is_pressed(Action::Up) || input.is_pressed(Action::Down)) {
+      lang_cursor_ = 1 - lang_cursor_;
+      play_sfx(sfx_scroll_);
+    }
+    if (input.is_pressed(Action::Confirm) || input.is_pressed(Action::Left) ||
+        input.is_pressed(Action::Right)) {
+      cfg_.language = (lang_cursor_ == 1) ? Language::German : Language::English;
+      config_dirty_ = true;
+      save_config(config_path_, cfg_);
+      play_sfx(sfx_select_);
+      if (input.is_pressed(Action::Confirm)) {
+        screen_ = AppScreen::MainXmb;
+      }
+    }
+    return res;
+  }
+
+  if (screen_ == AppScreen::StatusBarSettingsView) {
+    constexpr int kStatusCount = 3;
+    if (input.is_pressed(Action::Cancel)) {
+      play_sfx(sfx_back_);
+      if (config_dirty_) {
+        save_config(config_path_, cfg_);
+        config_dirty_ = false;
+      }
+      screen_ = AppScreen::MainXmb;
+      return res;
+    }
+    if (input.is_pressed(Action::Up)) {
+      status_cursor_ = (status_cursor_ - 1 + kStatusCount) % kStatusCount;
+      play_sfx(sfx_scroll_);
+    }
+    if (input.is_pressed(Action::Down)) {
+      status_cursor_ = (status_cursor_ + 1) % kStatusCount;
+      play_sfx(sfx_scroll_);
+    }
+    if (input.is_pressed(Action::Left) || input.is_pressed(Action::Right) ||
+        input.is_pressed(Action::Confirm)) {
+      play_sfx(sfx_select_);
+      config_dirty_ = true;
+      switch (status_cursor_) {
+        case 0: cfg_.show_battery_percent = !cfg_.show_battery_percent; break;
+        case 1: cfg_.clock_12h = !cfg_.clock_12h; break;
+        case 2: cfg_.show_status_cpu = !cfg_.show_status_cpu; break;
+        default: break;
+      }
+    }
+    return res;
+  }
+
+  if (screen_ == AppScreen::CfwSettingsView) {
+    constexpr int kCfwCount = 10;
+    if (input.is_pressed(Action::Cancel)) {
+      if (config_dirty_) {
+        save_config(config_path_, cfg_);
+        config_dirty_ = false;
+      }
+      screen_ = AppScreen::MainXmb;
+      return res;
+    }
+    if (input.is_pressed(Action::Up)) cfw_cursor_ = (cfw_cursor_ - 1 + kCfwCount) % kCfwCount;
+    if (input.is_pressed(Action::Down)) cfw_cursor_ = (cfw_cursor_ + 1) % kCfwCount;
+    int lr = 0;
+    if (input.is_pressed(Action::Left)) lr = -1;
+    if (input.is_pressed(Action::Right) || input.is_pressed(Action::Confirm)) lr = 1;
+    if (lr != 0) {
+      config_dirty_ = true;
+      switch (cfw_cursor_) {
+        case 0:
+          cfg_.cpu_profile =
+              static_cast<CpuProfile>((static_cast<int>(cfg_.cpu_profile) + lr + 4) % 4);
+          break;
+        case 1:
+          cfg_.fan_mode = static_cast<FanMode>((static_cast<int>(cfg_.fan_mode) + lr + 3) % 3);
+          break;
+        case 2:
+          cfg_.ppsspp_backend =
+              static_cast<PpssppBackend>((static_cast<int>(cfg_.ppsspp_backend) + lr + 2) % 2);
+          break;
+        case 3:
+          cfg_.ppsspp_resolution = 1 + ((cfg_.ppsspp_resolution - 1 + lr + 3) % 3);
+          break;
+        case 4: cfg_.skip_coldboot = !cfg_.skip_coldboot; break;
+        case 5: cfg_.skip_gameboot = !cfg_.skip_gameboot; break;
+        case 6: cfg_.show_pic1 = !cfg_.show_pic1; break;
+        case 7: cfg_.monthly_colors = !cfg_.monthly_colors; break;
+        case 8: cfg_.swap_xo = !cfg_.swap_xo; break;
+        case 9:
+          cfg_.auto_scrape_boxart = !cfg_.auto_scrape_boxart;
+          if (cfg_.auto_scrape_boxart) start_background_scraper();
+          break;
+        default: break;
+      }
+    }
+    return res;
+  }
+
+  // Main XMB Navigation
+  if (input.is_pressed(Action::FnSwitch)) {
+    const std::string msg = execute_fn_action(cfg_, current_theme_, config_dirty_);
+    if (!msg.empty()) show_toast("FN: " + msg);
+  }
+  if (input.is_pressed(Action::VshMenu)) {
+    screen_ = AppScreen::VshOverlay;
+    return res;
+  }
+
+  if (input.is_pressed(Action::Left) || input.is_pressed(Action::L1)) {
+    if (active_cat_ > 0) {
+      active_cat_--;
+      play_sfx(sfx_scroll_);
+    }
+  }
+  if (input.is_pressed(Action::Right) || input.is_pressed(Action::R1)) {
+    if (active_cat_ < static_cast<int>(XmbCategory::Count) - 1) {
+      active_cat_++;
+      play_sfx(sfx_scroll_);
+    }
+  }
+
+  const XmbCategory cat = static_cast<XmbCategory>(active_cat_);
+  const int count = item_count_for_category(cat);
+  int& idx = item_index_[active_cat_];
+  idx = std::clamp(idx, 0, count - 1);
+
+  if (input.is_pressed(Action::Up)) {
+    idx = (idx - 1 + count) % count;
+    play_sfx(sfx_scroll_);
+  }
+  if (input.is_pressed(Action::Down)) {
+    idx = (idx + 1) % count;
+    play_sfx(sfx_scroll_);
+  }
+
+  smooth_cat_ = exp_approach(smooth_cat_, static_cast<float>(active_cat_), 12.0f, dt);
+  smooth_item_ = exp_approach(smooth_item_, static_cast<float>(idx), 14.0f, dt);
+
+  if (input.is_pressed(Action::Options) && cat == XmbCategory::Game &&
+      idx < static_cast<int>(games_.size())) {
+    PspGameEntry copy;
+    {
+      std::lock_guard<std::mutex> lock(games_mutex_);
+      copy = games_[idx];
+    }
+    if (scrape_psp_boxart(copy, cfg_.data_root, true)) {
+      std::lock_guard<std::mutex> lock(games_mutex_);
+      if (idx < static_cast<int>(games_.size())) games_[idx].icon_path = copy.icon_path;
+      show_toast("Titelbild geladen: " + copy.title);
+    } else {
+      show_toast("Kein Titelbild gefunden für: " + copy.title);
+    }
+  }
+
+  if (input.is_pressed(Action::Confirm)) {
+    play_sfx(sfx_select_);
+    switch (cat) {
+      case XmbCategory::Settings:
+        if (idx == 0) {
+          screen_ = AppScreen::CfwSettingsView;
+        } else if (idx == 1) {
+          rgb_cursor_ = 0;
+          screen_ = AppScreen::RgbFnSettingsView;
+        } else if (idx == 2) {
+          lang_cursor_ = (cfg_.language == Language::German) ? 1 : 0;
+          screen_ = AppScreen::LanguageSettingsView;
+        } else if (idx == 3) {
+          status_cursor_ = 0;
+          screen_ = AppScreen::StatusBarSettingsView;
+        } else if (idx == 4) {
+          wifi_cursor_ = 0;
+          wifi_entering_pass_ = false;
+          wifi_status_ = get_wifi_status_text();
+          wifi_list_ = scan_wifi_networks();
+          screen_ = AppScreen::WifiSettingsView;
+        } else if (idx == 5) {
+          bt_cursor_ = 0;
+          bt_list_ = scan_bluetooth_devices();
+          screen_ = AppScreen::BluetoothSettingsView;
+        } else if (idx == 6) {
+          update_cursor_ = 0;
+          update_info_ = UpdateInfo{};
+          screen_ = AppScreen::UpdateSettingsView;
+        } else if (idx == 7) {
+          init_setup_wizard();
+          screen_ = AppScreen::SetupWizard;
+        } else if (idx == 8) {
+          reload_libraries();
+          show_toast("Bibliotheken / Libraries refreshed");
+        } else {
+          show_toast("PortalOS 0.1.0 • Allwinner A523 / Mali-G57");
+        }
+        break;
+      case XmbCategory::Photo:
+        if (!photos_.empty()) {
+          photo_cursor_ = idx;
+          photo_zoom_ = 1.0f;
+          screen_ = AppScreen::PhotoViewer;
+        }
+        break;
+      case XmbCategory::Music:
+        if (!music_.empty()) {
+          play_music_index(idx);
+          screen_ = AppScreen::MusicPlayer;
+        }
+        break;
+      case XmbCategory::Video:
+        if (!videos_.empty()) launch_video_player(videos_[idx].path);
+        break;
+      case XmbCategory::Game:
+        if (idx < static_cast<int>(games_.size())) {
+          trigger_gameboot(games_[idx]);
+        } else if (!installed_apps_.empty()) {
+          const int app_idx = idx - static_cast<int>(games_.size());
+          const std::string cmd =
+              "sh " + shell_quote(installed_apps_[app_idx].launch_path) + " >/dev/null 2>&1";
+          if (std::system(cmd.c_str()) != 0) {
+            show_toast("App gestartet: " + installed_apps_[app_idx].name);
+          }
+        }
+        break;
+      case XmbCategory::Store:
+        if (idx == 0) {
+          store_catalog_ = load_theme_store_catalog(cfg_.data_root, cfg_.assets_root,
+                                                    cfg_.theme_store_url, false);
+          store_cursor_ = 0;
+          screen_ = AppScreen::ThemeStoreView;
+        } else {
+          app_catalog_ = load_app_store_catalog(cfg_.data_root, cfg_.assets_root,
+                                                cfg_.app_store_url, false);
+          app_store_cursor_ = 0;
+          screen_ = AppScreen::AppStoreView;
+        }
+        break;
+      default:
+        break;
+    }
+  }
+
+  return res;
+}
+
+void XmbApp::render(Renderer& r) {
+  r.begin_frame();
+
+  if (screen_ == AppScreen::Coldboot) {
+    // Classic PSP Coldboot: black -> sweeping waves -> central light flare -> PortalOS logo
+    const float wave_in = std::clamp(state_timer_ / 1.1f, 0.0f, 1.0f);
+    r.draw_xmb_wave(time_sec_ * 1.35f, current_theme_, cfg_.monthly_colors, wave_in);
+
+    // Sweeping horizontal PSP light flare
+    const float flare_t = std::clamp((state_timer_ - 0.35f) / 1.0f, 0.0f, 1.0f);
+    const float flare_alpha = std::sin(flare_t * 3.14159f) * 0.55f;
+    if (flare_alpha > 0.01f) {
+      const float fw = 220.0f + flare_t * 980.0f;
+      r.draw_pill_glow((Renderer::kWidth - fw) * 0.5f, 344.0f, fw, 32.0f, 16.0f,
+                       {0.78f, 0.92f, 1.0f, flare_alpha});
+    }
+
+    const float fade_in = std::clamp((state_timer_ - 0.65f) / 0.75f, 0.0f, 1.0f);
+    const float fade_out = (state_timer_ > 2.35f)
+                               ? std::clamp(1.0f - (state_timer_ - 2.35f) / 0.65f, 0.0f, 1.0f)
+                               : 1.0f;
+    const float logo_alpha = fade_in * fade_out;
+    r.draw_text("PortalOS", Renderer::kWidth * 0.5f, 304.0f, 66,
+                {1.0f, 1.0f, 1.0f, logo_alpha}, true);
+    r.draw_text("PORTABLE SYSTEM  •  TRIMUI SMART PRO S", Renderer::kWidth * 0.5f, 388.0f, 17,
+                {0.75f, 0.90f, 1.0f, logo_alpha * 0.85f}, true);
+    return;
+  }
+
+  r.draw_xmb_wave(time_sec_, current_theme_, cfg_.monthly_colors, 1.0f);
+
+  if (screen_ == AppScreen::SetupWizard) {
+    r.draw_rounded_rect(120.0f, 70.0f, 1040.0f, 580.0f, 20.0f, {0.05f, 0.09f, 0.18f, 0.88f});
+    r.draw_rounded_rect_outline(120.0f, 70.0f, 1040.0f, 580.0f, 20.0f, 1.5f,
+                                {0.45f, 0.82f, 1.0f, 0.72f});
+
+    r.draw_text(tr(cfg_.language, "setup.welcome"), 160.0f, 96.0f, 28, {1.0f, 1.0f, 1.0f, 1.0f});
+    const char* step_keys[7] = {"setup.step1", "setup.step2", "setup.step3", "setup.step4",
+                                "setup.step5", "setup.step6", "setup.step7"};
+    r.draw_text(tr(cfg_.language, step_keys[setup_step_]), 160.0f, 134.0f, 18,
+                {0.62f, 0.86f, 1.0f, 0.95f});
+
+    if (setup_step_ == 0) {
+      const char* langs[2] = {"English (Default)", "Deutsch"};
+      for (int i = 0; i < 2; ++i) {
+        const float ry = 220.0f + i * 68.0f;
+        const bool sel = (i == setup_cursor_);
+        if (sel) {
+          r.draw_pill_glow(160.0f, ry - 10.0f, 960.0f, 54.0f, 14.0f,
+                           {0.22f, 0.52f, 0.90f, 0.52f});
+        }
+        r.draw_text(langs[i], 190.0f, ry + 4.0f, 22,
+                    sel ? Color4{1.0f, 1.0f, 0.75f, 1.0f} : Color4{0.92f, 0.96f, 1.0f, 0.90f});
+      }
+    } else if (setup_step_ == 1) {
+      r.draw_text("Status: " + wifi_status_, 160.0f, 170.0f, 17, {0.82f, 0.92f, 1.0f, 0.90f});
+      if (wifi_entering_pass_) {
+        r.draw_text("Password for " + wifi_target_ssid_ + ":", 160.0f, 230.0f, 21,
+                    {1.0f, 1.0f, 1.0f, 1.0f});
+        r.draw_rounded_rect(160.0f, 274.0f, 960.0f, 52.0f, 12.0f, {0.10f, 0.22f, 0.42f, 0.9f});
+        r.draw_text(std::string(wifi_password_.size(), '*'), 182.0f, 286.0f, 22,
+                    {1.0f, 1.0f, 0.75f, 1.0f});
+        r.draw_text("Type password & press Enter (Esc to cancel)", 160.0f, 346.0f, 17,
+                    {0.78f, 0.90f, 1.0f, 0.85f});
+      } else {
+        const int n = std::min(5, static_cast<int>(wifi_list_.size()));
+        for (int i = 0; i < n; ++i) {
+          const float ry = 210.0f + i * 54.0f;
+          const bool sel = (i == setup_cursor_);
+          if (sel) {
+            r.draw_pill_glow(160.0f, ry - 6.0f, 960.0f, 44.0f, 12.0f,
+                             {0.22f, 0.52f, 0.90f, 0.50f});
+          }
+          r.draw_text(wifi_list_[i].ssid + (wifi_list_[i].connected ? "  [CONNECTED]" : ""),
+                      186.0f, ry + 4.0f, 20, {1.0f, 1.0f, 1.0f, 1.0f});
+          r.draw_text(std::to_string(wifi_list_[i].signal) + "%", 1090.0f, ry + 4.0f, 18,
+                      {0.78f, 0.90f, 1.0f, 0.9f}, false, true);
+        }
+        const int real_n = static_cast<int>(wifi_list_.size());
+        const float rescan_y = 210.0f + n * 54.0f + 12.0f;
+        if (setup_cursor_ == real_n) {
+          r.draw_pill_glow(160.0f, rescan_y - 6.0f, 960.0f, 44.0f, 12.0f,
+                           {0.22f, 0.52f, 0.90f, 0.50f});
+        }
+        r.draw_text("Rescan Wi-Fi Networks", 186.0f, rescan_y + 4.0f, 20,
+                    {0.85f, 0.94f, 1.0f, 1.0f});
+        const float next_y = rescan_y + 56.0f;
+        if (setup_cursor_ == real_n + 1) {
+          r.draw_pill_glow(160.0f, next_y - 6.0f, 960.0f, 44.0f, 12.0f,
+                           {0.22f, 0.52f, 0.90f, 0.55f});
+        }
+        r.draw_text(std::string(tr(cfg_.language, "common.next")) + " / Skip  ->",
+                    Renderer::kWidth * 0.5f, next_y + 4.0f, 21, {1.0f, 1.0f, 0.75f, 1.0f}, true);
+      }
+    } else if (setup_step_ == 2) {
+      r.draw_text("Current Version: v" + std::string(kPortalOsVersion) +
+                      "   •   Repo: " + cfg_.update_repo,
+                  160.0f, 176.0f, 18, {0.82f, 0.92f, 1.0f, 0.90f});
+      const std::string st = update_info_.checked
+                                 ? (update_info_.available
+                                        ? ("New Version Available: v" + update_info_.latest_version)
+                                        : "System is up to date!")
+                                 : (update_info_.error.empty() ? "Press Confirm to check GitHub"
+                                                               : update_info_.error);
+      r.draw_text(st, 160.0f, 216.0f, 20, {1.0f, 1.0f, 1.0f, 1.0f});
+      const float ry0 = 286.0f;
+      if (setup_cursor_ == 0) {
+        r.draw_pill_glow(160.0f, ry0 - 6.0f, 960.0f, 48.0f, 12.0f, {0.22f, 0.52f, 0.90f, 0.52f});
+      }
+      r.draw_text("Check for Updates", 190.0f, ry0 + 6.0f, 21, {1.0f, 1.0f, 1.0f, 1.0f});
+      if (update_info_.available) {
+        const float ry1 = 348.0f;
+        if (setup_cursor_ == 1) {
+          r.draw_pill_glow(160.0f, ry1 - 6.0f, 960.0f, 48.0f, 12.0f, {0.22f, 0.52f, 0.90f, 0.52f});
+        }
+        r.draw_text("Download & Stage Update", 190.0f, ry1 + 6.0f, 21, {1.0f, 1.0f, 0.75f, 1.0f});
+      }
+      const float ry_next = update_info_.available ? 416.0f : 354.0f;
+      const int next_idx = update_info_.available ? 2 : 1;
+      if (setup_cursor_ == next_idx) {
+        r.draw_pill_glow(160.0f, ry_next - 6.0f, 960.0f, 48.0f, 12.0f,
+                         {0.22f, 0.52f, 0.90f, 0.55f});
+      }
+      r.draw_text(std::string(tr(cfg_.language, "common.next")) + "  ->", Renderer::kWidth * 0.5f,
+                  ry_next + 6.0f, 21, {1.0f, 1.0f, 0.75f, 1.0f}, true);
+    } else if (setup_step_ == 3) {
+      const std::array<std::pair<std::string, std::string>, 7> rows = {{
+          {"Year / Jahr", std::to_string(setup_year_)},
+          {"Month / Monat", std::to_string(setup_month_)},
+          {"Day / Tag", std::to_string(setup_day_)},
+          {"Hour / Stunde", std::to_string(setup_hour_)},
+          {"Minute", std::to_string(setup_minute_)},
+          {"Clock Format", cfg_.clock_12h ? "12h (AM/PM)" : "24h"},
+          {tr(cfg_.language, "common.next"), "->"},
+      }};
+      for (int i = 0; i < 7; ++i) {
+        const float ry = 192.0f + i * 54.0f;
+        const bool sel = (i == setup_cursor_);
+        if (sel) {
+          r.draw_pill_glow(160.0f, ry - 6.0f, 960.0f, 44.0f, 12.0f,
+                           {0.22f, 0.52f, 0.90f, 0.50f});
+        }
+        const Color4 col = sel ? Color4{1.0f, 1.0f, 0.75f, 1.0f} : Color4{0.9f, 0.95f, 1.0f, 0.9f};
+        r.draw_text(rows[i].first, 190.0f, ry + 4.0f, 20, col);
+        r.draw_text((i < 6 ? "< " : "") + rows[i].second + (i < 6 ? " >" : ""), 1090.0f, ry + 4.0f,
+                    20, col, false, true);
+      }
+    } else if (setup_step_ == 4) {
+      for (size_t i = 0; i < store_catalog_.size(); ++i) {
+        const float ry = 196.0f + static_cast<float>(i) * 92.0f;
+        const bool sel = (static_cast<int>(i) == setup_cursor_);
+        if (sel) {
+          r.draw_pill_glow(160.0f, ry - 6.0f, 960.0f, 78.0f, 14.0f,
+                           {0.22f, 0.52f, 0.90f, 0.50f});
+        }
+        const auto& t = store_catalog_[i];
+        r.draw_rounded_rect(180.0f, ry + 6.0f, 52.0f, 52.0f, 12.0f,
+                            {t.wave_secondary.r, t.wave_secondary.g, t.wave_secondary.b, 1.0f});
+        r.draw_text(t.name, 250.0f, ry + 6.0f, 22, {1.0f, 1.0f, 1.0f, 1.0f});
+        r.draw_text(t.description, 250.0f, ry + 36.0f, 17, {0.82f, 0.90f, 0.98f, 0.85f});
+      }
+    } else if (setup_step_ == 5) {
+      r.draw_text(tr(cfg_.language, "setup.step4_note"), 160.0f, 170.0f, 17,
+                  {0.85f, 0.92f, 1.0f, 0.88f});
+      const int n = static_cast<int>(app_catalog_.size());
+      for (int i = 0; i < n; ++i) {
+        const float ry = 216.0f + i * 74.0f;
+        const bool sel = (i == setup_cursor_);
+        if (sel) {
+          r.draw_pill_glow(160.0f, ry - 6.0f, 960.0f, 60.0f, 12.0f,
+                           {0.22f, 0.52f, 0.90f, 0.50f});
+        }
+        const std::string check = setup_app_selected_[i] ? "[x]  " : "[ ]  ";
+        r.draw_text(check + app_catalog_[i].name, 184.0f, ry + 4.0f, 21,
+                    {1.0f, 1.0f, 1.0f, 1.0f});
+        r.draw_text(app_catalog_[i].description, 232.0f, ry + 32.0f, 16,
+                    {0.80f, 0.90f, 0.98f, 0.85f});
+      }
+      const float next_y = 216.0f + n * 74.0f + 10.0f;
+      if (setup_cursor_ == n) {
+        r.draw_pill_glow(160.0f, next_y - 6.0f, 960.0f, 48.0f, 12.0f,
+                         {0.22f, 0.52f, 0.90f, 0.55f});
+      }
+      r.draw_text(std::string(tr(cfg_.language, "common.next")) + "  ->", Renderer::kWidth * 0.5f,
+                  next_y + 6.0f, 22, {1.0f, 1.0f, 0.75f, 1.0f}, true);
+    } else if (setup_step_ == 6) {
+      const std::array<std::pair<std::string, std::string>, 7> controls = {{
+          {"D-Pad / Analog Stick", "Navigate XMB & Lists"},
+          {"X / Enter", "Confirm / Launch Game / Play"},
+          {"O / Esc", "Back / Close Overlay"},
+          {"Triangle / T", "Scrape Cover / Refresh Store / Set Wallpaper"},
+          {"L1 / R1  (Q / E)", "Switch XMB Category"},
+          {"SELECT / Tab", "Open ARK-Style VSH Menu"},
+          {"FN Switch / F3", "Quick Action (CPU / RGB / Fan / Mute)"},
+      }};
+      for (int i = 0; i < 7; ++i) {
+        const float ry = 196.0f + i * 48.0f;
+        r.draw_text(controls[i].first, 180.0f, ry, 19, {0.65f, 0.88f, 1.0f, 1.0f});
+        r.draw_text(controls[i].second, 1080.0f, ry, 19, {0.95f, 0.98f, 1.0f, 0.92f}, false,
+                    true);
+      }
+      r.draw_pill_glow(320.0f, 558.0f, 640.0f, 48.0f, 14.0f, {0.22f, 0.52f, 0.90f, 0.60f});
+      r.draw_text(tr(cfg_.language, "common.finish"), Renderer::kWidth * 0.5f, 569.0f, 21,
+                  {1.0f, 1.0f, 0.75f, 1.0f}, true);
+    }
+    return;
+  }
+
+  if (screen_ == AppScreen::Gameboot) {
+    // Classic PSP Gameboot: bright flash + sweeping wave + centered ICON0/Title -> white fade
+    const float flash = std::max(0.0f, 1.0f - state_timer_ * 2.2f);
+    if (flash > 0.01f) {
+      r.draw_rect(0, 0, Renderer::kWidth, Renderer::kHeight, {0.85f, 0.94f, 1.0f, flash * 0.65f});
+    }
+    const float white_out =
+        (state_timer_ > 1.15f) ? std::clamp((state_timer_ - 1.15f) / 0.45f, 0.0f, 1.0f) : 0.0f;
+    const float content_a = std::clamp(state_timer_ / 0.35f, 0.0f, 1.0f) * (1.0f - white_out);
+
+    if (!pending_game_icon_.empty()) {
+      GLuint ic = r.load_image_texture(pending_game_icon_);
+      if (ic) {
+        r.draw_texture(ic, (Renderer::kWidth - 220.0f) * 0.5f, 220.0f, 220.0f, 122.0f, content_a);
+      }
+    }
+    r.draw_text("PortalOS", Renderer::kWidth * 0.5f, pending_game_icon_.empty() ? 290.0f : 362.0f,
+                52, {1.0f, 1.0f, 1.0f, content_a}, true);
+    r.draw_text(pending_game_title_, Renderer::kWidth * 0.5f,
+                pending_game_icon_.empty() ? 366.0f : 430.0f, 22,
+                {0.75f, 0.90f, 1.0f, content_a}, true);
+    if (white_out > 0.01f) {
+      r.draw_rect(0, 0, Renderer::kWidth, Renderer::kHeight, {0.0f, 0.0f, 0.0f, white_out});
+    }
+    return;
+  }
+
+  // Optional custom wallpaper or active PSP PIC1.PNG background
+  const XmbCategory cur_cat = static_cast<XmbCategory>(active_cat_);
+  std::string bg_path = cfg_.custom_wallpaper;
+  if (cur_cat == XmbCategory::Game && cfg_.show_pic1 && !games_.empty()) {
+    const int idx = std::clamp(item_index_[active_cat_], 0, static_cast<int>(games_.size()) - 1);
+    if (idx < static_cast<int>(games_.size()) && !games_[idx].pic1_path.empty()) {
+      bg_path = games_[idx].pic1_path;
+    }
+  }
+  if (!bg_path.empty()) {
+    GLuint bg_tex = r.load_image_texture(bg_path);
+    if (bg_tex) {
+      r.draw_texture(bg_tex, 0, 0, Renderer::kWidth, Renderer::kHeight, 0.45f);
+      r.draw_rect(0, 0, Renderer::kWidth, Renderer::kHeight, {0.0f, 0.02f, 0.06f, 0.30f});
+    }
+  }
+
+  // Top status bar: PortalOS left, Clock centered, Wi-Fi / BT / Battery (+ %) right
+  const int bat = read_battery_percent();
+  r.draw_text("PortalOS", 36.0f, 22.0f, 20, {0.96f, 0.98f, 1.0f, 0.90f});
+
+  r.draw_text(current_clock_str(cfg_.clock_12h), Renderer::kWidth * 0.5f, 22.0f, 20,
+              {0.98f, 0.99f, 1.0f, 0.95f}, true);
+
+  float rx = Renderer::kWidth - 36.0f;
+  if (cfg_.show_battery_percent) {
+    const std::string bat_str = std::to_string(bat) + "%";
+    r.draw_text(bat_str, rx, 24.0f, 17, {0.94f, 0.97f, 1.0f, 0.92f}, false, true);
+    rx -= static_cast<float>(r.measure_text_width(bat_str, 17)) + 10.0f;
+  }
+
+  const char* bat_icon = (bat > 65) ? "status_bat_full.png"
+                                    : (bat > 25 ? "status_bat_med.png" : "status_bat_low.png");
+  if (GLuint t = r.load_image_texture(cfg_.assets_root + "/icons/" + bat_icon)) {
+    r.draw_texture(t, rx - 26.0f, 22.0f, 26.0f, 22.0f, 0.92f);
+    rx -= 36.0f;
+  }
+  if (GLuint t = r.load_image_texture(cfg_.assets_root + "/icons/status_bt.png")) {
+    r.draw_texture(t, rx - 22.0f, 22.0f, 22.0f, 22.0f, 0.90f);
+    rx -= 30.0f;
+  }
+  if (GLuint t = r.load_image_texture(cfg_.assets_root + "/icons/status_wifi.png")) {
+    r.draw_texture(t, rx - 22.0f, 22.0f, 22.0f, 22.0f, 0.90f);
+    rx -= 34.0f;
+  }
+  if (cfg_.show_status_cpu) {
+    r.draw_text(to_string(cfg_.cpu_profile), rx, 24.0f, 16, {0.88f, 0.94f, 1.0f, 0.85f},
+                false, true);
+  }
+
+  if (screen_ == AppScreen::PhotoViewer && !photos_.empty()) {
+    int iw = 0, ih = 0;
+    GLuint tex = r.load_image_texture(photos_[photo_cursor_].path, &iw, &ih);
+    r.draw_rect(0, 0, Renderer::kWidth, Renderer::kHeight, {0.0f, 0.0f, 0.0f, 0.88f});
+    if (tex) {
+      const float max_w = Renderer::kWidth * 0.92f * photo_zoom_;
+      const float max_h = Renderer::kHeight * 0.84f * photo_zoom_;
+      float dw = max_w, dh = max_h;
+      if (iw > 0 && ih > 0) {
+        const float s = std::min(max_w / iw, max_h / ih);
+        dw = iw * s;
+        dh = ih * s;
+      }
+      r.draw_texture(tex, (Renderer::kWidth - dw) * 0.5f + photo_pan_x_,
+                     (Renderer::kHeight - dh) * 0.5f + photo_pan_y_, dw, dh, 1.0f);
+    }
+    r.draw_text(photos_[photo_cursor_].display_name + "  (L1/R1 Zoom • T als Hintergrund)",
+                Renderer::kWidth * 0.5f, Renderer::kHeight - 40.0f, 17,
+                {0.92f, 0.96f, 1.0f, 0.9f}, true);
+    return;
+  }
+
+  if (screen_ == AppScreen::MusicPlayer && music_cursor_ >= 0 &&
+      music_cursor_ < static_cast<int>(music_.size())) {
+    r.draw_rounded_rect(140.0f, 140.0f, 1000.0f, 440.0f, 18.0f, {0.05f, 0.09f, 0.16f, 0.80f});
+    r.draw_rounded_rect_outline(140.0f, 140.0f, 1000.0f, 440.0f, 18.0f, 1.5f,
+                                {0.5f, 0.82f, 1.0f, 0.55f});
+    r.draw_text("MUSIK-PLAYER", Renderer::kWidth * 0.5f, 168.0f, 18,
+                {0.55f, 0.85f, 1.0f, 0.95f}, true);
+    r.draw_text(music_[music_cursor_].display_name, Renderer::kWidth * 0.5f, 218.0f, 30,
+                {1.0f, 1.0f, 1.0f, 1.0f}, true);
+    r.draw_text(music_paused_ ? "PAUSIERT" : "WIEDERGABE LÄUFT", Renderer::kWidth * 0.5f, 268.0f,
+                17, {0.75f, 0.92f, 1.0f, 0.9f}, true);
+
+    for (int b = 0; b < 24; ++b) {
+      const float amp = music_paused_
+                            ? 0.15f
+                            : (0.25f + 0.75f * std::abs(std::sin(time_sec_ * 4.5f + b * 0.48f)));
+      const float bh = 130.0f * amp;
+      r.draw_rounded_rect(260.0f + b * 32.0f, 480.0f - bh, 20.0f, bh, 6.0f,
+                          {0.45f, 0.82f, 1.0f, 0.85f});
+    }
+    r.draw_text("Bestätigen: Play/Pause  •  L1/R1: Titel  •  Zurück: Im Hintergrund weiter",
+                Renderer::kWidth * 0.5f, 526.0f, 17, {0.85f, 0.92f, 1.0f, 0.85f}, true);
+    return;
+  }
+
+  if (screen_ == AppScreen::ThemeStoreView) {
+    r.draw_rounded_rect(110.0f, 86.0f, 1060.0f, 560.0f, 18.0f, {0.05f, 0.09f, 0.17f, 0.86f});
+    r.draw_rounded_rect_outline(110.0f, 86.0f, 1060.0f, 560.0f, 18.0f, 1.5f,
+                                {0.45f, 0.80f, 1.0f, 0.65f});
+    r.draw_text("PORTALOS THEME STORE", 150.0f, 114.0f, 28, {1.0f, 1.0f, 1.0f, 1.0f});
+    r.draw_text("T: Online-Katalog aktualisieren  •  Bestätigen: Installieren & Aktivieren",
+                150.0f, 152.0f, 17, {0.65f, 0.85f, 1.0f, 0.9f});
+
+    for (size_t i = 0; i < store_catalog_.size(); ++i) {
+      const float ry = 200.0f + static_cast<float>(i) * 94.0f;
+      const bool sel = (static_cast<int>(i) == store_cursor_);
+      if (sel) {
+        r.draw_pill_glow(142.0f, ry - 6.0f, 996.0f, 82.0f, 14.0f, {0.20f, 0.48f, 0.88f, 0.50f});
+      }
+      const auto& t = store_catalog_[i];
+      r.draw_rounded_rect(164.0f, ry + 6.0f, 56.0f, 56.0f, 12.0f,
+                          {t.wave_secondary.r, t.wave_secondary.g, t.wave_secondary.b, 1.0f});
+      r.draw_text(t.name + (t.id == cfg_.active_theme ? "  [AKTIV]"
+                                                      : (t.installed ? "  [Installiert]" : "")),
+                  238.0f, ry + 6.0f, 22, {1.0f, 1.0f, 1.0f, 1.0f});
+      r.draw_text(t.description + "  —  " + t.author, 238.0f, ry + 38.0f, 17,
+                  {0.82f, 0.90f, 0.98f, 0.85f});
+    }
+    return;
+  }
+
+  if (screen_ == AppScreen::AppStoreView) {
+    r.draw_rounded_rect(110.0f, 86.0f, 1060.0f, 560.0f, 18.0f, {0.05f, 0.09f, 0.17f, 0.86f});
+    r.draw_rounded_rect_outline(110.0f, 86.0f, 1060.0f, 560.0f, 18.0f, 1.5f,
+                                {0.45f, 0.80f, 1.0f, 0.65f});
+    r.draw_text("PORTALOS APP STORE", 150.0f, 114.0f, 28, {1.0f, 1.0f, 1.0f, 1.0f});
+    r.draw_text("T: Online-Katalog aktualisieren  •  Bestätigen: App / PortMaster installieren",
+                150.0f, 152.0f, 17, {0.65f, 0.85f, 1.0f, 0.9f});
+
+    for (size_t i = 0; i < app_catalog_.size(); ++i) {
+      const float ry = 200.0f + static_cast<float>(i) * 94.0f;
+      const bool sel = (static_cast<int>(i) == app_store_cursor_);
+      if (sel) {
+        r.draw_pill_glow(142.0f, ry - 6.0f, 996.0f, 82.0f, 14.0f, {0.20f, 0.48f, 0.88f, 0.50f});
+      }
+      const auto& a = app_catalog_[i];
+      r.draw_rounded_rect(164.0f, ry + 8.0f, 52.0f, 52.0f, 12.0f, {0.16f, 0.46f, 0.82f, 0.92f});
+      r.draw_text(a.id.substr(0, 2), 190.0f, ry + 21.0f, 20, {1.0f, 1.0f, 1.0f, 1.0f}, true);
+      r.draw_text(a.name + (a.installed ? "  [Installiert]" : "  [Verfügbar]"),
+                  234.0f, ry + 6.0f, 22, {1.0f, 1.0f, 1.0f, 1.0f});
+      r.draw_text(a.description + "  (" + a.category + " • v" + a.version + ")",
+                  234.0f, ry + 38.0f, 17, {0.82f, 0.90f, 0.98f, 0.85f});
+    }
+    return;
+  }
+
+  if (screen_ == AppScreen::WifiSettingsView) {
+    r.draw_rounded_rect(140.0f, 95.0f, 1000.0f, 520.0f, 18.0f, {0.05f, 0.09f, 0.17f, 0.88f});
+    r.draw_rounded_rect_outline(140.0f, 95.0f, 1000.0f, 520.0f, 18.0f, 1.5f,
+                                {0.45f, 0.80f, 1.0f, 0.65f});
+    r.draw_text(tr(cfg_.language, "wifi.title"), 180.0f, 124.0f, 24, {1.0f, 1.0f, 1.0f, 1.0f});
+    r.draw_text(wifi_status_, 180.0f, 160.0f, 17, {0.65f, 0.88f, 1.0f, 0.92f});
+
+    if (wifi_entering_pass_) {
+      r.draw_text("Password for " + wifi_target_ssid_ + ":", 180.0f, 224.0f, 20,
+                  {1.0f, 1.0f, 1.0f, 1.0f});
+      r.draw_rounded_rect(180.0f, 266.0f, 920.0f, 50.0f, 12.0f, {0.10f, 0.22f, 0.42f, 0.9f});
+      r.draw_text(std::string(wifi_password_.size(), '*'), 200.0f, 278.0f, 22,
+                  {1.0f, 1.0f, 0.75f, 1.0f});
+      r.draw_text("Type password & press Enter (Esc to cancel)", 180.0f, 336.0f, 17,
+                  {0.78f, 0.90f, 1.0f, 0.85f});
+    } else {
+      const int n = std::min(6, static_cast<int>(wifi_list_.size()));
+      for (int i = 0; i < n; ++i) {
+        const float ry = 204.0f + i * 52.0f;
+        const bool sel = (i == wifi_cursor_);
+        if (sel) {
+          r.draw_pill_glow(166.0f, ry - 6.0f, 948.0f, 42.0f, 12.0f,
+                           {0.22f, 0.50f, 0.88f, 0.50f});
+        }
+        r.draw_text(wifi_list_[i].ssid + (wifi_list_[i].connected ? "  [CONNECTED]" : ""),
+                    188.0f, ry + 4.0f, 20, {1.0f, 1.0f, 1.0f, 1.0f});
+        r.draw_text(std::to_string(wifi_list_[i].signal) + "%", 1094.0f, ry + 4.0f, 18,
+                    {0.78f, 0.90f, 1.0f, 0.9f}, false, true);
+      }
+      const int real_n = static_cast<int>(wifi_list_.size());
+      const float ry_scan = 204.0f + n * 52.0f + 12.0f;
+      if (wifi_cursor_ == real_n) {
+        r.draw_pill_glow(166.0f, ry_scan - 6.0f, 948.0f, 44.0f, 12.0f,
+                         {0.22f, 0.50f, 0.88f, 0.55f});
+      }
+      r.draw_text("Rescan Wi-Fi Networks", 188.0f, ry_scan + 4.0f, 20,
+                  {1.0f, 1.0f, 0.75f, 1.0f});
+    }
+    return;
+  }
+
+  if (screen_ == AppScreen::BluetoothSettingsView) {
+    r.draw_rounded_rect(140.0f, 95.0f, 1000.0f, 520.0f, 18.0f, {0.05f, 0.09f, 0.17f, 0.88f});
+    r.draw_rounded_rect_outline(140.0f, 95.0f, 1000.0f, 520.0f, 18.0f, 1.5f,
+                                {0.45f, 0.80f, 1.0f, 0.65f});
+    r.draw_text(tr(cfg_.language, "bt.title"), 180.0f, 124.0f, 24, {1.0f, 1.0f, 1.0f, 1.0f});
+
+    if (bt_cursor_ == 0) {
+      r.draw_pill_glow(166.0f, 174.0f, 948.0f, 44.0f, 12.0f, {0.22f, 0.50f, 0.88f, 0.50f});
+    }
+    r.draw_text("Bluetooth Power", 188.0f, 184.0f, 20, {1.0f, 1.0f, 1.0f, 1.0f});
+    r.draw_text(bt_power_ ? "On" : "Off", 1094.0f, 184.0f, 20, {0.82f, 0.92f, 1.0f, 1.0f}, false,
+                true);
+
+    if (bt_cursor_ == 1) {
+      r.draw_pill_glow(166.0f, 228.0f, 948.0f, 44.0f, 12.0f, {0.22f, 0.50f, 0.88f, 0.50f});
+    }
+    r.draw_text("Scan Bluetooth Devices", 188.0f, 238.0f, 20, {1.0f, 1.0f, 0.75f, 1.0f});
+
+    const int n = std::min(5, static_cast<int>(bt_list_.size()));
+    for (int i = 0; i < n; ++i) {
+      const float ry = 294.0f + i * 52.0f;
+      if (bt_cursor_ == i + 2) {
+        r.draw_pill_glow(166.0f, ry - 6.0f, 948.0f, 44.0f, 12.0f, {0.22f, 0.50f, 0.88f, 0.50f});
+      }
+      r.draw_text(bt_list_[i].name + (bt_list_[i].connected ? "  [CONNECTED]" : ""), 188.0f,
+                  ry + 4.0f, 20, {1.0f, 1.0f, 1.0f, 1.0f});
+    }
+    return;
+  }
+
+  if (screen_ == AppScreen::UpdateSettingsView) {
+    r.draw_rounded_rect(180.0f, 130.0f, 920.0f, 380.0f, 18.0f, {0.05f, 0.09f, 0.17f, 0.88f});
+    r.draw_rounded_rect_outline(180.0f, 130.0f, 920.0f, 380.0f, 18.0f, 1.5f,
+                                {0.45f, 0.80f, 1.0f, 0.65f});
+    r.draw_text(tr(cfg_.language, "upd.title"), 220.0f, 160.0f, 24, {1.0f, 1.0f, 1.0f, 1.0f});
+    r.draw_text("Current: v" + std::string(kPortalOsVersion) + "  •  Repo: " + cfg_.update_repo,
+                220.0f, 202.0f, 18, {0.72f, 0.88f, 1.0f, 0.92f});
+
+    const std::string st = update_info_.checked
+                               ? (update_info_.available
+                                      ? ("Update Available: v" + update_info_.latest_version)
+                                      : "System is up to date!")
+                               : (update_info_.error.empty() ? "Ready to check GitHub Releases"
+                                                             : update_info_.error);
+    r.draw_text(st, 220.0f, 244.0f, 20, {1.0f, 1.0f, 1.0f, 1.0f});
+
+    if (update_cursor_ == 0) {
+      r.draw_pill_glow(206.0f, 304.0f, 868.0f, 48.0f, 12.0f, {0.22f, 0.50f, 0.88f, 0.52f});
+    }
+    r.draw_text("Check for Updates", 230.0f, 316.0f, 21, {1.0f, 1.0f, 1.0f, 1.0f});
+    if (update_info_.available) {
+      if (update_cursor_ == 1) {
+        r.draw_pill_glow(206.0f, 366.0f, 868.0f, 48.0f, 12.0f, {0.22f, 0.50f, 0.88f, 0.52f});
+      }
+      r.draw_text("Download & Stage Update", 230.0f, 378.0f, 21, {1.0f, 1.0f, 0.75f, 1.0f});
+    }
+    return;
+  }
+
+  if (screen_ == AppScreen::RgbFnSettingsView) {
+    r.draw_rounded_rect(200.0f, 130.0f, 880.0f, 380.0f, 18.0f, {0.05f, 0.09f, 0.17f, 0.88f});
+    r.draw_rounded_rect_outline(200.0f, 130.0f, 880.0f, 380.0f, 18.0f, 1.5f,
+                                {0.45f, 0.80f, 1.0f, 0.65f});
+    r.draw_text(tr(cfg_.language, "rgb.title"), 240.0f, 160.0f, 24, {1.0f, 1.0f, 1.0f, 1.0f});
+
+    const std::array<std::pair<std::string, std::string>, 4> rows = {{
+        {"RGB Ring Mode", to_string(cfg_.rgb_mode)},
+        {"RGB Color Preset", to_string(cfg_.rgb_color)},
+        {"RGB Brightness", std::to_string(cfg_.rgb_brightness) + "%"},
+        {"FN Switch Action", to_string(cfg_.fn_action)},
+    }};
+    for (int i = 0; i < 4; ++i) {
+      const float ry = 230.0f + i * 56.0f;
+      const bool sel = (i == rgb_cursor_);
+      if (sel) {
+        r.draw_pill_glow(226.0f, ry - 6.0f, 828.0f, 44.0f, 12.0f, {0.22f, 0.50f, 0.88f, 0.50f});
+      }
+      const Color4 col = sel ? Color4{1.0f, 1.0f, 0.7f, 1.0f} : Color4{0.9f, 0.95f, 1.0f, 0.9f};
+      r.draw_text(rows[i].first, 246.0f, ry + 2.0f, 20, col);
+      r.draw_text("< " + rows[i].second + " >", 1034.0f, ry + 2.0f, 20, col, false, true);
+    }
+    return;
+  }
+
+  if (screen_ == AppScreen::LanguageSettingsView) {
+    r.draw_rounded_rect(260.0f, 170.0f, 760.0f, 280.0f, 18.0f, {0.05f, 0.09f, 0.17f, 0.88f});
+    r.draw_rounded_rect_outline(260.0f, 170.0f, 760.0f, 280.0f, 18.0f, 1.5f,
+                                {0.45f, 0.80f, 1.0f, 0.65f});
+    r.draw_text(tr(cfg_.language, "lang.title"), 300.0f, 200.0f, 24, {1.0f, 1.0f, 1.0f, 1.0f});
+    const char* opts[2] = {"English", "Deutsch"};
+    for (int i = 0; i < 2; ++i) {
+      const float ry = 276.0f + i * 62.0f;
+      const bool sel = (i == lang_cursor_);
+      if (sel) {
+        r.draw_pill_glow(290.0f, ry - 6.0f, 700.0f, 48.0f, 12.0f, {0.22f, 0.50f, 0.88f, 0.52f});
+      }
+      const bool active = ((i == 0 && cfg_.language == Language::English) ||
+                           (i == 1 && cfg_.language == Language::German));
+      r.draw_text(std::string(opts[i]) + (active ? "   [ACTIVE]" : ""), 320.0f, ry + 4.0f, 22,
+                  sel ? Color4{1.0f, 1.0f, 0.7f, 1.0f} : Color4{0.9f, 0.95f, 1.0f, 0.9f});
+    }
+    return;
+  }
+
+  if (screen_ == AppScreen::StatusBarSettingsView) {
+    r.draw_rounded_rect(200.0f, 150.0f, 880.0f, 320.0f, 18.0f, {0.05f, 0.09f, 0.17f, 0.88f});
+    r.draw_rounded_rect_outline(200.0f, 150.0f, 880.0f, 320.0f, 18.0f, 1.5f,
+                                {0.45f, 0.80f, 1.0f, 0.65f});
+    r.draw_text(tr(cfg_.language, "status.title"), 240.0f, 180.0f, 24, {1.0f, 1.0f, 1.0f, 1.0f});
+
+    const std::array<std::pair<std::string, std::string>, 3> rows = {{
+        {"Akku-Prozent in Zahlen anzeigen", cfg_.show_battery_percent ? "An" : "Aus"},
+        {"Uhrzeit-Format", cfg_.clock_12h ? "12 Stunden (AM/PM)" : "24 Stunden"},
+        {"CPU-Profil in Leiste anzeigen", cfg_.show_status_cpu ? "An" : "Aus"},
+    }};
+
+    for (int i = 0; i < 3; ++i) {
+      const float ry = 248.0f + i * 54.0f;
+      const bool sel = (i == status_cursor_);
+      if (sel) {
+        r.draw_pill_glow(226.0f, ry - 6.0f, 828.0f, 44.0f, 12.0f, {0.22f, 0.50f, 0.88f, 0.50f});
+      }
+      const Color4 col = sel ? Color4{1.0f, 1.0f, 0.7f, 1.0f} : Color4{0.9f, 0.95f, 1.0f, 0.9f};
+      r.draw_text(rows[i].first, 246.0f, ry + 2.0f, 20, col);
+      r.draw_text("< " + rows[i].second + " >", 1034.0f, ry + 2.0f, 20, col, false, true);
+    }
+    return;
+  }
+
+  if (screen_ == AppScreen::CfwSettingsView) {
+    r.draw_rounded_rect(180.0f, 82.0f, 920.0f, 566.0f, 18.0f, {0.05f, 0.09f, 0.17f, 0.86f});
+    r.draw_rounded_rect_outline(180.0f, 82.0f, 920.0f, 566.0f, 18.0f, 1.5f,
+                                {0.45f, 0.80f, 1.0f, 0.65f});
+    r.draw_text("PORTALOS CFW-EINSTELLUNGEN (ARK-STYLE)", 216.0f, 108.0f, 22,
+                {1.0f, 1.0f, 1.0f, 1.0f});
+
+    const std::array<std::pair<std::string, std::string>, 10> rows = {{
+        {"CPU-Leistungsprofil", to_string(cfg_.cpu_profile)},
+        {"Lüfter-Modus (TSPS)", to_string(cfg_.fan_mode)},
+        {"PPSSPP Grafik-Backend", to_string(cfg_.ppsspp_backend)},
+        {"PPSSPP Render-Auflösung", std::to_string(cfg_.ppsspp_resolution) + "x PSP (720p)"},
+        {"Coldboot überspringen", cfg_.skip_coldboot ? "Ja" : "Nein"},
+        {"Gameboot überspringen", cfg_.skip_gameboot ? "Ja" : "Nein"},
+        {"Spiel-Hintergrund (PIC1.PNG)", cfg_.show_pic1 ? "An" : "Aus"},
+        {"Monatliche XMB-Farben", cfg_.monthly_colors ? "An" : "Aus"},
+        {"X / O Tasten tauschen", cfg_.swap_xo ? "O = Bestätigen" : "X = Bestätigen"},
+        {"Auto-Titelbild-Scraper", cfg_.auto_scrape_boxart ? "An" : "Aus"},
+    }};
+
+    for (int i = 0; i < 10; ++i) {
+      const float ry = 164.0f + i * 44.0f;
+      const bool sel = (i == cfw_cursor_);
+      if (sel) {
+        r.draw_pill_glow(206.0f, ry - 4.0f, 868.0f, 38.0f, 10.0f, {0.22f, 0.50f, 0.88f, 0.50f});
+      }
+      const Color4 col = sel ? Color4{1.0f, 1.0f, 0.7f, 1.0f} : Color4{0.9f, 0.95f, 1.0f, 0.9f};
+      r.draw_text(rows[i].first, 226.0f, ry + 2.0f, 20, col);
+      r.draw_text("< " + rows[i].second + " >", 1046.0f, ry + 2.0f, 20, col, false, true);
+    }
+    return;
+  }
+
+  // xmb-menu-es-de 16:9 XMB Layout: active column at ~22.5% (288px), icon bar at ~24.5% (176px)
+  const float anchor_x = 288.0f;
+  const float bar_y = 176.0f;
+  const float cat_spacing = 158.0f;
+
+  for (int c = 0; c < static_cast<int>(XmbCategory::Count); ++c) {
+    const float dist = std::abs(c - smooth_cat_);
+    const float cx = anchor_x + (c - smooth_cat_) * cat_spacing;
+    const float scale = (c == active_cat_) ? 1.18f : 0.78f;
+    const float alpha = std::clamp(1.0f - dist * 0.22f, 0.28f, 1.0f);
+    const Color4 icon_col = (c == active_cat_) ? Color4{1.0f, 1.0f, 1.0f, alpha}
+                                               : Color4{0.85f, 0.92f, 1.0f, alpha * 0.85f};
+
+    r.draw_category_icon(static_cast<CategoryIcon>(c), cx, bar_y, 70.0f * scale, icon_col);
+    if (c == active_cat_) {
+      r.draw_text(tr(cfg_.language, kCategoryKeys[c]), cx, bar_y + 46.0f, 19,
+                  {1.0f, 1.0f, 1.0f, 0.98f}, true);
+    }
+  }
+
+  // Vertical Item List + classic xmb-menu-es-de right-side metadata line (pos 0.39, 0.50)
+  const int count = item_count_for_category(cur_cat);
+  const int cur_idx = std::clamp(item_index_[active_cat_], 0, count - 1);
+
+  for (int i = 0; i < count; ++i) {
+    const float dy = static_cast<float>(i) - smooth_item_;
+    if (std::abs(dy) > 4.5f) continue;
+
+    const float iy = (i == cur_idx) ? (bar_y + 150.0f)
+                                    : (dy < 0 ? (bar_y - 54.0f + dy * 54.0f)
+                                              : (bar_y + 206.0f + dy * 60.0f));
+    const bool sel = (i == cur_idx);
+    const float alpha = sel ? 1.0f : std::clamp(0.76f - std::abs(dy) * 0.15f, 0.22f, 0.76f);
+
+    bool is_wide = false;
+    const std::string icon_path_copy = item_icon_path(cur_cat, i, is_wide);
+
+    if (sel) {
+      GLuint icon_tex = icon_path_copy.empty() ? 0 : r.load_image_texture(icon_path_copy);
+      if (icon_tex) {
+        const float iw = is_wide ? 148.0f : 78.0f;
+        const float ih = is_wide ? 84.0f : 78.0f;
+        r.draw_pill_glow(anchor_x - iw * 0.5f - 8.0f, iy - 6.0f, iw + 16.0f, ih + 12.0f, 14.0f,
+                         {0.35f, 0.72f, 1.0f, 0.36f});
+        r.draw_texture(icon_tex, anchor_x - iw * 0.5f, iy, iw, ih, 1.0f);
+      } else {
+        r.draw_pill_glow(anchor_x - 36.0f, iy + 6.0f, 72.0f, 44.0f, 12.0f,
+                         {0.35f, 0.72f, 1.0f, 0.35f});
+      }
+
+      // Right: xmb-menu-es-de metadata split line (x = 498px, y = 360px)
+      const float meta_x = 498.0f;
+      const float line_y = 360.0f;
+      r.draw_text(item_label(cur_cat, i), meta_x, line_y - 38.0f, 24, {1.0f, 1.0f, 1.0f, 1.0f});
+      r.draw_rect(meta_x, line_y, 736.0f, 2.0f, {1.0f, 1.0f, 1.0f, 0.72f});
+      r.draw_text(item_sublabel(cur_cat, i), meta_x, line_y + 12.0f, 17,
+                  {0.82f, 0.92f, 1.0f, 0.92f});
+    } else {
+      float text_x = anchor_x + 18.0f;
+      GLuint icon_tex = icon_path_copy.empty() ? 0 : r.load_image_texture(icon_path_copy);
+      if (icon_tex) {
+        const float iw = is_wide ? 64.0f : 38.0f;
+        const float ih = is_wide ? 38.0f : 38.0f;
+        r.draw_texture(icon_tex, anchor_x - iw * 0.5f, iy - 1.0f, iw, ih, alpha);
+        text_x = anchor_x + iw * 0.5f + 16.0f;
+      }
+      r.draw_text(item_label(cur_cat, i), text_x, iy + 4.0f, 19, {1.0f, 1.0f, 1.0f, alpha});
+    }
+  }
+
+  // Bottom help bar with PlayStation button icons from xmb-menu-es-de
+  const std::string ok_btn = cfg_.swap_xo ? "btn_circle.png" : "btn_cross.png";
+  const std::string back_btn = cfg_.swap_xo ? "btn_cross.png" : "btn_circle.png";
+  if (GLuint t = r.load_image_texture(cfg_.assets_root + "/icons/" + ok_btn)) {
+    r.draw_texture(t, 36.0f, Renderer::kHeight - 40.0f, 22.0f, 22.0f, 0.90f);
+  }
+  r.draw_text(tr(cfg_.language, "help.open"), 64.0f, Renderer::kHeight - 38.0f, 17,
+              {0.90f, 0.95f, 1.0f, 0.82f});
+
+  if (GLuint t = r.load_image_texture(cfg_.assets_root + "/icons/" + back_btn)) {
+    r.draw_texture(t, 146.0f, Renderer::kHeight - 40.0f, 22.0f, 22.0f, 0.90f);
+  }
+  r.draw_text(tr(cfg_.language, "help.back"), 174.0f, Renderer::kHeight - 38.0f, 17,
+              {0.90f, 0.95f, 1.0f, 0.82f});
+
+  if (GLuint t = r.load_image_texture(cfg_.assets_root + "/icons/btn_triangle.png")) {
+    r.draw_texture(t, 258.0f, Renderer::kHeight - 40.0f, 22.0f, 22.0f, 0.90f);
+  }
+  r.draw_text(tr(cfg_.language, "help.options"), 286.0f, Renderer::kHeight - 38.0f, 17,
+              {0.90f, 0.95f, 1.0f, 0.82f});
+
+  r.draw_text(tr(cfg_.language, "help.right"), Renderer::kWidth - 36.0f, Renderer::kHeight - 38.0f,
+              17, {0.88f, 0.94f, 1.0f, 0.78f}, false, true);
+
+  if (toast_timer_ > 0.0f && !toast_msg_.empty()) {
+    r.draw_rounded_rect(320.0f, Renderer::kHeight - 94.0f, 640.0f, 42.0f, 14.0f,
+                        {0.06f, 0.14f, 0.28f, 0.92f});
+    r.draw_rounded_rect_outline(320.0f, Renderer::kHeight - 94.0f, 640.0f, 42.0f, 14.0f, 1.5f,
+                                {0.55f, 0.85f, 1.0f, 0.80f});
+    r.draw_text(toast_msg_, Renderer::kWidth * 0.5f, Renderer::kHeight - 83.0f, 17,
+                {1.0f, 1.0f, 1.0f, 1.0f}, true);
+  }
+
+  if (screen_ == AppScreen::VshOverlay) {
+    vsh_menu_.render(r, cfg_);
+  }
+}
+
+}  // namespace portal

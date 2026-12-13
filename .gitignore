@@ -1,0 +1,10 @@
+build/
+vendor/
+portal_data/
+*.iso
+*.cso
+*.chd
+.DS_Store
+*.swp
+*.o
+*.a

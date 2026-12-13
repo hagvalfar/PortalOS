@@ -1,0 +1,39 @@
+name: PortalOS Release
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  build-tg5050:
+    runs-on: ubuntu-latest
+    container:
+      image: ghcr.io/loveretro/tg5050-toolchain:latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Cross-compile portal-xmb (TG5050 / aarch64)
+        run: |
+          cmake -S . -B build/tg5050 -G Ninja \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DPORTAL_TARGET_TG5050=ON \
+            -DCMAKE_C_COMPILER=aarch64-linux-gnu-gcc \
+            -DCMAKE_CXX_COMPILER=aarch64-linux-gnu-g++
+          cmake --build build/tg5050 --target portal-xmb -j"$(nproc)"
+
+      - name: Package OTA archive
+        run: |
+          mkdir -p dist/PortalOS/bin
+          cp build/tg5050/portal-xmb dist/PortalOS/bin/
+          cp -r assets dist/PortalOS/
+          cp target/tg5050/*.sh dist/PortalOS/
+          tar -czf portalos-tg5050.tar.gz -C dist PortalOS
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: portalos-tg5050.tar.gz

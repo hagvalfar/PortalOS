@@ -1,0 +1,70 @@
+# Trimui Smart Pro S (`TG5050`) — Basis-OS & PortalOS Setup
+
+Da dein Trimui Smart Pro S aktuell **kein OS** installiert hat, liegen alle offiziellen Hersteller-Dateien bereits heruntergeladen in `vendor/tsps-stock/`:
+
+| Datei | Zweck |
+|---|---|
+| `sd_recovery_tg5050_smart_pro_S_v1.0.1_20251218.7z` | Vollständiges **SD-Recovery-Image** (`sd_recovery_tg5050_smart_pro_S_1.0.1_20251218.img`, 2,5 GiB) um den internen eMMC-Speicher wiederherzustellen |
+| `trimui_tg5050_20251218_v1.0.1.7z` | Offizielles Firmware-Update (`trimui_tg5050.awimg`, v1.0.1) |
+| `trimui_smartpro_S_tg5050_sd_base_20251222.7z` | Offizielles SD-Basispaket (inkl. `/mnt/SDCARD/Emus/PPSSPP/PPSSPPSDL` mit Vulkan-Support) |
+
+> **Wichtig:** Auf dem Smart Pro S (`TG5050`) niemals Images für das alte Modell (`TG5040`) flashen!
+
+---
+
+## Schritt 1: Basis-Linux auf den internen eMMC flashen (einmalig)
+
+Wenn das Gerät komplett leer ist bzw. nicht startet, nutze das **SD-Recovery-Image**:
+
+1. Nimm eine **leere/zweite MicroSD-Karte** (alle Daten darauf werden überschrieben!).
+2. Entpacke `vendor/tsps-stock/sd_recovery_tg5050_smart_pro_S_v1.0.1_20251218.7z`:
+   ```bash
+   7z x vendor/tsps-stock/sd_recovery_tg5050_smart_pro_S_v1.0.1_20251218.7z -o/tmp/tsps-recovery
+   ```
+3. Schreibe das `.img` unter Linux direkt auf die Recovery-SD-Karte (z. B. mit **balenaEtcher** oder `dd`, `sdX` sorgfältig prüfen):
+   ```bash
+   sudo dd if=/tmp/tsps-recovery/sd_recovery_tg5050_smart_pro_S_v1.0.1_20251218/sd_recovery_tg5050_smart_pro_S_1.0.1_20251218.img of=/dev/sdX bs=4M status=progress conv=fsync
+   ```
+4. Trimui Smart Pro S komplett ausschalten (zur Sicherheit **20 Sekunden** Power-Taste gedrückt halten).
+5. Recovery-SD-Karte einlegen und **USB-C-Ladekabel anschließen** (keine Tasten drücken!).
+6. Nach ca. 10 Sekunden erscheint ein **grüner Fortschrittsbalken**. Warte, bis sich das Gerät automatisch abschaltet.
+7. Recovery-SD-Karte entfernen. Das Basis-Linux (`v1.0.1`, `TG5050`) ist nun auf dem internen eMMC installiert.
+
+---
+
+## Schritt 2: Haupt-MicroSD-Karte (FAT32) vorbereiten
+
+1. Formatiere deine Haupt-MicroSD-Karte (z. B. 64–256 GB) als **FAT32** (MBR).
+2. Entpacke `vendor/tsps-stock/trimui_smartpro_S_tg5050_sd_base_20251222.7z` direkt auf das Root-Verzeichnis der Haupt-SD-Karte (`/mnt/SDCARD/`).
+   - Dadurch liegen bereits `/Emus/PPSSPP/PPSSPPSDL` und `.config/ppsspp/PSP/SYSTEM/ppsspp.ini` exakt an den richtigen Stellen.
+3. Erstelle bzw. fülle die PortalOS-Medienordner auf der SD-Karte:
+   - `/ISO/` (PSP-`.iso`, `.cso`, `.chd`)
+   - `/PSP/GAME/` (`EBOOT.PBP` Homebrew/Games)
+   - `/PSP/SAVEDATA/`
+   - `/Music/`, `/Videos/`, `/Pictures/`, `/Themes/`
+
+---
+
+## Schritt 3: PortalOS auf der SD-Karte einrichten
+
+1. Cross-compile `portal-xmb` für `aarch64`:
+   ```bash
+   ./scripts/build-tg5050.sh
+   ```
+2. Kopiere auf die Haupt-SD-Karte:
+   - `build/tg5050/portal-xmb` → `/mnt/SDCARD/PortalOS/bin/portal-xmb`
+   - `assets/` → `/mnt/SDCARD/PortalOS/assets/`
+   - `target/tg5050/runportal.sh` & `target/tg5050/launch_ppsspp.sh` → `/mnt/SDCARD/PortalOS/`
+3. Für den Start als Ersatz von `MainUI` kannst du auf dem TSPS `Apps/PortalOS/launch.sh` anlegen oder den Stock-Autostart-Hook auf `/mnt/SDCARD/PortalOS/runportal.sh` zeigen lassen (SD-Karte raus = sofort wieder Stock-UI, null Brick-Risiko).
+
+---
+
+## Schritt 4: PortalOS Bootlogo (`1280×720` BMP) installieren
+
+Das generierte Logo liegt unter `assets/boot/bootlogo.bmp` (`1280×720`, 24-bit unkomprimiertes Windows-BMP).
+
+- Auf dem Gerät per SSH/ADB oder Terminal-App ausführen:
+  ```sh
+  sh /mnt/SDCARD/PortalOS/install_bootlogo.sh /mnt/SDCARD/PortalOS/assets/boot/bootlogo.bmp
+  ```
+- Das Skript prüft Format & Größe, legt automatisch ein Backup des Original-Logos an und schreibt das neue `bootlogo.bmp` sicher auf die Boot-Partition.
