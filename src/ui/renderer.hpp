@@ -1,6 +1,12 @@
 #pragma once
 
+#if __has_include(<GLES3/gl3.h>)
+#define PORTAL_USE_GLES3 1
 #include <GLES3/gl3.h>
+#else
+#define PORTAL_USE_GLES3 0
+#include <GLES2/gl2.h>
+#endif
 #include <SDL.h>
 #include <SDL_ttf.h>
 

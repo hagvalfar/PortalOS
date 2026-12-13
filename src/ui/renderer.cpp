@@ -14,6 +14,7 @@
 namespace portal {
 namespace {
 
+#if PORTAL_USE_GLES3
 const char* kQuadVertexShader = R"(#version 300 es
 layout(location = 0) in vec2 aPos;
 layout(location = 1) in vec2 aUv;
@@ -49,14 +50,13 @@ void main() {
 }
 )";
 
-// Anti-aliased SDF rounded rectangle / outline / soft glow shader
 const char* kRoundedFragmentShader = R"(#version 300 es
 precision highp float;
 in vec2 vUv;
 uniform vec2 uSize;
 uniform float uRadius;
-uniform float uThickness; // <= 0: filled, > 0: outline
-uniform float uSoftness;  // > 0: soft glow falloff
+uniform float uThickness;
+uniform float uSoftness;
 uniform vec4 uColor;
 out vec4 FragColor;
 
@@ -95,7 +95,6 @@ void main() {
 }
 )";
 
-// Authentic PSP XMB silky translucent flowing ribbons.
 const char* kWaveFragmentShader = R"(#version 300 es
 precision highp float;
 in vec2 vUv;
@@ -112,7 +111,6 @@ float waveRibbon(vec2 uv, float phase, float freq, float amp, float yOff, float 
   float s2 = sin(uv.x * (freq * 0.48) - uTime * uSpeed * 0.42 + phase * 1.6);
   float curve = yOff + (s1 * 0.65 + s2 * 0.35) * amp * uAmp;
   float dist = uv.y - curve;
-  // Asymmetric PSP ribbon: sharp bright upper rim + soft fading tail below
   float rim = exp(-abs(dist) * (1.0 / max(width, 0.003))) * 0.55;
   float body = smoothstep(-width * 8.0, 0.0, dist) * smoothstep(width * 2.2, 0.0, dist) * 0.28;
   return rim + body;
@@ -120,7 +118,6 @@ float waveRibbon(vec2 uv, float phase, float freq, float amp, float yOff, float 
 
 void main() {
   vec2 uv = vUv;
-  // Classic PSP diagonal atmospheric gradient
   float diag = clamp(uv.y * 0.72 + (1.0 - uv.x) * 0.28, 0.0, 1.0);
   vec3 deepBg = uPrimary * 0.30;
   vec3 midBg  = mix(uPrimary * 0.95, uSecondary * 0.62, 0.40);
@@ -135,12 +132,132 @@ void main() {
   float totalWave = (w1 * 0.75 + w2 * 0.65 + w3 * 0.55 + w4 * 0.40) * uIntensity;
   col += highlight * totalWave;
 
-  // Soft edge vignette
   float vig = smoothstep(1.30, 0.20, length(uv - vec2(0.5, 0.48)));
   col *= mix(0.72, 1.04, vig);
   FragColor = vec4(col, 1.0);
 }
 )";
+#else
+const char* kQuadVertexShader = R"(#version 100
+attribute vec2 aPos;
+attribute vec2 aUv;
+uniform vec4 uRect;
+uniform vec2 uScreen;
+varying vec2 vUv;
+void main() {
+  vec2 px = uRect.xy + aPos * uRect.zw;
+  vec2 ndc = vec2((px.x / uScreen.x) * 2.0 - 1.0,
+                  1.0 - (px.y / uScreen.y) * 2.0);
+  gl_Position = vec4(ndc, 0.0, 1.0);
+  vUv = aUv;
+}
+)";
+
+const char* kSolidFragmentShader = R"(#version 100
+precision mediump float;
+uniform vec4 uColor;
+void main() {
+  gl_FragColor = uColor;
+}
+)";
+
+const char* kTexFragmentShader = R"(#version 100
+precision mediump float;
+varying vec2 vUv;
+uniform sampler2D uTex;
+uniform vec4 uColor;
+void main() {
+  gl_FragColor = texture2D(uTex, vUv) * uColor;
+}
+)";
+
+const char* kRoundedFragmentShader = R"(#version 100
+precision highp float;
+varying vec2 vUv;
+uniform vec2 uSize;
+uniform float uRadius;
+uniform float uThickness;
+uniform float uSoftness;
+uniform vec4 uColor;
+
+float sdRoundedBox(vec2 p, vec2 b, float r) {
+  vec2 q = abs(p) - b + vec2(r);
+  return min(max(q.x, q.y), 0.0) + length(max(q, 0.0)) - r;
+}
+
+void main() {
+  vec2 halfSize = uSize * 0.5;
+  vec2 p = (vUv - 0.5) * uSize;
+  float r = min(uRadius, min(halfSize.x, halfSize.y));
+  float d = sdRoundedBox(p, halfSize - vec2(max(uSoftness, 1.0)), r);
+
+  float alpha = 0.0;
+  if (uSoftness > 0.5) {
+    alpha = exp(-max(d, 0.0) / uSoftness) * smoothstep(uSoftness * 2.5, 0.0, d);
+    if (d < 0.0) alpha = 1.0;
+  } else if (uThickness > 0.0) {
+    float outer = 1.0 - smoothstep(-0.75, 0.75, d);
+    float inner = 1.0 - smoothstep(-0.75, 0.75, d + uThickness);
+    alpha = clamp(outer - inner, 0.0, 1.0);
+  } else {
+    alpha = 1.0 - smoothstep(-0.75, 0.75, d);
+  }
+  gl_FragColor = vec4(uColor.rgb, uColor.a * alpha);
+}
+)";
+
+const char* kWaveVertexShader = R"(#version 100
+attribute vec2 aPos;
+attribute vec2 aUv;
+varying vec2 vUv;
+void main() {
+  vUv = aPos;
+  gl_Position = vec4(aPos * 2.0 - 1.0, 0.0, 1.0);
+}
+)";
+
+const char* kWaveFragmentShader = R"(#version 100
+precision highp float;
+varying vec2 vUv;
+uniform float uTime;
+uniform vec3 uPrimary;
+uniform vec3 uSecondary;
+uniform float uSpeed;
+uniform float uAmp;
+uniform float uIntensity;
+
+float waveRibbon(vec2 uv, float phase, float freq, float amp, float yOff, float width) {
+  float s1 = sin(uv.x * freq + uTime * uSpeed * 0.65 + phase);
+  float s2 = sin(uv.x * (freq * 0.48) - uTime * uSpeed * 0.42 + phase * 1.6);
+  float curve = yOff + (s1 * 0.65 + s2 * 0.35) * amp * uAmp;
+  float dist = uv.y - curve;
+  float rim = exp(-abs(dist) * (1.0 / max(width, 0.003))) * 0.55;
+  float body = smoothstep(-width * 8.0, 0.0, dist) * smoothstep(width * 2.2, 0.0, dist) * 0.28;
+  return rim + body;
+}
+
+void main() {
+  vec2 uv = vUv;
+  float diag = clamp(uv.y * 0.72 + (1.0 - uv.x) * 0.28, 0.0, 1.0);
+  vec3 deepBg = uPrimary * 0.30;
+  vec3 midBg  = mix(uPrimary * 0.95, uSecondary * 0.62, 0.40);
+  vec3 col = mix(deepBg, midBg, smoothstep(0.0, 1.0, diag));
+
+  float w1 = waveRibbon(uv, 0.2, 2.8, 0.13, 0.52, 0.010);
+  float w2 = waveRibbon(uv, 1.9, 2.2, 0.16, 0.48, 0.014);
+  float w3 = waveRibbon(uv, 3.7, 3.3, 0.10, 0.56, 0.008);
+  float w4 = waveRibbon(uv, 5.1, 1.7, 0.19, 0.44, 0.018);
+
+  vec3 highlight = mix(uSecondary, vec3(0.95, 0.98, 1.0), 0.55);
+  float totalWave = (w1 * 0.75 + w2 * 0.65 + w3 * 0.55 + w4 * 0.40) * uIntensity;
+  col += highlight * totalWave;
+
+  float vig = smoothstep(1.30, 0.20, length(uv - vec2(0.5, 0.48)));
+  col *= mix(0.72, 1.04, vig);
+  gl_FragColor = vec4(col, 1.0);
+}
+)";
+#endif
 
 std::string find_font_file(const std::string& assets_root) {
   const std::vector<std::string> candidates = {
@@ -192,6 +309,8 @@ GLuint Renderer::link_program(const char* vs_src, const char* fs_src) {
   GLuint prog = glCreateProgram();
   glAttachShader(prog, vs);
   glAttachShader(prog, fs);
+  glBindAttribLocation(prog, 0, "aPos");
+  glBindAttribLocation(prog, 1, "aUv");
   glLinkProgram(prog);
   glDeleteShader(vs);
   glDeleteShader(fs);
@@ -243,6 +362,7 @@ bool Renderer::init(const std::string& assets_root) {
       0.0f, 1.0f, 0.0f, 1.0f,
       1.0f, 1.0f, 1.0f, 1.0f,
   };
+#if PORTAL_USE_GLES3
   glGenVertexArrays(1, &quad_vao_);
   glGenBuffers(1, &quad_vbo_);
   glBindVertexArray(quad_vao_);
@@ -254,6 +374,12 @@ bool Renderer::init(const std::string& assets_root) {
   glVertexAttribPointer(1, 2, GL_FLOAT, GL_FALSE, 4 * sizeof(float),
                         reinterpret_cast<void*>(2 * sizeof(float)));
   glBindVertexArray(0);
+#else
+  glGenBuffers(1, &quad_vbo_);
+  glBindBuffer(GL_ARRAY_BUFFER, quad_vbo_);
+  glBufferData(GL_ARRAY_BUFFER, sizeof(verts), verts, GL_STATIC_DRAW);
+  glBindBuffer(GL_ARRAY_BUFFER, 0);
+#endif
 
   // Load smooth anti-aliased category icons
   const std::array<const char*, static_cast<std::size_t>(CategoryIcon::Count)> icon_names = {{
@@ -286,7 +412,9 @@ void Renderer::shutdown() {
   cat_icons_.fill(0);
 
   if (quad_vbo_) { glDeleteBuffers(1, &quad_vbo_); quad_vbo_ = 0; }
+#if PORTAL_USE_GLES3
   if (quad_vao_) { glDeleteVertexArrays(1, &quad_vao_); quad_vao_ = 0; }
+#endif
   if (quad_program_) { glDeleteProgram(quad_program_); quad_program_ = 0; }
   if (tex_program_) { glDeleteProgram(tex_program_); tex_program_ = 0; }
   if (wave_program_) { glDeleteProgram(wave_program_); wave_program_ = 0; }
@@ -339,9 +467,20 @@ void Renderer::draw_xmb_wave(float time_sec, const ThemeSpec& theme, bool use_mo
   glUniform1f(glGetUniformLocation(wave_program_, "uAmp"), theme.wave_amplitude);
   glUniform1f(glGetUniformLocation(wave_program_, "uIntensity"), intensity);
 
+#if PORTAL_USE_GLES3
   glBindVertexArray(quad_vao_);
   glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
   glBindVertexArray(0);
+#else
+  glBindBuffer(GL_ARRAY_BUFFER, quad_vbo_);
+  glEnableVertexAttribArray(0);
+  glVertexAttribPointer(0, 2, GL_FLOAT, GL_FALSE, 4 * sizeof(float), nullptr);
+  glEnableVertexAttribArray(1);
+  glVertexAttribPointer(1, 2, GL_FLOAT, GL_FALSE, 4 * sizeof(float),
+                        reinterpret_cast<void*>(2 * sizeof(float)));
+  glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
+  glBindBuffer(GL_ARRAY_BUFFER, 0);
+#endif
 }
 
 void Renderer::draw_quad_internal(GLuint prog,
@@ -361,9 +500,20 @@ void Renderer::draw_quad_internal(GLuint prog,
     glBindTexture(GL_TEXTURE_2D, tex);
     glUniform1i(glGetUniformLocation(prog, "uTex"), 0);
   }
+#if PORTAL_USE_GLES3
   glBindVertexArray(quad_vao_);
   glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
   glBindVertexArray(0);
+#else
+  glBindBuffer(GL_ARRAY_BUFFER, quad_vbo_);
+  glEnableVertexAttribArray(0);
+  glVertexAttribPointer(0, 2, GL_FLOAT, GL_FALSE, 4 * sizeof(float), nullptr);
+  glEnableVertexAttribArray(1);
+  glVertexAttribPointer(1, 2, GL_FLOAT, GL_FALSE, 4 * sizeof(float),
+                        reinterpret_cast<void*>(2 * sizeof(float)));
+  glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
+  glBindBuffer(GL_ARRAY_BUFFER, 0);
+#endif
 }
 
 void Renderer::draw_rect(float x, float y, float w, float h, Color4 color) {
