@@ -228,7 +228,7 @@ ThemeSpec make_default_theme() {
   t.author = "PortalOS Team";
   t.version = "1.0.0";
   t.description = "Klassisches PSP-XMB-Design mit 12 monatlichen Wellenfarben.";
-  t.use_monthly_colors = true;
+  t.use_monthly_colors = false;
   t.monthly_colors = {{
       {205 / 255.f, 215 / 255.f, 225 / 255.f},  // Jan
       {225 / 255.f, 195 / 255.f, 65 / 255.f},   // Feb
@@ -415,7 +415,7 @@ bool install_theme_from_catalog(const ThemeSpec& theme, const std::string& data_
       << "  \"text_color\": [" << c255(theme.text_color.r) << ", "
       << c255(theme.text_color.g) << ", " << c255(theme.text_color.b) << "],\n"
       << "  \"wave_speed\": " << theme.wave_speed << ",\n"
-      << "  \"use_monthly_colors\": " << (theme.id == "default" ? "true" : "false") << "\n"
+      << "  \"use_monthly_colors\": " << (theme.use_monthly_colors ? "true" : "false") << "\n"
       << "}\n";
   return out.good();
 }

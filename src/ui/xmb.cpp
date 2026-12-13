@@ -708,6 +708,7 @@ XmbUpdateResult XmbApp::update(float dt, const InputState& input) {
           play_sfx(sfx_select_);
           setup_step_ = 4;
           setup_cursor_ = 0;
+          if (!store_catalog_.empty()) current_theme_ = store_catalog_[0];
         }
       }
     } else if (setup_step_ == 4) {
