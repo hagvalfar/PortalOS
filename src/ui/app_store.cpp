@@ -189,8 +189,10 @@ std::vector<AppEntry> discover_installed_apps(const std::string& data_root) {
     else continue;
 
     AppEntry a;
-    a.id = entry.path().filename().string();
-    a.name = a.id;
+    a.id = dir_name;
+    if (a.id == "InputTester") a.name = "Input Tester";
+    else if (a.id == "KeyMapper") a.name = "Button Remapper";
+    else a.name = a.id;
     a.category = "App";
     a.launch_path = exec_path.string();
     a.installed = true;

@@ -54,8 +54,8 @@ chmod +x "${SD_STAGE}/.tmp_update/updater" "${SD_STAGE}/.tmp_update/tg5050.sh"
 cp "${ROOT_DIR}/target/tg5050/trimui/app/MainUI" "${SD_STAGE}/trimui/app/MainUI"
 cp "${ROOT_DIR}/target/tg5050/trimui/app/runtrimui.sh" "${SD_STAGE}/trimui/app/runtrimui.sh"
 chmod +x "${SD_STAGE}/trimui/app/MainUI" "${SD_STAGE}/trimui/app/runtrimui.sh"
-cp -r "${ROOT_DIR}/target/tg5050/Apps/PortalOS/." "${SD_STAGE}/Apps/PortalOS/"
-chmod +x "${SD_STAGE}/Apps/PortalOS/launch.sh"
+cp -r "${ROOT_DIR}/target/tg5050/Apps/." "${SD_STAGE}/Apps/"
+chmod +x "${SD_STAGE}/Apps/"*"/launch.sh" 2>/dev/null || true
 cp -rn "${ROOT_DIR}/assets/themes/." "${SD_STAGE}/Themes/" 2>/dev/null || true
 
 # Ensure all staged files/directories are readable & writable by any user

@@ -1,5 +1,8 @@
 #include "core/input.hpp"
 
+#include <fstream>
+#include <sstream>
+
 namespace portal {
 namespace {
 
@@ -94,12 +97,109 @@ void InputManager::open_first_controller() {
   }
 }
 
+void InputManager::ensure_custom_init() {
+  if (custom_initialized_) return;
+  custom_buttons_.fill(-1);
+  custom_initialized_ = true;
+}
+
+void InputManager::reset_keyremap() {
+  custom_buttons_.fill(-1);
+  custom_initialized_ = true;
+}
+
+void InputManager::set_action_button(Action a, int sdl_button) {
+  ensure_custom_init();
+  const auto idx = static_cast<std::size_t>(a);
+  if (idx < custom_buttons_.size()) {
+    custom_buttons_[idx] = sdl_button;
+  }
+}
+
+int InputManager::get_action_button(Action a) const {
+  if (!custom_initialized_) return -1;
+  const auto idx = static_cast<std::size_t>(a);
+  return (idx < custom_buttons_.size()) ? custom_buttons_[idx] : -1;
+}
+
+bool InputManager::load_keyremap(const std::string& path) {
+  reset_keyremap();
+  std::ifstream f(path);
+  if (!f.is_open()) return false;
+  std::string line;
+  while (std::getline(f, line)) {
+    const auto eq = line.find('=');
+    if (eq == std::string::npos) continue;
+    const std::string key = line.substr(0, eq);
+    int val = -1;
+    try {
+      val = std::stoi(line.substr(eq + 1));
+    } catch (...) {
+      continue;
+    }
+    if (val < 0 || val >= 24) continue;
+    if (key == "confirm") set_action_button(Action::Confirm, val);
+    else if (key == "cancel") set_action_button(Action::Cancel, val);
+    else if (key == "options") set_action_button(Action::Options, val);
+    else if (key == "square") set_action_button(Action::Square, val);
+    else if (key == "l1") set_action_button(Action::L1, val);
+    else if (key == "r1") set_action_button(Action::R1, val);
+    else if (key == "vsh") set_action_button(Action::VshMenu, val);
+    else if (key == "start") set_action_button(Action::Start, val);
+    else if (key == "home") set_action_button(Action::Home, val);
+    else if (key == "menu") set_action_button(Action::Menu, val);
+    else if (key == "fn") set_action_button(Action::FnSwitch, val);
+  }
+  return true;
+}
+
+bool InputManager::save_keyremap(const std::string& path) const {
+  std::ofstream f(path, std::ios::trunc);
+  if (!f.is_open()) return false;
+  auto write_if = [&](const char* name, Action a) {
+    const int b = get_action_button(a);
+    if (b >= 0) f << name << "=" << b << "\n";
+  };
+  write_if("confirm", Action::Confirm);
+  write_if("cancel", Action::Cancel);
+  write_if("options", Action::Options);
+  write_if("square", Action::Square);
+  write_if("l1", Action::L1);
+  write_if("r1", Action::R1);
+  write_if("vsh", Action::VshMenu);
+  write_if("start", Action::Start);
+  write_if("home", Action::Home);
+  write_if("menu", Action::Menu);
+  write_if("fn", Action::FnSwitch);
+  return true;
+}
+
+std::string InputManager::controller_name() const {
+  if (!controller_) return "None";
+  const char* n = SDL_GameControllerName(controller_);
+  return n ? std::string(n) : std::string("SDL GameController");
+}
+
+Action InputManager::resolve_controller_button(Uint8 button, bool swap_xo) const {
+  if (custom_initialized_) {
+    for (std::size_t i = 0; i < custom_buttons_.size(); ++i) {
+      if (custom_buttons_[i] == static_cast<int>(button)) {
+        return static_cast<Action>(i);
+      }
+    }
+  }
+  return map_controller_button(button, swap_xo);
+}
+
 void InputManager::init() {
+  ensure_custom_init();
   open_first_controller();
 }
 
 void InputManager::poll(bool swap_xo, InputState& state) {
   state.pressed.fill(false);
+  state.raw_btn_pressed.fill(false);
+  state.last_raw_button = -1;
   state.text_input.clear();
   state.backspace_pressed = false;
 
@@ -140,14 +240,22 @@ void InputManager::poll(bool swap_xo, InputState& state) {
         break;
       }
       case SDL_CONTROLLERBUTTONDOWN: {
-        const Action a = map_controller_button(ev.cbutton.button, swap_xo);
+        if (ev.cbutton.button < state.raw_btn_held.size()) {
+          state.raw_btn_held[ev.cbutton.button] = true;
+          state.raw_btn_pressed[ev.cbutton.button] = true;
+        }
+        state.last_raw_button = ev.cbutton.button;
+        const Action a = resolve_controller_button(ev.cbutton.button, swap_xo);
         if (a != Action::Count) {
           trigger_action(state, a);
         }
         break;
       }
       case SDL_CONTROLLERBUTTONUP: {
-        const Action a = map_controller_button(ev.cbutton.button, swap_xo);
+        if (ev.cbutton.button < state.raw_btn_held.size()) {
+          state.raw_btn_held[ev.cbutton.button] = false;
+        }
+        const Action a = resolve_controller_button(ev.cbutton.button, swap_xo);
         if (a != Action::Count) {
           release_action(state, a);
         }
@@ -163,6 +271,10 @@ void InputManager::poll(bool swap_xo, InputState& state) {
     const int ay = SDL_GameControllerGetAxis(controller_, SDL_CONTROLLER_AXIS_LEFTY);
     state.analog_x = ax;
     state.analog_y = ay;
+    state.right_x = SDL_GameControllerGetAxis(controller_, SDL_CONTROLLER_AXIS_RIGHTX);
+    state.right_y = SDL_GameControllerGetAxis(controller_, SDL_CONTROLLER_AXIS_RIGHTY);
+    state.l2_axis = SDL_GameControllerGetAxis(controller_, SDL_CONTROLLER_AXIS_TRIGGERLEFT);
+    state.r2_axis = SDL_GameControllerGetAxis(controller_, SDL_CONTROLLER_AXIS_TRIGGERRIGHT);
 
     const int dir_x = (ax < -kStickDeadzone) ? -1 : ((ax > kStickDeadzone) ? 1 : 0);
     const int dir_y = (ay < -kStickDeadzone) ? -1 : ((ay > kStickDeadzone) ? 1 : 0);

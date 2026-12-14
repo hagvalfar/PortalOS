@@ -75,9 +75,11 @@ int main(int argc, char* argv[]) {
 
   portal::InputManager input_mgr;
   input_mgr.init();
+  input_mgr.load_keyremap(cfg.data_root + "/PortalOS/keyremap.conf");
   portal::InputState input;
 
   portal::XmbApp app(cfg, config_path);
+  app.set_input_manager(&input_mgr);
   app.init();
 
   Uint64 prev_ticks = SDL_GetPerformanceCounter();

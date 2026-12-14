@@ -29,9 +29,16 @@ enum class Action : std::size_t {
 struct InputState {
   std::array<bool, static_cast<std::size_t>(Action::Count)> pressed{};
   std::array<bool, static_cast<std::size_t>(Action::Count)> held{};
+  std::array<bool, 24> raw_btn_held{};
+  std::array<bool, 24> raw_btn_pressed{};
+  int last_raw_button = -1;
   bool quit_requested = false;
   int analog_x = 0;  // -32768..32767
   int analog_y = 0;
+  int right_x = 0;
+  int right_y = 0;
+  int l2_axis = 0;
+  int r2_axis = 0;
   std::string text_input;
   bool backspace_pressed = false;
 
@@ -51,11 +58,22 @@ class InputManager {
   void init();
   void poll(bool swap_xo, InputState& state);
 
+  bool load_keyremap(const std::string& path);
+  bool save_keyremap(const std::string& path) const;
+  void reset_keyremap();
+  void set_action_button(Action a, int sdl_button);
+  int get_action_button(Action a) const;
+  std::string controller_name() const;
+
  private:
   SDL_GameController* controller_ = nullptr;
   int prev_stick_dir_x_ = 0;
   int prev_stick_dir_y_ = 0;
+  std::array<int, static_cast<std::size_t>(Action::Count)> custom_buttons_{};
+  bool custom_initialized_ = false;
 
+  void ensure_custom_init();
+  Action resolve_controller_button(Uint8 button, bool swap_xo) const;
   void open_first_controller();
 };
 

@@ -47,6 +47,8 @@ enum class AppScreen {
   UpdateSettingsView,
   SystemInfoView,
   ExpandingSdView,
+  InputTestView,
+  KeyMapperView,
   Gameboot,
 };
 
@@ -62,6 +64,7 @@ class XmbApp {
   ~XmbApp();
 
   void init();
+  void set_input_manager(InputManager* mgr) { input_mgr_ = mgr; }
   XmbUpdateResult update(float dt, const InputState& input);
   void render(Renderer& r);
 
@@ -118,6 +121,12 @@ class XmbApp {
   std::string sysinfo_ip_;
   std::string sysinfo_mac_;
   std::string sysinfo_storage_;
+
+  InputManager* input_mgr_ = nullptr;
+  float input_test_exit_hold_ = 0.0f;
+  int remap_cursor_ = 0;
+  bool remap_waiting_ = false;
+  InputState last_input_;
 
   // First-run Setup Wizard state
   int setup_step_ = 0;

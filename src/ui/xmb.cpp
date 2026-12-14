@@ -627,6 +627,7 @@ std::string XmbApp::item_icon_path(XmbCategory cat, int idx, bool& is_wide_thumb
 
 XmbUpdateResult XmbApp::update(float dt, const InputState& input) {
   XmbUpdateResult res;
+  last_input_ = input;
   time_sec_ += dt;
   if (toast_timer_ > 0.0f) {
     toast_timer_ = std::max(0.0f, toast_timer_ - dt);
@@ -847,6 +848,73 @@ XmbUpdateResult XmbApp::update(float dt, const InputState& input) {
       std::ofstream f("/tmp/portal_power_action", std::ios::trunc);
       f << "expand_sd";
       res.should_quit = true;
+    }
+    return res;
+  }
+
+  if (screen_ == AppScreen::InputTestView) {
+    if (input.is_held(Action::VshMenu) && input.is_held(Action::Start)) {
+      input_test_exit_hold_ += dt;
+      if (input_test_exit_hold_ >= 0.7f) {
+        play_sfx(sfx_back_);
+        input_test_exit_hold_ = 0.0f;
+        screen_ = AppScreen::MainXmb;
+      }
+    } else {
+      input_test_exit_hold_ = 0.0f;
+    }
+    return res;
+  }
+
+  if (screen_ == AppScreen::KeyMapperView) {
+    static constexpr std::array<Action, 10> kRemapActions = {{
+        Action::Confirm,
+        Action::Cancel,
+        Action::Options,
+        Action::Square,
+        Action::L1,
+        Action::R1,
+        Action::VshMenu,
+        Action::Start,
+        Action::Home,
+        Action::Menu,
+    }};
+    const int total_rows = static_cast<int>(kRemapActions.size()) + 1;
+    if (remap_waiting_) {
+      if (input.last_raw_button >= 0 && input_mgr_) {
+        input_mgr_->set_action_button(kRemapActions[remap_cursor_], input.last_raw_button);
+        input_mgr_->save_keyremap(cfg_.data_root + "/PortalOS/keyremap.conf");
+        remap_waiting_ = false;
+        play_sfx(sfx_select_);
+        show_toast("Mapping saved (BTN " + std::to_string(input.last_raw_button) + ")");
+      }
+      return res;
+    }
+    if (input.is_pressed(Action::Cancel)) {
+      play_sfx(sfx_back_);
+      screen_ = AppScreen::MainXmb;
+      return res;
+    }
+    if (input.is_pressed(Action::Up)) {
+      play_sfx(sfx_scroll_);
+      remap_cursor_ = (remap_cursor_ - 1 + total_rows) % total_rows;
+    }
+    if (input.is_pressed(Action::Down)) {
+      play_sfx(sfx_scroll_);
+      remap_cursor_ = (remap_cursor_ + 1) % total_rows;
+    }
+    if (input.is_pressed(Action::Confirm)) {
+      play_sfx(sfx_select_);
+      if (remap_cursor_ == static_cast<int>(kRemapActions.size())) {
+        if (input_mgr_) {
+          input_mgr_->reset_keyremap();
+          std::error_code ec;
+          std::filesystem::remove(cfg_.data_root + "/PortalOS/keyremap.conf", ec);
+        }
+        show_toast("Key mapping reset to default");
+      } else {
+        remap_waiting_ = true;
+      }
     }
     return res;
   }
@@ -1494,10 +1562,20 @@ XmbUpdateResult XmbApp::update(float dt, const InputState& input) {
           trigger_gameboot(games_[idx]);
         } else if (!installed_apps_.empty()) {
           const int app_idx = idx - static_cast<int>(games_.size());
-          const std::string cmd =
-              "sh " + shell_quote(installed_apps_[app_idx].launch_path) + " >/dev/null 2>&1";
-          if (std::system(cmd.c_str()) != 0) {
-            show_toast("App gestartet: " + installed_apps_[app_idx].name);
+          const std::string& app_id = installed_apps_[app_idx].id;
+          if (app_id == "InputTester") {
+            input_test_exit_hold_ = 0.0f;
+            screen_ = AppScreen::InputTestView;
+          } else if (app_id == "KeyMapper") {
+            remap_cursor_ = 0;
+            remap_waiting_ = false;
+            screen_ = AppScreen::KeyMapperView;
+          } else {
+            const std::string cmd =
+                "sh " + shell_quote(installed_apps_[app_idx].launch_path) + " >/dev/null 2>&1";
+            if (std::system(cmd.c_str()) != 0) {
+              show_toast("App gestartet: " + installed_apps_[app_idx].name);
+            }
           }
         }
         break;
@@ -1785,6 +1863,124 @@ void XmbApp::render_active_screen(Renderer& r) {
     draw_bottom_bar(r, tr(cfg_.language, "help.next"),
                     setup_step_ > 0 ? tr(cfg_.language, "help.back") : "", "",
                     wifi_entering_pass_ ? tr(cfg_.language, "help.osk_right") : "");
+    return;
+  }
+
+  if (screen_ == AppScreen::InputTestView) {
+    r.draw_rounded_rect(90.0f, 70.0f, 1100.0f, 570.0f, 18.0f, {0.05f, 0.09f, 0.17f, 0.90f});
+    r.draw_rounded_rect_outline(90.0f, 70.0f, 1100.0f, 570.0f, 18.0f, 1.5f,
+                                {0.45f, 0.80f, 1.0f, 0.70f});
+    r.draw_text(tr(cfg_.language, "inputtest.title"), 130.0f, 96.0f, 26, {1.0f, 1.0f, 1.0f, 1.0f});
+    const std::string cname = input_mgr_ ? input_mgr_->controller_name() : "Unknown";
+    r.draw_text("Controller: " + cname, 1150.0f, 102.0f, 17, {0.65f, 0.88f, 1.0f, 0.92f}, false,
+                true);
+
+    auto draw_pad_btn = [&](float bx, float by, float bw, float bh, const char* lbl, Action a) {
+      const bool active = last_input_.is_held(a);
+      const Color4 bg = active ? Color4{0.18f, 0.72f, 0.96f, 0.92f}
+                               : Color4{0.10f, 0.16f, 0.28f, 0.85f};
+      const Color4 br = active ? Color4{0.85f, 0.98f, 1.0f, 1.0f}
+                               : Color4{0.40f, 0.62f, 0.85f, 0.55f};
+      r.draw_rounded_rect(bx, by, bw, bh, 10.0f, bg);
+      r.draw_rounded_rect_outline(bx, by, bw, bh, 10.0f, 1.5f, br);
+      r.draw_text(lbl, bx + bw * 0.5f, by + bh * 0.5f - 10.0f, 18, {1.0f, 1.0f, 1.0f, 1.0f}, true);
+    };
+
+    draw_pad_btn(150.0f, 154.0f, 130.0f, 42.0f, "L1", Action::L1);
+    draw_pad_btn(1000.0f, 154.0f, 130.0f, 42.0f, "R1", Action::R1);
+
+    draw_pad_btn(210.0f, 230.0f, 56.0f, 52.0f, "UP", Action::Up);
+    draw_pad_btn(210.0f, 342.0f, 56.0f, 52.0f, "DN", Action::Down);
+    draw_pad_btn(150.0f, 286.0f, 56.0f, 52.0f, "LT", Action::Left);
+    draw_pad_btn(270.0f, 286.0f, 56.0f, 52.0f, "RT", Action::Right);
+
+    draw_pad_btn(1010.0f, 230.0f, 56.0f, 52.0f, "Y/△", Action::Options);
+    draw_pad_btn(1010.0f, 342.0f, 56.0f, 52.0f, "OK", Action::Confirm);
+    draw_pad_btn(950.0f, 286.0f, 56.0f, 52.0f, "X/□", Action::Square);
+    draw_pad_btn(1070.0f, 286.0f, 56.0f, 52.0f, "BK", Action::Cancel);
+
+    draw_pad_btn(420.0f, 240.0f, 120.0f, 44.0f, "SELECT", Action::VshMenu);
+    draw_pad_btn(560.0f, 240.0f, 120.0f, 44.0f, "START", Action::Start);
+    draw_pad_btn(700.0f, 240.0f, 120.0f, 44.0f, "HOME", Action::Home);
+    draw_pad_btn(420.0f, 300.0f, 180.0f, 44.0f, "MENU", Action::Menu);
+    draw_pad_btn(640.0f, 300.0f, 180.0f, 44.0f, "FN", Action::FnSwitch);
+
+    r.draw_rounded_rect(180.0f, 430.0f, 130.0f, 130.0f, 14.0f, {0.08f, 0.14f, 0.24f, 0.9f});
+    r.draw_rounded_rect_outline(180.0f, 430.0f, 130.0f, 130.0f, 14.0f, 1.5f,
+                                {0.45f, 0.78f, 1.0f, 0.65f});
+    const float sx = 245.0f + (static_cast<float>(last_input_.analog_x) / 32768.0f) * 48.0f;
+    const float sy = 495.0f + (static_cast<float>(last_input_.analog_y) / 32768.0f) * 48.0f;
+    r.draw_rounded_rect(sx - 10.0f, sy - 10.0f, 20.0f, 20.0f, 10.0f, {0.35f, 0.88f, 1.0f, 0.95f});
+    r.draw_text("L-Stick X:" + std::to_string(last_input_.analog_x) +
+                    " Y:" + std::to_string(last_input_.analog_y),
+                335.0f, 456.0f, 17, {0.85f, 0.94f, 1.0f, 0.9f});
+    r.draw_text("L2:" + std::to_string(last_input_.l2_axis) +
+                    "  R2:" + std::to_string(last_input_.r2_axis),
+                335.0f, 492.0f, 17, {0.85f, 0.94f, 1.0f, 0.9f});
+
+    std::string raw_str = "Raw SDL BTN held: ";
+    for (std::size_t b = 0; b < last_input_.raw_btn_held.size(); ++b) {
+      if (last_input_.raw_btn_held[b]) raw_str += "[" + std::to_string(b) + "] ";
+    }
+    r.draw_text(raw_str, 335.0f, 528.0f, 17, {1.0f, 0.92f, 0.55f, 0.95f});
+
+    draw_bottom_bar(r, "", "", "", tr(cfg_.language, "inputtest.exit"));
+    return;
+  }
+
+  if (screen_ == AppScreen::KeyMapperView) {
+    r.draw_rounded_rect(140.0f, 70.0f, 1000.0f, 570.0f, 18.0f, {0.05f, 0.09f, 0.17f, 0.90f});
+    r.draw_rounded_rect_outline(140.0f, 70.0f, 1000.0f, 570.0f, 18.0f, 1.5f,
+                                {0.45f, 0.80f, 1.0f, 0.70f});
+    r.draw_text(tr(cfg_.language, "remap.title"), 180.0f, 96.0f, 26, {1.0f, 1.0f, 1.0f, 1.0f});
+    if (remap_waiting_) {
+      r.draw_text(tr(cfg_.language, "remap.prompt"), 180.0f, 134.0f, 18,
+                  {1.0f, 0.88f, 0.35f, 1.0f});
+    }
+
+    struct RemapRow {
+      const char* label;
+      Action action;
+    };
+    static constexpr std::array<RemapRow, 10> kRows = {{
+        {"Confirm (OK)", Action::Confirm},
+        {"Cancel (Back)", Action::Cancel},
+        {"Options (Triangle / Y)", Action::Options},
+        {"Square (X)", Action::Square},
+        {"L1 Shoulder", Action::L1},
+        {"R1 Shoulder", Action::R1},
+        {"VSH Menu (Select)", Action::VshMenu},
+        {"Start", Action::Start},
+        {"Home", Action::Home},
+        {"Menu", Action::Menu},
+    }};
+    const int total = static_cast<int>(kRows.size()) + 1;
+    const int max_vis = 9;
+    const int win_start = std::max(0, std::min(remap_cursor_ - max_vis + 1, total - max_vis));
+    const int win_end = std::min(total, win_start + max_vis);
+    for (int i = win_start; i < win_end; ++i) {
+      const float ry = 172.0f + static_cast<float>(i - win_start) * 48.0f;
+      const bool sel = (i == remap_cursor_);
+      if (sel) {
+        r.draw_pill_glow(168.0f, ry - 5.0f, 944.0f, 40.0f, 10.0f, {0.22f, 0.50f, 0.88f, 0.52f});
+      }
+      const Color4 col = sel ? Color4{1.0f, 1.0f, 0.72f, 1.0f} : Color4{0.9f, 0.95f, 1.0f, 0.9f};
+      if (i == static_cast<int>(kRows.size())) {
+        r.draw_text(tr(cfg_.language, "remap.reset"), 190.0f, ry + 4.0f, 19,
+                    {1.0f, 0.72f, 0.55f, 1.0f});
+      } else {
+        const int bound = input_mgr_ ? input_mgr_->get_action_button(kRows[i].action) : -1;
+        const std::string val = (sel && remap_waiting_)
+                                    ? "..."
+                                    : (bound >= 0 ? ("SDL BTN " + std::to_string(bound))
+                                                  : tr(cfg_.language, "remap.default"));
+        r.draw_text(kRows[i].label, 190.0f, ry + 4.0f, 19, col);
+        r.draw_text(val, 1090.0f, ry + 4.0f, 19, col, false, true);
+      }
+    }
+
+    draw_bottom_bar(r, tr(cfg_.language, "help.confirm"), tr(cfg_.language, "help.back"), "",
+                    tr(cfg_.language, "help.sub_right"));
     return;
   }
 
