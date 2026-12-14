@@ -22,7 +22,7 @@ docker run --rm \
       -DPORTAL_TARGET_TG5050=ON \
       -DCMAKE_C_COMPILER=aarch64-linux-gnu-gcc \
       -DCMAKE_CXX_COMPILER=aarch64-linux-gnu-g++ && \
-    cmake --build ${BUILD_DIR} --target portal-xmb -j\$(nproc)
+    cmake --build ${BUILD_DIR} --target portal-xmb portal-powerd -j\$(nproc)
   "
 
-echo "[PortalOS] TG5050 binary ready at: ${ROOT_DIR}/${BUILD_DIR}/portal-xmb"
+echo "[PortalOS] TG5050 binaries ready at: ${ROOT_DIR}/${BUILD_DIR}/portal-xmb & portal-powerd"

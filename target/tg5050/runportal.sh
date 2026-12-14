@@ -49,6 +49,11 @@ if [ -x /usr/trimui/bin/trimui_inputd ] && ! pidof trimui_inputd >/dev/null 2>&1
   sleep 1
 fi
 
+if [ -x "${PORTAL_DIR}/bin/portal-powerd" ] && ! pidof portal-powerd >/dev/null 2>&1; then
+  echo "[PortalOS] Starting portal-powerd..."
+  "${PORTAL_DIR}/bin/portal-powerd" >/dev/null 2>&1 &
+fi
+
 setup_wifi() {
   rfkill unblock wifi 2>/dev/null || true
   mkdir -p /var/run/wpa_supplicant
@@ -93,8 +98,24 @@ while true; do
     ACTION="$(cat "${POWER_FLAG}")"
     rm -f "${POWER_FLAG}"
     case "${ACTION}" in
-      reboot) sync; reboot; exit 0 ;;
-      shutdown) sync; poweroff; exit 0 ;;
+      reboot)
+        cd /tmp
+        killall -9 portal-powerd trimui_inputd wpa_supplicant udhcpc 2>/dev/null || true
+        swapoff /dev/zram0 2>/dev/null || true
+        sync
+        umount -r "${SDCARD}" 2>/dev/null || true
+        reboot -f 2>/dev/null || reboot
+        exit 0
+        ;;
+      shutdown)
+        cd /tmp
+        killall -9 portal-powerd trimui_inputd wpa_supplicant udhcpc 2>/dev/null || true
+        swapoff /dev/zram0 2>/dev/null || true
+        sync
+        umount -r "${SDCARD}" 2>/dev/null || true
+        poweroff -f 2>/dev/null || poweroff
+        exit 0
+        ;;
     esac
   fi
 

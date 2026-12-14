@@ -84,3 +84,6 @@ if(SDL2_FOUND AND SDL2_TTF_FOUND AND GLESV2_FOUND)
 else()
   message(STATUS "PortalOS: SDL2/SDL2_ttf/GLESv2 dev packages not found — building portal-core-tests only")
 endif()
+
+add_executable(portal-powerd src/tools/powerd.cpp)
+target_compile_options(portal-powerd PRIVATE -Wall -Wextra -Wpedantic)
