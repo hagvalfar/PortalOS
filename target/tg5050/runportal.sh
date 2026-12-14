@@ -69,6 +69,11 @@ setup_audio() {
 
 setup_audio
 
+# Log of the last SD resize, kept on internal storage (see expand_sdcard.sh).
+if [ -f /mnt/UDISK/portal_sd_expand.log ]; then
+  cp /mnt/UDISK/portal_sd_expand.log "${PORTAL_DIR}/sd_expand.log" 2>/dev/null || true
+fi
+
 start_system_daemons() {
   # When booting directly via .tmp_update/updater, Stock OS has not started trimui_inputd yet.
   if [ -x /usr/trimui/bin/trimui_inputd ] && ! pidof trimui_inputd >/dev/null 2>&1; then

@@ -6,6 +6,11 @@ set -u
 SDCARD="${PORTAL_SDCARD:-/mnt/SDCARD}"
 MARKER="${SDCARD}/PortalOS/.sd_expanded"
 LOG="/tmp/portal_sd_expand.log"
+# Keep the log on internal storage while the card is unmounted, so it
+# survives a forced power-off; runportal.sh copies it to the card at boot.
+if [ -d /mnt/UDISK ] && touch /mnt/UDISK/portal_sd_expand.log 2>/dev/null; then
+  LOG="/mnt/UDISK/portal_sd_expand.log"
+fi
 
 if [ -f "${MARKER}" ]; then
   exit 0
@@ -19,6 +24,7 @@ if [ "${PORTAL_EXPAND_IN_TMP:-0}" != "1" ]; then
 fi
 
 exec > "${LOG}" 2>&1
+echo "[PortalOS] SD resize started $(date '+%Y-%m-%d %H:%M:%S')"
 echo "[PortalOS] Checking SD card partition size..."
 
 set_progress() {
@@ -181,6 +187,11 @@ set_progress 20 "Resizing FAT32 partition..."
 RC_FILE="/tmp/portal_fatresize_rc"
 rm -f "${RC_FILE}"
 
+echo "$(date +%H:%M:%S) running: ${FATRESIZE_BIN} -f -p -v -n ${PART_NUM} -s ${TARGET_BYTES} ${PART_DEV}"
+sync
+# Heartbeat: shows in the log how long fatresize ran if the device is cut off.
+( while [ ! -f "${RC_FILE}" ]; do sleep 30; echo "$(date +%H:%M:%S) fatresize still running"; sync; done ) &
+HEARTBEAT_PID=$!
 {
   "${FATRESIZE_BIN}" -f -p -v -n "${PART_NUM}" -s "${TARGET_BYTES}" "${PART_DEV}" </dev/null 2>&1
   echo "PORTAL_FATRESIZE_RC=$?"
@@ -209,7 +220,10 @@ rm -f "${RC_FILE}"
 done
 
 FATRESIZE_RC="$(cat "${RC_FILE}" 2>/dev/null || echo 1)"
-echo "fatresize exit code: ${FATRESIZE_RC}"
+touch "${RC_FILE}"
+kill "${HEARTBEAT_PID}" 2>/dev/null || true
+echo "$(date +%H:%M:%S) fatresize exit code: ${FATRESIZE_RC}"
+sync
 
 set_progress 92 "Remounting SD card..."
 sync
