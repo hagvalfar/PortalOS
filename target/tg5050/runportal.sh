@@ -41,6 +41,13 @@ rm -f "${LAUNCH_FLAG}" "${POWER_FLAG}"
 exec >> "${PORTAL_DIR}/portal.log" 2>&1
 echo "[PortalOS] Starting portal-xmb at $(date 2>/dev/null || echo boot)"
 
+# When booting directly via .tmp_update/updater, Stock OS has not started trimui_inputd yet.
+if [ -x /usr/trimui/bin/trimui_inputd ] && ! pidof trimui_inputd >/dev/null 2>&1; then
+  echo "[PortalOS] Starting /usr/trimui/bin/trimui_inputd..."
+  /usr/trimui/bin/trimui_inputd >/dev/null 2>&1 &
+  sleep 1
+fi
+
 EXTRA_ARGS=""
 while true; do
   "${BIN}" --data-root "${SDCARD}" --assets "${ASSETS}" --fullscreen ${EXTRA_ARGS}
