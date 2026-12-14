@@ -213,6 +213,13 @@ class XmbApp {
   std::string pending_game_icon_;
   std::string toast_msg_;
   float toast_timer_ = 0.0f;
+  // Volume indicator, fed by portal-powerd through /tmp/portal_volume.
+  std::string volume_seen_;
+  float volume_poll_ = 0.0f;
+  float volume_osd_timer_ = 0.0f;
+  int volume_osd_level_ = 0;
+  void poll_volume_indicator(float dt);
+  void render_volume_indicator(Renderer& r);
 
   bool home_confirm_open_ = false;
   bool suppress_help_bar_ = false;  // a modal draws its own help bar

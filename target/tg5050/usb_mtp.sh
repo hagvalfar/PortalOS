@@ -12,6 +12,8 @@
 set -u
 
 SDCARD="/mnt/SDCARD"
+# The stock firmware mounts the card elsewhere and links /mnt/SDCARD to it.
+SD_MNT="$(readlink -f "${SDCARD}" 2>/dev/null || echo "${SDCARD}")"
 PORTAL_DIR="${SDCARD}/PortalOS"
 UMTPRD_SRC="${PORTAL_DIR}/bin/umtprd"
 UMTPRD="/tmp/portal-umtprd"
@@ -50,7 +52,7 @@ write_conf() {
   bat="$(battery_path)"
   {
     echo 'loop_on_disconnect 1'
-    echo "storage \"${SDCARD}\" \"SD Card\" \"rw\""
+    echo "storage \"${SD_MNT}\" \"SD Card\" \"rw\""
     echo 'manufacturer "PortalOS"'
     echo 'product "Smart Pro S"'
     echo 'serial "PORTALOS0001"'

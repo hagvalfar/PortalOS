@@ -27,12 +27,21 @@ set_progress() {
 
 set_progress 10 "Checking SD card partition..."
 
-PART_DEV="$(awk -v mp="${SDCARD}" '$2 == mp {print $1; exit}' /proc/mounts)"
+# On the stock firmware /mnt/SDCARD is only a symlink: mdev mounts the card at
+# /mnt/sdcard/<mmcblk1p1> and links /mnt/SDCARD to it (/etc/mdev/sdcard_insert).
+# /proc/mounts lists the real directory, so resolve the link first.
+SD_MNT="$(readlink -f "${SDCARD}" 2>/dev/null || echo "${SDCARD}")"
+echo "SD mount point: ${SDCARD} -> ${SD_MNT}"
+PART_DEV="$(awk -v mp="${SD_MNT}" '$2 == mp {print $1; exit}' /proc/mounts)"
 if [ -z "${PART_DEV}" ] || [ ! -b "${PART_DEV}" ]; then
-  echo "Could not resolve block device for ${SDCARD}"
+  echo "Could not resolve block device for ${SD_MNT}"
+  grep -i -E "mmcblk|sdcard" /proc/mounts
+  set_progress 100 "SD resize skipped (no device)"
+  cp "${LOG}" "${SDCARD}/PortalOS/sd_expand.log" 2>/dev/null || true
   touch /tmp/portal_sd_done
   exit 0
 fi
+echo "SD partition: ${PART_DEV}"
 
 PART_NAME="$(basename "${PART_DEV}")"
 case "${PART_NAME}" in
@@ -113,17 +122,17 @@ set_progress 15 "Unmounting SD card..."
 # hold files or a working directory on it. runportal.sh restarts them after
 # the resize. The resize UI runs entirely from /tmp.
 log_sd_holders() {
-  echo "Processes still using ${SDCARD}:"
+  echo "Processes still using ${SD_MNT}:"
   for d in /proc/[0-9]*; do
     pid="${d#/proc/}"
     [ "${pid}" = "$$" ] && continue
     hit=""
-    case "$(readlink "${d}/cwd" 2>/dev/null)" in "${SDCARD}"*) hit="cwd" ;; esac
-    case "$(readlink "${d}/exe" 2>/dev/null)" in "${SDCARD}"*) hit="${hit} exe" ;; esac
+    case "$(readlink "${d}/cwd" 2>/dev/null)" in "${SD_MNT}"*) hit="cwd" ;; esac
+    case "$(readlink "${d}/exe" 2>/dev/null)" in "${SD_MNT}"*) hit="${hit} exe" ;; esac
     for f in "${d}"/fd/*; do
-      case "$(readlink "${f}" 2>/dev/null)" in "${SDCARD}"*) hit="${hit} fd"; break ;; esac
+      case "$(readlink "${f}" 2>/dev/null)" in "${SD_MNT}"*) hit="${hit} fd"; break ;; esac
     done
-    if grep -q " ${SDCARD}" "${d}/maps" 2>/dev/null; then hit="${hit} map"; fi
+    if grep -q " ${SD_MNT}" "${d}/maps" 2>/dev/null; then hit="${hit} map"; fi
     [ -n "${hit}" ] && echo "  pid ${pid} ($(cat "${d}/comm" 2>/dev/null)):${hit}"
   done
 }
@@ -135,14 +144,14 @@ sleep 1
 for name in portal-powerd trimui_inputd udhcpc wpa_supplicant; do
   killall -9 "${name}" 2>/dev/null || true
 done
-grep "^${SDCARD}/" /proc/swaps 2>/dev/null | while read -r sw _; do
+grep "^${SD_MNT}/" /proc/swaps 2>/dev/null | while read -r sw _; do
   swapoff "${sw}" 2>/dev/null || true
 done
 
 UNMOUNTED=0
 for attempt in 1 2 3 4 5; do
   sync
-  if umount "${SDCARD}" 2>/dev/null; then
+  if umount "${SD_MNT}" 2>/dev/null; then
     UNMOUNTED=1
     break
   fi
@@ -153,7 +162,7 @@ done
 
 if [ "${UNMOUNTED}" != "1" ]; then
   log_sd_holders
-  echo "Could not unmount ${SDCARD} cleanly; skipping resize."
+  echo "Could not unmount ${SD_MNT} cleanly; skipping resize."
   echo "SD resize skipped (card busy)" > /tmp/portal_sd_expand_result
   set_progress 100 "SD resize skipped (card busy)"
   cp "${LOG}" "${SDCARD}/PortalOS/sd_expand.log" 2>/dev/null || true
@@ -204,11 +213,35 @@ echo "fatresize exit code: ${FATRESIZE_RC}"
 
 set_progress 92 "Remounting SD card..."
 sync
-partprobe "${DISK_DEV}" 2>/dev/null || blockdev --rereadpt "${DISK_DEV}" 2>/dev/null || true
-sleep 1
-mount -t vfat -o rw,utf8 "${PART_DEV}" "${SDCARD}" || mount "${PART_DEV}" "${SDCARD}" || true
+# fatresize normally updates the kernel's partition size through libparted.
+# Only if it did not, re-read the table: that makes mdev run its card
+# remove/insert scripts (umount + rm -rf of the mount directory, then mount),
+# which is harmless only while the card is still unmounted, i.e. now.
+sleep 2
+NEW_PART_SECTORS="$(cat "${SYS_PART}/size" 2>/dev/null || echo 0)"
+echo "Partition size after resize: ${NEW_PART_SECTORS} sectors (was ${PART_SECTORS})"
+if [ "${FATRESIZE_RC}" = "0" ] && [ "${NEW_PART_SECTORS}" -le "${PART_SECTORS}" ]; then
+  echo "Kernel still has the old partition size; re-reading the partition table."
+  blockdev --rereadpt "${DISK_DEV}" 2>&1 || partprobe "${DISK_DEV}" 2>&1 || true
+  sleep 3
+  echo "Partition size now: $(cat "${SYS_PART}/size" 2>/dev/null) sectors"
+fi
 
-if ! { mountpoint -q "${SDCARD}" 2>/dev/null || grep -q " ${SDCARD} " /proc/mounts 2>/dev/null; }; then
+is_mounted() { awk -v mp="${SD_MNT}" '$2 == mp {f=1} END {exit !f}' /proc/mounts; }
+for attempt in 1 2 3; do
+  is_mounted && break
+  mkdir -p "${SD_MNT}"
+  mount -t vfat -o iocharset=utf8,noatime,async,errors=continue "${PART_DEV}" "${SD_MNT}" 2>&1 \
+    || mount "${PART_DEV}" "${SD_MNT}" 2>&1 || true
+  sleep 1
+done
+# Restore the stock symlink if mdev removed it.
+if [ "${SD_MNT}" != "${SDCARD}" ] && [ ! -e "${SDCARD}/PortalOS" ]; then
+  [ -L "${SDCARD}" ] && rm -f "${SDCARD}"
+  [ -e "${SDCARD}" ] || ln -s "${SD_MNT}" "${SDCARD}"
+fi
+
+if ! is_mounted; then
   echo "[PortalOS] Could not remount ${SDCARD} after resize."
   echo "SD resize failed (remount)" > /tmp/portal_sd_expand_result
   set_progress 100 "SD resize failed (remount)"

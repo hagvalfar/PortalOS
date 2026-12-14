@@ -1,7 +1,9 @@
 #include <fcntl.h>
 #include <linux/input.h>
 #include <poll.h>
+#include <sys/ioctl.h>
 #include <sys/reboot.h>
+#include <sys/wait.h>
 #include <unistd.h>
 
 #include <cerrno>
@@ -12,6 +14,7 @@
 #include <cstring>
 #include <filesystem>
 #include <fstream>
+#include <iterator>
 #include <string>
 #include <vector>
 
@@ -34,19 +37,27 @@ long monotonic_ms() {
   return static_cast<long>(ts.tv_sec) * 1000L + ts.tv_nsec / 1000000L;
 }
 
-bool has_key_power(int fd) {
-  unsigned char key_bits[(KEY_MAX + 7) / 8] = {};
-  if (ioctl(fd, EVIOCGBIT(EV_KEY, sizeof(key_bits)), key_bits) < 0) return false;
-  return (key_bits[KEY_POWER / 8] & (1 << (KEY_POWER % 8))) != 0;
+bool test_bit(const unsigned char* bits, int bit) {
+  return (bits[bit / 8] & (1 << (bit % 8))) != 0;
 }
 
-std::vector<int> open_power_key_devices() {
+// Opens every input device that reports the power key, the volume keys or
+// the headphone jack switch.
+std::vector<int> open_input_devices() {
   std::vector<int> fds;
   for (int i = 0; i < 16; ++i) {
     const std::string dev = "/dev/input/event" + std::to_string(i);
     int fd = open(dev.c_str(), O_RDONLY | O_NONBLOCK);
     if (fd < 0) continue;
-    if (has_key_power(fd)) {
+    unsigned char keys[(KEY_MAX + 7) / 8] = {};
+    unsigned char sws[(SW_MAX + 7) / 8] = {};
+    const bool has_keys = ioctl(fd, EVIOCGBIT(EV_KEY, sizeof(keys)), keys) >= 0;
+    const bool has_sws = ioctl(fd, EVIOCGBIT(EV_SW, sizeof(sws)), sws) >= 0;
+    const bool wanted =
+        (has_keys && (test_bit(keys, KEY_POWER) || test_bit(keys, KEY_VOLUMEUP) ||
+                      test_bit(keys, KEY_VOLUMEDOWN))) ||
+        (has_sws && test_bit(sws, SW_HEADPHONE_INSERT));
+    if (wanted) {
       fds.push_back(fd);
     } else {
       close(fd);
@@ -72,6 +83,91 @@ bool write_str(const std::filesystem::path& p, const std::string& v) {
   f << v;
   f.flush();
   return !f.fail();
+}
+
+// ---- Audio ---------------------------------------------------------------
+// PortalOS replaces the stock launcher, so the stock key monitor (keymon),
+// which owns volume and the speaker amplifier there, does not run. Volume
+// uses the same scale and mixer control as keymon: level 0..20 on ALSA card
+// 0, control 12, value 0 or 24 + level * 39 / 20 (max 63).
+constexpr int kVolumeMax = 20;
+constexpr int kVolumeDefault = 12;
+constexpr long kVolumeRepeatMs = 90;
+const char* const kVolumeStore = "/mnt/UDISK/portal_volume";
+const char* const kVolumeNotify = "/tmp/portal_volume";
+const char* const kSpeakerMute = "/sys/class/speaker/mute";
+
+void run_quiet(const std::vector<std::string>& args) {
+  const pid_t pid = fork();
+  if (pid == 0) {
+    const int devnull = open("/dev/null", O_RDWR);
+    if (devnull >= 0) {
+      dup2(devnull, STDOUT_FILENO);
+      dup2(devnull, STDERR_FILENO);
+    }
+    std::vector<char*> argv;
+    for (const auto& a : args) argv.push_back(const_cast<char*>(a.c_str()));
+    argv.push_back(nullptr);
+    execvp(argv[0], argv.data());
+    _exit(127);
+  }
+  if (pid > 0) {
+    int status = 0;
+    waitpid(pid, &status, 0);
+  }
+}
+
+int parse_volume(const std::string& s) {
+  char* end = nullptr;
+  const long v = std::strtol(s.c_str(), &end, 10);
+  if (end == s.c_str()) return -1;
+  return static_cast<int>(v);
+}
+
+int load_volume() {
+  int v = parse_volume(read_trimmed(kVolumeStore));
+  if (v < 0) {
+    // First start: take the level the stock firmware last used.
+    std::ifstream f("/mnt/UDISK/system.json");
+    const std::string json((std::istreambuf_iterator<char>(f)), std::istreambuf_iterator<char>());
+    const auto pos = json.find("\"vol\"");
+    if (pos != std::string::npos) {
+      const auto colon = json.find(':', pos);
+      if (colon != std::string::npos) v = parse_volume(json.substr(colon + 1));
+    }
+  }
+  if (v < 0) v = kVolumeDefault;
+  return v > kVolumeMax ? kVolumeMax : v;
+}
+
+void apply_volume(int level) {
+  const int value = level <= 0 ? 0 : 24 + level * 39 / kVolumeMax;
+  run_quiet({"tinymix", "-D", "0", "set", "12", std::to_string(value)});
+}
+
+// Persists the level and tells portal-xmb (which shows an indicator).
+void publish_volume(int level) {
+  write_str(kVolumeStore, std::to_string(level));
+  const std::string tmp = std::string(kVolumeNotify) + ".tmp";
+  if (write_str(tmp, std::to_string(level) + " " + std::to_string(monotonic_ms()))) {
+    std::rename(tmp.c_str(), kVolumeNotify);
+  }
+}
+
+bool headphones_inserted(const std::vector<int>& fds) {
+  for (int fd : fds) {
+    unsigned char sws[(SW_MAX + 7) / 8] = {};
+    unsigned char state[(SW_MAX + 7) / 8] = {};
+    if (ioctl(fd, EVIOCGBIT(EV_SW, sizeof(sws)), sws) < 0) continue;
+    if (!test_bit(sws, SW_HEADPHONE_INSERT)) continue;
+    if (ioctl(fd, EVIOCGSW(sizeof(state)), state) < 0) continue;
+    if (test_bit(state, SW_HEADPHONE_INSERT)) return true;
+  }
+  return false;
+}
+
+void set_speaker_muted(bool muted) {
+  write_str(kSpeakerMute, muted ? "1" : "0");
 }
 
 struct BacklightBackup {
@@ -298,10 +394,15 @@ int main(int argc, char** argv) {
   std::signal(SIGTERM, handle_sig);
   std::signal(SIGINT, handle_sig);
 
-  std::vector<int> fds = open_power_key_devices();
+  std::vector<int> fds = open_input_devices();
   if (fds.empty()) {
     return 0;
   }
+
+  int volume = load_volume();
+  apply_volume(volume);
+  set_speaker_muted(headphones_inserted(fds));
+  long volume_changed_at = 0;
 
   std::vector<pollfd> pfds;
   pfds.reserve(fds.size());
@@ -329,6 +430,28 @@ int main(int argc, char** argv) {
       if (!(pfds[i].revents & POLLIN)) continue;
       struct input_event ev {};
       while (read(pfds[i].fd, &ev, sizeof(ev)) == static_cast<ssize_t>(sizeof(ev))) {
+        if (ev.type == EV_SW && ev.code == SW_HEADPHONE_INSERT) {
+          // Headphones in: speaker amplifier off, like the stock firmware.
+          set_speaker_muted(ev.value != 0);
+          continue;
+        }
+        if (ev.type == EV_KEY && (ev.code == KEY_VOLUMEUP || ev.code == KEY_VOLUMEDOWN) &&
+            ev.value != 0) {
+          // value 1 = press, 2 = auto-repeat while held. The rate limit also
+          // drops the duplicate when two devices report the same press.
+          if (now - volume_changed_at < kVolumeRepeatMs) continue;
+          const int next = volume + (ev.code == KEY_VOLUMEUP ? 1 : -1);
+          if (next < 0 || next > kVolumeMax) {
+            publish_volume(volume);  // still show the indicator at the limit
+            volume_changed_at = now;
+            continue;
+          }
+          volume = next;
+          volume_changed_at = now;
+          apply_volume(volume);
+          publish_volume(volume);
+          continue;
+        }
         if (ev.type != EV_KEY || ev.code != KEY_POWER) continue;
         if (now < ignore_until) {
           // Belongs to the press that woke the device up.

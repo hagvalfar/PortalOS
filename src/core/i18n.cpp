@@ -71,6 +71,7 @@ constexpr Entry kStrings[] = {
     {"set.rescan", "Rescan Media & Games", "Medien & Spiele neu scannen"},
     {"set.sysinfo", "System Information", "Systeminformationen"},
     {"set.mtp", "USB File Transfer (MTP)", "USB-Dateiübertragung (MTP)"},
+    {"vol.label", "Volume", "Lautstärke"},
     {"set.reboot", "Restart System", "System neu starten"},
     {"set.reboot_sub", "Reboot the Trimui Smart Pro S",
      "Trimui Smart Pro S neu starten"},

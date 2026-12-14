@@ -53,6 +53,22 @@ echo "[PortalOS] Starting portal-xmb at $(date 2>/dev/null || echo boot)"
 # they never hold files on it (see the SD resize).
 SYS_LD_PATH="/usr/trimui/lib:/lib:/usr/lib"
 
+# The stock launcher (replaced by PortalOS) initialises the audio path and
+# leaves the speaker muted for its UI to enable. Do the same here; volume
+# keys and the headphone jack are then handled by portal-powerd.
+setup_audio() {
+  command -v tinymix >/dev/null 2>&1 || return 0
+  tinymix set 23 1 >/dev/null 2>&1      # mic path (stock)
+  tinymix set 18 23 >/dev/null 2>&1     # line out gain (stock)
+  for ctl in 26 27 28 29; do            # dmix path (stock)
+    tinymix set "${ctl}" 1 >/dev/null 2>&1
+  done
+  [ -w /sys/class/speaker/mute ] && echo 0 > /sys/class/speaker/mute
+  return 0
+}
+
+setup_audio
+
 start_system_daemons() {
   # When booting directly via .tmp_update/updater, Stock OS has not started trimui_inputd yet.
   if [ -x /usr/trimui/bin/trimui_inputd ] && ! pidof trimui_inputd >/dev/null 2>&1; then

@@ -729,6 +729,7 @@ XmbUpdateResult XmbApp::update(float dt, const InputState& input) {
   if (toast_timer_ > 0.0f) {
     toast_timer_ = std::max(0.0f, toast_timer_ - dt);
   }
+  poll_volume_indicator(dt);
   if (input.quit_requested) {
     res.should_quit = true;
     return res;
@@ -2019,6 +2020,50 @@ void XmbApp::render(Renderer& r) {
   }
 
   render_home_confirm(r);
+  render_volume_indicator(r);
+}
+
+namespace {
+std::string read_volume_notify() {
+  std::ifstream f("/tmp/portal_volume");
+  std::string s;
+  std::getline(f, s);
+  return s;
+}
+}  // namespace
+
+void XmbApp::poll_volume_indicator(float dt) {
+  if (volume_osd_timer_ > 0.0f) volume_osd_timer_ = std::max(0.0f, volume_osd_timer_ - dt);
+  volume_poll_ -= dt;
+  if (volume_poll_ > 0.0f) return;
+  volume_poll_ = 0.08f;
+  const std::string s = read_volume_notify();
+  if (s == volume_seen_) return;
+  const bool first = volume_seen_.empty() && time_sec_ < 0.5f;
+  volume_seen_ = s;
+  if (s.empty() || first) return;  // no indicator for the state found at start
+  volume_osd_level_ = std::clamp(std::atoi(s.c_str()), 0, 20);
+  volume_osd_timer_ = 1.6f;
+}
+
+void XmbApp::render_volume_indicator(Renderer& r) {
+  if (volume_osd_timer_ <= 0.0f) return;
+  const float a = std::min(1.0f, volume_osd_timer_ / 0.25f);
+  constexpr int kSteps = 20;
+  constexpr float kW = 420.0f, kH = 54.0f;
+  const float x = (Renderer::kWidth - kW) * 0.5f;
+  const float y = 64.0f;
+  Color4 bg = style::kSurface;
+  bg.a *= a;
+  r.draw_rounded_rect(x, y, kW, kH, style::kRadius, bg);
+  r.draw_text(tr(cfg_.language, "vol.label"), x + 18.0f, y + 16.0f, 17, {1.0f, 1.0f, 1.0f, a});
+  const float bar_x = x + 150.0f;
+  const float seg_w = 9.0f, gap = 3.0f, seg_h = 18.0f;
+  for (int i = 0; i < kSteps; ++i) {
+    const bool on = i < volume_osd_level_;
+    r.draw_rect(bar_x + i * (seg_w + gap), y + (kH - seg_h) * 0.5f, seg_w, seg_h,
+                {1.0f, 1.0f, 1.0f, (on ? 0.95f : 0.18f) * a});
+  }
 }
 
 void XmbApp::render_active_screen(Renderer& r) {
