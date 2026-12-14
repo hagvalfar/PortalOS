@@ -147,13 +147,43 @@ log_sd_holders() {
   done
 }
 
-for name in portal-powerd trimui_inputd udhcpc wpa_supplicant; do
+for name in portal-powerd trimui_inputd trimui_osdd udhcpc wpa_supplicant ntpd; do
   killall "${name}" 2>/dev/null || true
 done
+# The clock sync loop is a shell script (comm "sh"); stop it by its pid file.
+if [ -f /tmp/portal_time_sync.pid ]; then
+  kill "$(cat /tmp/portal_time_sync.pid)" 2>/dev/null || true
+  rm -f /tmp/portal_time_sync.pid
+fi
 sleep 1
-for name in portal-powerd trimui_inputd udhcpc wpa_supplicant; do
+for name in portal-powerd trimui_inputd trimui_osdd udhcpc wpa_supplicant ntpd; do
   killall -9 "${name}" 2>/dev/null || true
 done
+
+# Last resort when the card stays busy: end whatever still holds it, except
+# this script and the shells that started it (they wait for us and run from
+# /tmp). Everything that matters is restarted after the resize or reboot.
+kill_sd_holders() {
+  keep=" $$ "
+  p=$$
+  while [ -n "${p}" ] && [ "${p}" -gt 1 ]; do
+    p="$(sed -n 's/^PPid:[[:space:]]*//p' "/proc/${p}/status" 2>/dev/null)"
+    keep="${keep}${p} "
+  done
+  for d in /proc/[0-9]*; do
+    pid="${d#/proc/}"
+    case "${keep}" in *" ${pid} "*) continue ;; esac
+    busy=""
+    case "$(readlink "${d}/cwd" 2>/dev/null)" in "${SD_MNT}"*) busy=1 ;; esac
+    for f in "${d}"/fd/*; do
+      case "$(readlink "${f}" 2>/dev/null)" in "${SD_MNT}"*) busy=1; break ;; esac
+    done
+    if [ -n "${busy}" ]; then
+      echo "  stopping pid ${pid} ($(cat "${d}/comm" 2>/dev/null))"
+      kill -9 "${pid}" 2>/dev/null || true
+    fi
+  done
+}
 grep "^${SD_MNT}/" /proc/swaps 2>/dev/null | while read -r sw _; do
   swapoff "${sw}" 2>/dev/null || true
 done
@@ -166,7 +196,10 @@ for attempt in 1 2 3 4 5; do
     break
   fi
   echo "umount attempt ${attempt} failed"
-  [ "${attempt}" = "1" ] && log_sd_holders
+  if [ "${attempt}" = "1" ] || [ "${attempt}" = "3" ]; then
+    log_sd_holders
+    kill_sd_holders
+  fi
   sleep 1
 done
 
