@@ -33,7 +33,7 @@ These were found by reading the stock rootfs and binaries. Check any new idea ag
 | HTTPS / OTA | `target/tg5050/certs/cacert.pem`, `scripts/update-cacert.sh`, `src/core/network.cpp` | CA bundle, curl error classification and complete OTA package contents. |
 | Clock | `target/tg5050/time_sync.sh`, `runportal.sh` (`setup_time`), `src/ui/xmb.cpp` (`apply_timezone`), `config.timezone` | NTP loop with a watchdog. The zone is applied only once `/mnt/UDISK/portal_clock_utc` exists. |
 | Theme Store | `assets/theme_store/catalog.json`, `src/ui/theme_store.cpp`, `config.theme_store_url` | 12 themes from the PSP monthly colors (primary = 0.42 × color, as the renderer does for monthly mode). The bundled catalog is merged with the online one by id. The online catalog is this repository's `assets/theme_store/catalog.json` on `main`. The store list scrolls 4 rows at a time. |
-| In-game volume bar | `src/tools/powerd.cpp` (`xmb_running`, `show_volume_osd`), `runportal.sh` (`start_system_daemons`) | runportal starts `trimui_osdd` (cwd `/usr/trimui/osd`, system library path). After each volume change powerd checks `/proc/*/comm` for `portal-xmb`; if the XMB is not running, it calls `show_volume_msg.sh <level>`. The XMB keeps drawing its own bar. |
+| In-game volume bar | `src/tools/powerd.cpp` (`xmb_running`, `show_volume_osd`), `runportal.sh` (`start_system_daemons`) | runportal starts `trimui_osdd` (cwd `/usr/trimui/osd`, system library path). After each volume change powerd checks `/proc/*/comm` for `portal-xmb`; if the XMB is not running, it writes a toast to `/tmp/trimui_osd/osd_toast_msg` whose `bg` is `PortalOS/assets/osd/vol_<en|de>_<level>.png`. These PNGs are pre-rendered copies of the XMB bar (`scripts/gen-volume-osd.sh`; re-run it if `render_volume_indicator` changes). osdd loads `bg` by absolute path (found by disassembly: its loader tries `dir/name`, then `name`). Without the PNGs powerd falls back to `show_volume_msg.sh`. |
 | SELECT → VSH | `src/ui/xmb.cpp` (global input handler), `src/core/i18n.cpp` (`help.sub_right`) | `Action::Menu` and `Action::VshMenu` (SELECT) both toggle the VSH menu on every screen. The help bar shows *MENU / SELECT: VSH*. |
 | UI | `src/ui/renderer.*`, `src/ui/style.hpp`, `src/ui/xmb.*`, `src/ui/vsh_menu.cpp`, `assets/` | xmb-menu-es-de style. Settings are table-driven (`kSettingsEntries`, `build_settings_rows`). New font M PLUS 1p (OFL). New icons, with sources in `assets-src/icons/`. |
 
@@ -56,7 +56,7 @@ These were found by reading the stock rootfs and binaries. Check any new idea ag
   - the NTP clock sync and time zone
   - an OTA update with the CA bundle
 - **The version is `0.42`** (`kPortalOsVersion`). The post-v0.42 work needs a bump (for example 0.43) and a release before OTA devices see it.
-- **In-game volume bar via `trimui_osdd`** is not yet confirmed on device. If the bar does not appear, check that `trimui_osdd` runs (`ps`) and that `/tmp/trimui_osd/` exists.
+- **In-game volume bar:** `trimui_osdd` works on the device (the stock toast appeared in games). The PortalOS-styled toast with a custom `bg` is not yet confirmed; it is unclear whether osdd clips a custom background to its default 300×80 toast size. If the bar does not appear, check that `trimui_osdd` runs (`ps`) and that `/tmp/trimui_osd/` exists.
 - **Devices on v0.2.1 cannot fetch updates over the air.** They have no CA bundle, so the new image has to be flashed once.
 - **Why the old synchronous MTP script stalled is still unknown.** If it happens again, `PortalOS/usb_mtp.log` shows the last step reached.
 - **The App Store catalog URL** (`PortalOS-Handheld/PortalOS-Apps`) returns 404; it needs a real catalog or a URL in this repository.
@@ -66,6 +66,6 @@ These were found by reading the stock rootfs and binaries. Check any new idea ag
 ## Latest round (after v0.42, not released)
 
 1. **Theme Store:** 12 PSP monthly color themes, a scrolling store list, the catalog URL moved to this repository and the bundled and online catalogs merged.
-2. **Volume bar in games:** done through the stock `trimui_osdd`, see the table above.
+2. **Volume bar in games:** done through the stock `trimui_osdd` with a PortalOS-styled image, see the table above.
 3. **SELECT opens the VSH menu everywhere,** and the help bar mentions it.
 4. **Docs:** the patch notes have an *Unreleased (after v0.42)* section. The wiki (`wiki/` and the GitHub wiki) covers audio, MTP, date and time, and resize reruns.

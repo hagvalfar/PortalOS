@@ -2,9 +2,10 @@
 
 ## Unreleased (after v0.42)
 
-### Volume bar in games *(not yet tested on device)*
+### Volume bar in games
 - Changing the volume in PPSSPP or another app now shows the volume bar. Before, the keys changed the volume but nothing appeared, because the bar was drawn only by the XMB.
-- PortalOS now starts the stock on-screen display service (`trimui_osdd`) at boot. `portal-powerd` sends it the new level whenever the XMB is not running. In the XMB the bar looks as before.
+- PortalOS now starts the stock on-screen display service (`trimui_osdd`) at boot. `portal-powerd` sends it the new level whenever the XMB is not running.
+- In games it shows the PortalOS volume bar, the same one as in the XMB. *Not yet tested on device;* the first test version showed the stock Trimui bar instead.
 
 ### VSH menu on SELECT
 - SELECT opens and closes the VSH menu from every screen, like MENU. Before, it only worked on the main menu.
