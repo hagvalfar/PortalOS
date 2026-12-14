@@ -1,6 +1,7 @@
 #include <fcntl.h>
 #include <linux/input.h>
 #include <poll.h>
+#include <sys/reboot.h>
 #include <unistd.h>
 
 #include <csignal>
@@ -125,17 +126,59 @@ void enter_standby(const std::vector<int>& fds) {
   drain_events(fds);
 }
 
+void turn_off_all_leds() {
+  namespace fs = std::filesystem;
+  write_str("/sys/class/led_anim/max_scale", "0");
+  write_str("/sys/class/led_anim/effect_enable", "0");
+  write_str("/sys/class/led_anim/effect_rgb_hex_lr", "000000");
+  write_str("/sys/class/led_anim/effect_rgb_hex_m", "000000");
+  write_str("/sys/class/led_anim/effect_lr", "1");
+
+  std::error_code ec;
+  const fs::path leds_dir("/sys/class/leds");
+  if (fs::exists(leds_dir, ec)) {
+    for (const auto& entry : fs::directory_iterator(leds_dir, ec)) {
+      const fs::path br = entry.path() / "brightness";
+      if (fs::exists(br, ec)) write_str(br, "0");
+    }
+  }
+}
+
 void trigger_poweroff() {
   blank_backlights();
-  write_str("/sys/class/led_anim/max_scale", "0");
+  turn_off_all_leds();
   sync();
-  const int rc = std::system("poweroff >/dev/null 2>&1 || poweroff -f >/dev/null 2>&1");
+  usleep(200000);
+  reboot(RB_POWER_OFF);
+  const int rc = std::system("poweroff -f >/dev/null 2>&1 || poweroff >/dev/null 2>&1");
+  (void)rc;
+}
+
+void trigger_reboot() {
+  blank_backlights();
+  turn_off_all_leds();
+  sync();
+  usleep(200000);
+  reboot(RB_AUTOBOOT);
+  const int rc = std::system("reboot -f >/dev/null 2>&1 || reboot >/dev/null 2>&1");
   (void)rc;
 }
 
 }  // namespace
 
-int main() {
+int main(int argc, char** argv) {
+  if (argc > 1) {
+    const std::string arg = argv[1];
+    if (arg == "--poweroff") {
+      trigger_poweroff();
+      return 0;
+    }
+    if (arg == "--reboot") {
+      trigger_reboot();
+      return 0;
+    }
+  }
+
   std::signal(SIGTERM, handle_sig);
   std::signal(SIGINT, handle_sig);
 

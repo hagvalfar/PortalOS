@@ -65,7 +65,8 @@ struct PortalConfig {
   int rgb_brightness = 80;  // 20, 50, 80, 100
   FnAction fn_action = FnAction::TogglePerformance;
 
-  bool swap_xo = false;        // false: Cross=confirm, true: Circle=confirm
+  bool swap_xo = false;        // false: A/Cross=confirm, true: B/Circle=confirm
+  bool ps_button_icons = false;  // false: A/B/X/Y badges, true: PlayStation symbols
   bool skip_coldboot = false;
   bool skip_gameboot = false;
   bool show_pic1 = true;

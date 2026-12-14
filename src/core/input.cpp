@@ -69,6 +69,8 @@ Action map_controller_button(Uint8 button, bool swap_xo) {
     case SDL_CONTROLLER_BUTTON_X: return Action::Square;   // West / Square
     case SDL_CONTROLLER_BUTTON_LEFTSHOULDER: return Action::L1;
     case SDL_CONTROLLER_BUTTON_RIGHTSHOULDER: return Action::R1;
+    case SDL_CONTROLLER_BUTTON_LEFTSTICK: return Action::L3;
+    case SDL_CONTROLLER_BUTTON_RIGHTSTICK: return Action::R3;
     case SDL_CONTROLLER_BUTTON_BACK: return Action::VshMenu;  // Select
     case SDL_CONTROLLER_BUTTON_START: return Action::Start;
     case SDL_CONTROLLER_BUTTON_GUIDE: return Action::Home;
@@ -275,6 +277,8 @@ void InputManager::poll(bool swap_xo, InputState& state) {
     state.right_y = SDL_GameControllerGetAxis(controller_, SDL_CONTROLLER_AXIS_RIGHTY);
     state.l2_axis = SDL_GameControllerGetAxis(controller_, SDL_CONTROLLER_AXIS_TRIGGERLEFT);
     state.r2_axis = SDL_GameControllerGetAxis(controller_, SDL_CONTROLLER_AXIS_TRIGGERRIGHT);
+    state.held[static_cast<std::size_t>(Action::L2)] = (state.l2_axis > 8000);
+    state.held[static_cast<std::size_t>(Action::R2)] = (state.r2_axis > 8000);
 
     const int dir_x = (ax < -kStickDeadzone) ? -1 : ((ax > kStickDeadzone) ? 1 : 0);
     const int dir_y = (ay < -kStickDeadzone) ? -1 : ((ay > kStickDeadzone) ? 1 : 0);

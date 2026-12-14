@@ -28,13 +28,22 @@ if [ -z "${PART_DEV}" ] || [ ! -b "${PART_DEV}" ]; then
 fi
 
 PART_NAME="$(basename "${PART_DEV}")"
-DISK_NAME="$(printf '%s' "${PART_NAME}" | sed -E 's/p?[0-9]+$//')"
-PART_NUM="$(printf '%s' "${PART_NAME}" | sed -E 's/^.*[^0-9]([0-9]+)$/\1/')"
+case "${PART_NAME}" in
+  *p[0-9]*)
+    DISK_NAME="${PART_NAME%p*}"
+    PART_NUM="${PART_NAME##*p}"
+    ;;
+  *)
+    DISK_NAME="$(printf '%s' "${PART_NAME}" | sed 's/[0-9]*$//')"
+    PART_NUM="$(printf '%s' "${PART_NAME}" | sed 's/^[^0-9]*//')"
+    ;;
+esac
 
 SYS_DISK="/sys/block/${DISK_NAME}"
 SYS_PART="/sys/block/${DISK_NAME}/${PART_NAME}"
 if [ ! -r "${SYS_DISK}/size" ] || [ ! -r "${SYS_PART}/size" ]; then
   echo "Missing sysfs size nodes for ${PART_DEV}"
+  cp "${LOG}" "${SDCARD}/PortalOS/sd_expand.log" 2>/dev/null || true
   exit 0
 fi
 
@@ -45,11 +54,12 @@ THRESHOLD=$(( (DISK_SECTORS * 95) / 100 ))
 if [ "${PART_SECTORS}" -ge "${THRESHOLD}" ]; then
   echo "SD card already expanded (${PART_SECTORS} / ${DISK_SECTORS} sectors)."
   touch "${MARKER}"
+  cp "${LOG}" "${SDCARD}/PortalOS/sd_expand.log" 2>/dev/null || true
   exit 0
 fi
 
 FATRESIZE_BIN=""
-if [ -x "${SDCARD}/PortalOS/bin/fatresize" ]; then
+if [ -f "${SDCARD}/PortalOS/bin/fatresize" ]; then
   cp "${SDCARD}/PortalOS/bin/fatresize" /tmp/fatresize
   chmod +x /tmp/fatresize
   FATRESIZE_BIN="/tmp/fatresize"
@@ -59,6 +69,7 @@ fi
 
 if [ -z "${FATRESIZE_BIN}" ]; then
   echo "fatresize not available on this firmware; skipping automatic FAT32 resize."
+  cp "${LOG}" "${SDCARD}/PortalOS/sd_expand.log" 2>/dev/null || true
   exit 0
 fi
 
@@ -69,6 +80,7 @@ sync
 if ! umount "${SDCARD}"; then
   echo "Could not unmount ${SDCARD} cleanly; skipping resize."
   echo "SD resize skipped (card busy)" > /tmp/portal_sd_expand_result
+  cp "${LOG}" "${SDCARD}/PortalOS/sd_expand.log" 2>/dev/null || true
   exit 0
 fi
 

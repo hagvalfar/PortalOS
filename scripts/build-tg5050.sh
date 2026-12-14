@@ -17,11 +17,13 @@ docker run --rm \
   -w /workspace \
   "${TOOLCHAIN_IMAGE}" \
   bash -lc "
+    rm -f ${BUILD_DIR}/CMakeCache.txt && \
     cmake -S . -B ${BUILD_DIR} -G Ninja \
       -DCMAKE_BUILD_TYPE=Release \
       -DPORTAL_TARGET_TG5050=ON \
-      -DCMAKE_C_COMPILER=aarch64-linux-gnu-gcc \
-      -DCMAKE_CXX_COMPILER=aarch64-linux-gnu-g++ && \
+      -DCMAKE_C_COMPILER=/opt/aarch64-nextui-linux-gnu/bin/aarch64-nextui-linux-gnu-gcc \
+      -DCMAKE_CXX_COMPILER=/opt/aarch64-nextui-linux-gnu/bin/aarch64-nextui-linux-gnu-g++ && \
+    grep -q 'PORTAL_TARGET_TG5050:BOOL=ON' ${BUILD_DIR}/CMakeCache.txt && \
     cmake --build ${BUILD_DIR} --target portal-xmb portal-powerd -j\$(nproc)
   "
 

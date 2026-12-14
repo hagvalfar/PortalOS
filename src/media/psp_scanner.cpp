@@ -1,6 +1,7 @@
 #include "media/psp_scanner.hpp"
 
 #include <algorithm>
+#include <array>
 #include <cctype>
 #include <cstdio>
 #include <cstdlib>
@@ -289,8 +290,9 @@ std::vector<PspGameEntry> scan_psp_games(const std::string& data_root) {
   const fs::path root(data_root);
   const std::string cache_root = (root / "cache").string();
 
-  const fs::path iso_dir = root / "ISO";
-  if (fs::exists(iso_dir, ec) && fs::is_directory(iso_dir, ec)) {
+  const std::array<fs::path, 2> iso_dirs = {{root / "ISO", root / "Roms" / "PSP"}};
+  for (const auto& iso_dir : iso_dirs) {
+    if (!fs::exists(iso_dir, ec) || !fs::is_directory(iso_dir, ec)) continue;
     for (const auto& entry : fs::recursive_directory_iterator(iso_dir, ec)) {
       if (!entry.is_regular_file(ec)) continue;
       const std::string ext = lower_ext(entry.path());

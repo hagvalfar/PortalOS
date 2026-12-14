@@ -182,6 +182,9 @@ bool load_config(const std::string& path, PortalConfig& out) {
       }
     } else if (key == "fn_action") out.fn_action = fn_action_from_string(val);
     else if (key == "swap_xo") out.swap_xo = parse_bool(val, out.swap_xo);
+    else if (key == "ps_button_icons") {
+      out.ps_button_icons = parse_bool(val, out.ps_button_icons);
+    }
     else if (key == "skip_coldboot") out.skip_coldboot = parse_bool(val, out.skip_coldboot);
     else if (key == "skip_gameboot") out.skip_gameboot = parse_bool(val, out.skip_gameboot);
     else if (key == "show_pic1") out.show_pic1 = parse_bool(val, out.show_pic1);
@@ -226,6 +229,7 @@ bool save_config(const std::string& path, const PortalConfig& cfg) {
   out << "rgb_brightness=" << cfg.rgb_brightness << "\n";
   out << "fn_action=" << to_string(cfg.fn_action) << "\n";
   out << "swap_xo=" << (cfg.swap_xo ? "true" : "false") << "\n";
+  out << "ps_button_icons=" << (cfg.ps_button_icons ? "true" : "false") << "\n";
   out << "skip_coldboot=" << (cfg.skip_coldboot ? "true" : "false") << "\n";
   out << "skip_gameboot=" << (cfg.skip_gameboot ? "true" : "false") << "\n";
   out << "show_pic1=" << (cfg.show_pic1 ? "true" : "false") << "\n";

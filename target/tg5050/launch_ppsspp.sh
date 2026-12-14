@@ -89,11 +89,32 @@ if [ -f "${CONTROLS_INI}" ]; then
 fi
 
 cd "${PPSSPP_DIR}" || exit 1
+chmod +x "${PPSSPP_DIR}/PPSSPPSDL" 2>/dev/null || true
 export HOME="${SDCARD}"
 export SDL_GAMECONTROLLERCONFIG_FILE="${PPSSPP_DIR}/assets/gamecontrollerdb.txt"
-export LD_LIBRARY_PATH="./:${SDCARD}:${SDCARD}/lib:/usr/trimui/lib:/lib:/usr/lib:${PPSSPP_DIR}"
+export LD_LIBRARY_PATH="./:${PPSSPP_DIR}:${SDCARD}:${SDCARD}/lib:/mnt/UDISK:/usr/trimui/lib:/usr/miyoo/lib:/customer/lib:/config/lib:/lib:/usr/lib"
 
+echo "[PortalOS] Launching PPSSPPSDL (${BACKEND}, ${RES}x): ${GAME_PATH}"
+t_start="$(date +%s 2>/dev/null || echo 0)"
 ./PPSSPPSDL "${GAME_PATH}"
+rc=$?
+t_end="$(date +%s 2>/dev/null || echo 0)"
+echo "[PortalOS] PPSSPPSDL exited with code ${rc}"
+
+# Fallback to OpenGL ES if Vulkan failed immediately on start
+if [ "${rc}" -ne 0 ] && [ "${BACKEND}" != "OpenGL ES" ] && [ $((t_end - t_start)) -le 3 ]; then
+  echo "[PortalOS] Vulkan start failed, retrying with OpenGL ES..."
+  if [ -f "${PPSSPP_INI}" ]; then
+    sed -i 's/^GraphicsBackend = .*/GraphicsBackend = 2 (OPENGL_ES)/' "${PPSSPP_INI}"
+  fi
+  ./PPSSPPSDL "${GAME_PATH}"
+  rc=$?
+  echo "[PortalOS] PPSSPPSDL (OpenGL ES) exited with code ${rc}"
+fi
+
+if [ "${rc}" -ne 0 ]; then
+  echo "PPSSPP launch failed (exit ${rc})" > /tmp/portal_ppsspp_error
+fi
 
 # Restore balanced clocks when returning to XMB
 apply_cpu_cluster ondemand 672000 1416000 840000 1800000

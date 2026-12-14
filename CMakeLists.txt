@@ -19,6 +19,9 @@ add_library(portal_core STATIC
 )
 
 target_include_directories(portal_core PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src)
+if(PORTAL_TARGET_TG5050)
+  target_compile_definitions(portal_core PUBLIC PORTAL_TARGET_TG5050=1)
+endif()
 target_compile_options(portal_core PRIVATE -Wall -Wextra -Wpedantic)
 
 add_executable(portal-core-tests
@@ -86,4 +89,7 @@ else()
 endif()
 
 add_executable(portal-powerd src/tools/powerd.cpp)
+if(PORTAL_TARGET_TG5050)
+  target_compile_definitions(portal-powerd PRIVATE PORTAL_TARGET_TG5050=1)
+endif()
 target_compile_options(portal-powerd PRIVATE -Wall -Wextra -Wpedantic)

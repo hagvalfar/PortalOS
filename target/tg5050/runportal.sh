@@ -46,7 +46,7 @@ if [ -x /usr/trimui/bin/trimui_inputd ] && ! pidof trimui_inputd >/dev/null 2>&1
   sleep 1
 fi
 
-if [ -x "${PORTAL_DIR}/bin/portal-powerd" ] && ! pidof portal-powerd >/dev/null 2>&1; then
+if [ -f "${PORTAL_DIR}/bin/portal-powerd" ] && ! pidof portal-powerd >/dev/null 2>&1; then
   echo "[PortalOS] Starting portal-powerd..."
   cp "${PORTAL_DIR}/bin/portal-powerd" /tmp/portal-powerd
   chmod +x /tmp/portal-powerd
@@ -96,34 +96,33 @@ while true; do
   if [ -f "${POWER_FLAG}" ]; then
     ACTION="$(cat "${POWER_FLAG}")"
     rm -f "${POWER_FLAG}"
+    if [ "${ACTION}" = "expand_sd" ]; then
+      exec >/tmp/portal_boot.log 2>&1
+      cd /tmp
+      if [ -f "${PORTAL_DIR}/expand_sdcard.sh" ]; then
+        sh "${PORTAL_DIR}/expand_sdcard.sh" || true
+      fi
+      exec >> "${PORTAL_DIR}/portal.log" 2>&1
+      EXTRA_ARGS="--skip-coldboot"
+      continue
+    fi
+
+    exec >/dev/null 2>&1
     cd /tmp
-    killall -9 portal-powerd trimui_inputd wpa_supplicant udhcpc 2>/dev/null || true
+    killall -9 trimui_inputd wpa_supplicant udhcpc 2>/dev/null || true
     swapoff /dev/zram0 2>/dev/null || true
     sync
     umount -r "${SDCARD}" 2>/dev/null || true
+    killall -9 portal-powerd 2>/dev/null || true
     case "${ACTION}" in
-      expand_sd)
-        exec >/tmp/portal_boot.log 2>&1
-        if [ -f "${PORTAL_DIR}/expand_sdcard.sh" ]; then
-          sh "${PORTAL_DIR}/expand_sdcard.sh" || true
-        fi
-        exec >> "${PORTAL_DIR}/portal.log" 2>&1
-        EXTRA_ARGS="--skip-coldboot"
-        continue
-        ;;
       reboot)
-        reboot 2>/dev/null || true
-        sleep 5
-        reboot -f 2>/dev/null || true
+        /tmp/portal-powerd --reboot 2>/dev/null || reboot -f 2>/dev/null || reboot
         exit 0
         ;;
       shutdown)
-        for led in /sys/class/led_anim/max_scale /sys/class/leds/*/brightness /sys/class/backlight/*/brightness; do
-          [ -w "${led}" ] && echo 0 > "${led}" 2>/dev/null || true
-        done
-        poweroff 2>/dev/null || true
-        sleep 6
-        poweroff -f 2>/dev/null || echo o > /proc/sysrq-trigger 2>/dev/null || true
+        /tmp/portal-powerd --poweroff 2>/dev/null || poweroff -f 2>/dev/null || poweroff
+        sleep 2
+        echo o > /proc/sysrq-trigger 2>/dev/null || true
         exit 0
         ;;
     esac

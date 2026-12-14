@@ -18,6 +18,10 @@ enum class Action : std::size_t {
   Square,
   L1,
   R1,
+  L2,
+  R2,
+  L3,
+  R3,
   VshMenu,   // Select
   Start,
   Home,

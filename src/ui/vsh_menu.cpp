@@ -3,6 +3,8 @@
 #include <array>
 #include <string>
 
+#include "core/i18n.hpp"
+
 namespace portal {
 namespace {
 
@@ -88,20 +90,26 @@ void VshMenu::render(Renderer& r, const PortalConfig& cfg) const {
   r.draw_rounded_rect_outline(bx, by, box_w, box_h, 16.0f, 2.0f, {0.42f, 0.76f, 1.0f, 0.85f});
   r.draw_rounded_rect(bx + 8.0f, by + 8.0f, box_w - 16.0f, 40.0f, 10.0f,
                       {0.10f, 0.24f, 0.44f, 0.85f});
-  r.draw_text("PORTALOS VSH MENU", Renderer::kWidth * 0.5f, by + 16.0f, 21,
+  r.draw_text(tr(cfg.language, "vsh.title"), Renderer::kWidth * 0.5f, by + 16.0f, 21,
               {0.92f, 0.97f, 1.0f, 1.0f}, true);
 
+  const std::string swap_val = cfg.ps_button_icons
+                                   ? (cfg.swap_xo ? tr(cfg.language, "cfw.swap_xo_o")
+                                                  : tr(cfg.language, "cfw.swap_xo_x"))
+                                   : (cfg.swap_xo ? tr(cfg.language, "cfw.swap_ab_b")
+                                                  : tr(cfg.language, "cfw.swap_ab_a"));
   const std::array<std::pair<std::string, std::string>, kItemCount> rows = {{
-      {"CPU PROFILE", to_string(cfg.cpu_profile)},
-      {"FAN MODE", to_string(cfg.fan_mode)},
-      {"PPSSPP BACKEND", to_string(cfg.ppsspp_backend)},
-      {"PPSSPP RESOLUTION", std::to_string(cfg.ppsspp_resolution) + "x PSP"},
-      {"SWAP X / O", cfg.swap_xo ? "O = OK (JP)" : "X = OK (EU/US)"},
-      {"SKIP COLDBOOT", cfg.skip_coldboot ? "Enabled" : "Disabled"},
-      {"USB MASS STORAGE", "Mount SD ->"},
-      {"REBOOT DEVICE", "Restart ->"},
-      {"SHUTDOWN DEVICE", "Power Off ->"},
-      {"EXIT VSH MENU", ""},
+      {tr(cfg.language, "vsh.cpu"), to_string(cfg.cpu_profile)},
+      {tr(cfg.language, "vsh.fan"), to_string(cfg.fan_mode)},
+      {tr(cfg.language, "vsh.backend"), to_string(cfg.ppsspp_backend)},
+      {tr(cfg.language, "vsh.res"), std::to_string(cfg.ppsspp_resolution) + "x PSP"},
+      {tr(cfg.language, "vsh.swap"), swap_val},
+      {tr(cfg.language, "vsh.coldboot"),
+       cfg.skip_coldboot ? tr(cfg.language, "vsh.enabled") : tr(cfg.language, "vsh.disabled")},
+      {tr(cfg.language, "vsh.usb"), tr(cfg.language, "vsh.usb_val")},
+      {tr(cfg.language, "vsh.reboot"), tr(cfg.language, "vsh.reboot_val")},
+      {tr(cfg.language, "vsh.shutdown"), tr(cfg.language, "vsh.shutdown_val")},
+      {tr(cfg.language, "vsh.exit"), ""},
   }};
 
   for (int i = 0; i < kItemCount; ++i) {

@@ -222,6 +222,15 @@ void XmbApp::init() {
     std::error_code ec;
     std::filesystem::remove("/tmp/portal_sd_expand_result", ec);
   }
+  if (std::filesystem::exists("/tmp/portal_ppsspp_error")) {
+    std::ifstream ef("/tmp/portal_ppsspp_error");
+    std::string msg;
+    if (std::getline(ef, msg) && !msg.empty()) {
+      show_toast(msg);
+    }
+    std::error_code ec;
+    std::filesystem::remove("/tmp/portal_ppsspp_error", ec);
+  }
 }
 
 void XmbApp::init_setup_wizard() {
@@ -414,7 +423,8 @@ void XmbApp::render_wifi_osk(Renderer& r, float top_y) const {
       "ZXCVBNM",
   };
 
-  r.draw_text("Password: " + wifi_target_ssid_, 180.0f, top_y, 20, {1.0f, 1.0f, 1.0f, 1.0f});
+  r.draw_text(std::string(tr(cfg_.language, "wifi.password")) + wifi_target_ssid_, 180.0f, top_y, 20,
+              {1.0f, 1.0f, 1.0f, 1.0f});
   r.draw_rounded_rect(180.0f, top_y + 34.0f, 920.0f, 46.0f, 12.0f, {0.10f, 0.22f, 0.42f, 0.92f});
   const std::string shown =
       osk_show_pass_ ? wifi_password_ : std::string(wifi_password_.size(), '*');
@@ -452,7 +462,7 @@ void XmbApp::render_wifi_osk(Renderer& r, float top_y) const {
                   true);
     }
   }
-  r.draw_text("Triangle/T: Show/Hide  •  Confirm: Key  •  OK: Connect", 180.0f,
+  r.draw_text(tr(cfg_.language, "wifi.osk_hint"), 180.0f,
               grid_y + 4 * (key_h + gap) + 10.0f, 16, {0.78f, 0.90f, 1.0f, 0.86f});
 }
 
@@ -478,7 +488,7 @@ void XmbApp::play_music_index(int idx) {
   music_cursor_ = idx;
   music_playing_ = true;
   music_paused_ = false;
-  show_toast("Audio-Preview: " + music_[idx].display_name);
+  show_toast(std::string(tr(cfg_.language, "toast.audio_preview")) + music_[idx].display_name);
 }
 
 void XmbApp::stop_music() {
@@ -498,7 +508,7 @@ void XmbApp::launch_video_player(const std::string& path) {
   const std::string cmd = "mpv --fs --really-quiet " + shell_quote(path) + " >/dev/null 2>&1";
   const int rc = std::system(cmd.c_str());
   if (rc != 0) {
-    show_toast("mpv nicht gefunden oder Wiedergabe fehlgeschlagen");
+    show_toast(tr(cfg_.language, "toast.mpv_err"));
   }
 }
 
@@ -698,7 +708,7 @@ XmbUpdateResult XmbApp::update(float dt, const InputState& input) {
         } else if (setup_cursor_ == n) {
           wifi_list_ = scan_wifi_networks();
           wifi_status_ = get_wifi_status_text();
-          show_toast("Wi-Fi scan complete");
+          show_toast(tr(cfg_.language, "toast.wifi_done"));
         } else {
           setup_step_ = 2;
           setup_cursor_ = 0;
@@ -718,9 +728,10 @@ XmbUpdateResult XmbApp::update(float dt, const InputState& input) {
         play_sfx(sfx_select_);
         if (setup_cursor_ == 0) {
           update_info_ = check_github_update(cfg_.update_repo);
-          show_toast(update_info_.available ? ("Update: " + update_info_.latest_version)
-                                            : (update_info_.error.empty() ? "Up to date"
-                                                                          : update_info_.error));
+          show_toast(update_info_.available
+                         ? ("Update: " + update_info_.latest_version)
+                         : (update_info_.error.empty() ? std::string(tr(cfg_.language, "upd.uptodate"))
+                                                       : update_info_.error));
         } else if (update_info_.available && setup_cursor_ == 1) {
           std::string msg;
           download_and_stage_update(update_info_, cfg_.data_root, msg);
@@ -886,7 +897,8 @@ XmbUpdateResult XmbApp::update(float dt, const InputState& input) {
         input_mgr_->save_keyremap(cfg_.data_root + "/PortalOS/keyremap.conf");
         remap_waiting_ = false;
         play_sfx(sfx_select_);
-        show_toast("Mapping saved (BTN " + std::to_string(input.last_raw_button) + ")");
+        show_toast(std::string(tr(cfg_.language, "toast.remap_saved")) +
+                   std::to_string(input.last_raw_button) + ")");
       }
       return res;
     }
@@ -911,7 +923,7 @@ XmbUpdateResult XmbApp::update(float dt, const InputState& input) {
           std::error_code ec;
           std::filesystem::remove(cfg_.data_root + "/PortalOS/keyremap.conf", ec);
         }
-        show_toast("Key mapping reset to default");
+        show_toast(tr(cfg_.language, "toast.remap_reset"));
       } else {
         remap_waiting_ = true;
       }
@@ -930,7 +942,7 @@ XmbUpdateResult XmbApp::update(float dt, const InputState& input) {
             (std::system("flatpak info org.ppsspp.PPSSPP >/dev/null 2>&1") == 0);
         if (!has_ppsspp) {
           screen_ = AppScreen::MainXmb;
-          show_toast("Kein PPSSPP auf PC gefunden (auf TSPS startet PPSSPPSDL direkt)");
+          show_toast(tr(cfg_.language, "toast.no_ppsspp"));
           return res;
         }
       }
@@ -1005,7 +1017,7 @@ XmbUpdateResult XmbApp::update(float dt, const InputState& input) {
       }
       screen_ = AppScreen::MainXmb;
     } else if (act == VshAction::TriggerUsbTransfer) {
-      show_toast("USB Mass Storage: bitte USB-C Kabel anschließen");
+      show_toast(tr(cfg_.language, "toast.usb"));
       screen_ = AppScreen::MainXmb;
     } else if (act == VshAction::Reboot) {
       std::ofstream f("/tmp/portal_power_action", std::ios::trunc);
@@ -1041,7 +1053,7 @@ XmbUpdateResult XmbApp::update(float dt, const InputState& input) {
       cfg_.custom_wallpaper = photos_[photo_cursor_].path;
       config_dirty_ = true;
       save_config(config_path_, cfg_);
-      show_toast("Als XMB-Hintergrundbild festgelegt");
+      show_toast(tr(cfg_.language, "toast.wallpaper"));
     }
     return res;
   }
@@ -1102,15 +1114,15 @@ XmbUpdateResult XmbApp::update(float dt, const InputState& input) {
           save_config(config_path_, cfg_);
           installed_themes_ = discover_installed_themes(cfg_.data_root, cfg_.assets_root);
           apply_active_theme();
-          show_toast("Theme aktiviert: " + item.name);
+          show_toast(std::string(tr(cfg_.language, "toast.theme_ok")) + item.name);
         } else {
-          show_toast("Theme-Installation fehlgeschlagen");
+          show_toast(tr(cfg_.language, "toast.theme_err"));
         }
       }
       if (input.is_pressed(Action::Options)) {
         store_catalog_ = load_theme_store_catalog(cfg_.data_root, cfg_.assets_root,
                                                   cfg_.theme_store_url, true);
-        show_toast("Theme Store Katalog aktualisiert");
+        show_toast(tr(cfg_.language, "toast.tstore_ref"));
       }
     }
     return res;
@@ -1134,15 +1146,15 @@ XmbUpdateResult XmbApp::update(float dt, const InputState& input) {
         if (install_app_from_catalog(app, cfg_.data_root)) {
           app.installed = true;
           installed_apps_ = discover_installed_apps(cfg_.data_root);
-          show_toast("Installiert unter /Apps/" + app.id);
+          show_toast(std::string(tr(cfg_.language, "toast.app_ok")) + app.id);
         } else {
-          show_toast("Download fehlgeschlagen (WLAN aktiv?)");
+          show_toast(tr(cfg_.language, "toast.app_err"));
         }
       }
       if (input.is_pressed(Action::Options)) {
         app_catalog_ = load_app_store_catalog(cfg_.data_root, cfg_.assets_root,
                                               cfg_.app_store_url, true);
-        show_toast("App Store Katalog aktualisiert");
+        show_toast(tr(cfg_.language, "toast.astore_ref"));
       }
     }
     return res;
@@ -1185,7 +1197,7 @@ XmbUpdateResult XmbApp::update(float dt, const InputState& input) {
       } else {
         wifi_list_ = scan_wifi_networks();
         wifi_status_ = get_wifi_status_text();
-        show_toast("Wi-Fi scan complete");
+        show_toast(tr(cfg_.language, "toast.wifi_done"));
       }
     }
     return res;
@@ -1214,7 +1226,7 @@ XmbUpdateResult XmbApp::update(float dt, const InputState& input) {
         set_bluetooth_power(bt_power_);
       } else if (bt_cursor_ == 1) {
         bt_list_ = scan_bluetooth_devices();
-        show_toast("Bluetooth scan complete");
+        show_toast(tr(cfg_.language, "toast.bt_done"));
       } else {
         const int idx = bt_cursor_ - 2;
         if (idx >= 0 && idx < n) {
@@ -1251,9 +1263,10 @@ XmbUpdateResult XmbApp::update(float dt, const InputState& input) {
       play_sfx(sfx_select_);
       if (update_cursor_ == 0) {
         update_info_ = check_github_update(cfg_.update_repo);
-        show_toast(update_info_.available ? ("Update: " + update_info_.latest_version)
-                                          : (update_info_.error.empty() ? "Up to date"
-                                                                        : update_info_.error));
+        show_toast(update_info_.available
+                       ? ("Update: " + update_info_.latest_version)
+                       : (update_info_.error.empty() ? std::string(tr(cfg_.language, "upd.uptodate"))
+                                                     : update_info_.error));
       } else if (update_info_.available) {
         std::string msg;
         download_and_stage_update(update_info_, cfg_.data_root, msg);
@@ -1345,7 +1358,7 @@ XmbUpdateResult XmbApp::update(float dt, const InputState& input) {
   }
 
   if (screen_ == AppScreen::StatusBarSettingsView) {
-    constexpr int kStatusCount = 3;
+    constexpr int kStatusCount = 4;
     if (input.is_pressed(Action::Cancel)) {
       play_sfx(sfx_back_);
       if (config_dirty_) {
@@ -1371,6 +1384,7 @@ XmbUpdateResult XmbApp::update(float dt, const InputState& input) {
         case 0: cfg_.show_battery_percent = !cfg_.show_battery_percent; break;
         case 1: cfg_.clock_12h = !cfg_.clock_12h; break;
         case 2: cfg_.show_status_cpu = !cfg_.show_status_cpu; break;
+        case 3: cfg_.ps_button_icons = !cfg_.ps_button_icons; break;
         default: break;
       }
     }
@@ -1474,9 +1488,9 @@ XmbUpdateResult XmbApp::update(float dt, const InputState& input) {
     if (scrape_psp_boxart(copy, cfg_.data_root, true)) {
       std::lock_guard<std::mutex> lock(games_mutex_);
       if (idx < static_cast<int>(games_.size())) games_[idx].icon_path = copy.icon_path;
-      show_toast("Titelbild geladen: " + copy.title);
+      show_toast(std::string(tr(cfg_.language, "toast.cover_ok")) + copy.title);
     } else {
-      show_toast("Kein Titelbild gefunden für: " + copy.title);
+      show_toast(std::string(tr(cfg_.language, "toast.cover_none")) + copy.title);
     }
   }
 
@@ -1514,7 +1528,7 @@ XmbUpdateResult XmbApp::update(float dt, const InputState& input) {
           screen_ = AppScreen::SetupWizard;
         } else if (idx == 8) {
           reload_libraries();
-          show_toast("Bibliotheken / Libraries refreshed");
+          show_toast(tr(cfg_.language, "toast.refreshed"));
         } else if (idx == 9) {
           sysinfo_ip_ = get_local_ip_address();
           sysinfo_mac_ = get_mac_address();
@@ -1574,7 +1588,8 @@ XmbUpdateResult XmbApp::update(float dt, const InputState& input) {
             const std::string cmd =
                 "sh " + shell_quote(installed_apps_[app_idx].launch_path) + " >/dev/null 2>&1";
             if (std::system(cmd.c_str()) != 0) {
-              show_toast("App gestartet: " + installed_apps_[app_idx].name);
+              show_toast(std::string(tr(cfg_.language, "toast.app_launched")) +
+                         installed_apps_[app_idx].name);
             }
           }
         }
@@ -1605,32 +1620,41 @@ void XmbApp::draw_bottom_bar(Renderer& r, const std::string& ok_label, const std
   r.draw_rect(0.0f, Renderer::kHeight - 46.0f, Renderer::kWidth, 46.0f,
               {0.02f, 0.04f, 0.09f, 0.45f});
 
-  const std::string ok_btn = cfg_.swap_xo ? "btn_circle.png" : "btn_cross.png";
-  const std::string back_btn = cfg_.swap_xo ? "btn_cross.png" : "btn_circle.png";
+  auto draw_btn_glyph = [&](float bx, const char* letter, const char* ps_icon, Color4 badge_col) {
+    if (cfg_.ps_button_icons) {
+      if (GLuint t = r.load_image_texture(cfg_.assets_root + "/icons/" + ps_icon)) {
+        r.draw_texture(t, bx, Renderer::kHeight - 35.0f, 22.0f, 22.0f, 0.92f);
+        return;
+      }
+    }
+    r.draw_rounded_rect(bx, Renderer::kHeight - 35.0f, 22.0f, 22.0f, 11.0f, badge_col);
+    r.draw_rounded_rect_outline(bx, Renderer::kHeight - 35.0f, 22.0f, 22.0f, 11.0f, 1.2f,
+                                {1.0f, 1.0f, 1.0f, 0.78f});
+    r.draw_text(letter, bx + 11.0f, Renderer::kHeight - 34.0f, 15, {1.0f, 1.0f, 1.0f, 0.98f}, true);
+  };
+
+  const char* ok_ps = cfg_.swap_xo ? "btn_circle.png" : "btn_cross.png";
+  const char* back_ps = cfg_.swap_xo ? "btn_cross.png" : "btn_circle.png";
+  const char* ok_abxy = cfg_.swap_xo ? "B" : "A";
+  const char* back_abxy = cfg_.swap_xo ? "A" : "B";
   float x = 36.0f;
 
   if (!ok_label.empty()) {
-    if (GLuint t = r.load_image_texture(cfg_.assets_root + "/icons/" + ok_btn)) {
-      r.draw_texture(t, x, Renderer::kHeight - 35.0f, 22.0f, 22.0f, 0.92f);
-    }
+    draw_btn_glyph(x, ok_abxy, ok_ps, {0.16f, 0.62f, 0.36f, 0.92f});
     r.draw_text(ok_label, x + 28.0f, Renderer::kHeight - 34.0f, 17,
                 {0.92f, 0.96f, 1.0f, 0.88f});
     x += 28.0f + r.measure_text_width(ok_label, 17) + 26.0f;
   }
 
   if (!back_label.empty()) {
-    if (GLuint t = r.load_image_texture(cfg_.assets_root + "/icons/" + back_btn)) {
-      r.draw_texture(t, x, Renderer::kHeight - 35.0f, 22.0f, 22.0f, 0.92f);
-    }
+    draw_btn_glyph(x, back_abxy, back_ps, {0.74f, 0.24f, 0.28f, 0.92f});
     r.draw_text(back_label, x + 28.0f, Renderer::kHeight - 34.0f, 17,
                 {0.92f, 0.96f, 1.0f, 0.88f});
     x += 28.0f + r.measure_text_width(back_label, 17) + 26.0f;
   }
 
   if (!tri_label.empty()) {
-    if (GLuint t = r.load_image_texture(cfg_.assets_root + "/icons/btn_triangle.png")) {
-      r.draw_texture(t, x, Renderer::kHeight - 35.0f, 22.0f, 22.0f, 0.92f);
-    }
+    draw_btn_glyph(x, "Y", "btn_triangle.png", {0.72f, 0.54f, 0.16f, 0.92f});
     r.draw_text(tri_label, x + 28.0f, Renderer::kHeight - 34.0f, 17,
                 {0.92f, 0.96f, 1.0f, 0.88f});
   }
@@ -1742,7 +1766,10 @@ void XmbApp::render_active_screen(Renderer& r) {
             r.draw_pill_glow(160.0f, ry - 6.0f, 960.0f, 44.0f, 12.0f,
                              {0.22f, 0.52f, 0.90f, 0.50f});
           }
-          r.draw_text(wifi_list_[i].ssid + (wifi_list_[i].connected ? "  [CONNECTED]" : ""),
+          r.draw_text(wifi_list_[i].ssid +
+                          (wifi_list_[i].connected
+                               ? (std::string("  ") + tr(cfg_.language, "wifi.connected"))
+                               : ""),
                       186.0f, ry + 4.0f, 20, {1.0f, 1.0f, 1.0f, 1.0f});
           r.draw_text(std::to_string(wifi_list_[i].signal) + "%", 1090.0f, ry + 4.0f, 18,
                       {0.78f, 0.90f, 1.0f, 0.9f}, false, true);
@@ -1753,7 +1780,7 @@ void XmbApp::render_active_screen(Renderer& r) {
           r.draw_pill_glow(160.0f, rescan_y - 6.0f, 960.0f, 44.0f, 12.0f,
                            {0.22f, 0.52f, 0.90f, 0.50f});
         }
-        r.draw_text("Rescan Wi-Fi Networks", 186.0f, rescan_y + 4.0f, 20,
+        r.draw_text(tr(cfg_.language, "wifi.rescan"), 186.0f, rescan_y + 4.0f, 20,
                     {0.85f, 0.94f, 1.0f, 1.0f});
         const float next_y = rescan_y + 56.0f;
         draw_ui_button(r, Renderer::kWidth * 0.5f, next_y - 2.0f, 260.0f, 44.0f,
@@ -1761,21 +1788,23 @@ void XmbApp::render_active_screen(Renderer& r) {
                        theme_glow_color(current_theme_, cfg_.monthly_colors, 0.45f));
       }
     } else if (setup_step_ == 2) {
-      r.draw_text("Current Version: v" + std::string(kPortalOsVersion) +
-                      "   •   Repo: " + cfg_.update_repo,
+      r.draw_text("v" + std::string(kPortalOsVersion) + "   •   Repo: " + cfg_.update_repo,
                   160.0f, 176.0f, 18, {0.82f, 0.92f, 1.0f, 0.90f});
-      const std::string st = update_info_.checked
-                                 ? (update_info_.available
-                                        ? ("New Version Available: v" + update_info_.latest_version)
-                                        : "System is up to date!")
-                                 : (update_info_.error.empty() ? "Press Confirm to check GitHub"
-                                                               : update_info_.error);
+      const std::string st =
+          update_info_.checked
+              ? (update_info_.available
+                     ? (std::string(tr(cfg_.language, "upd.available")) + update_info_.latest_version)
+                     : std::string(tr(cfg_.language, "upd.uptodate")))
+              : (update_info_.error.empty() ? std::string(tr(cfg_.language, "upd.press_confirm"))
+                                            : update_info_.error);
       r.draw_text(fit_text(r, st, 20, 940.0f), 160.0f, 216.0f, 20, {1.0f, 1.0f, 1.0f, 1.0f});
       const float ry0 = 286.0f;
-      draw_ui_button(r, 340.0f, ry0, 320.0f, 46.0f, "Check for Updates", setup_cursor_ == 0,
+      draw_ui_button(r, 340.0f, ry0, 320.0f, 46.0f, tr(cfg_.language, "upd.check"),
+                     setup_cursor_ == 0,
                      theme_glow_color(current_theme_, cfg_.monthly_colors, 0.45f));
       if (update_info_.available) {
-        draw_ui_button(r, 700.0f, ry0, 320.0f, 46.0f, "Download & Stage", setup_cursor_ == 1,
+        draw_ui_button(r, 700.0f, ry0, 320.0f, 46.0f, tr(cfg_.language, "upd.download"),
+                       setup_cursor_ == 1,
                        theme_glow_color(current_theme_, cfg_.monthly_colors, 0.45f));
       }
       const int next_idx = update_info_.available ? 2 : 1;
@@ -1784,12 +1813,14 @@ void XmbApp::render_active_screen(Renderer& r) {
                      theme_glow_color(current_theme_, cfg_.monthly_colors, 0.45f));
     } else if (setup_step_ == 3) {
       const std::array<std::pair<std::string, std::string>, 6> rows = {{
-          {"Year / Jahr", std::to_string(setup_year_)},
-          {"Month / Monat", std::to_string(setup_month_)},
-          {"Day / Tag", std::to_string(setup_day_)},
-          {"Hour / Stunde", std::to_string(setup_hour_)},
-          {"Minute", std::to_string(setup_minute_)},
-          {"Clock Format", cfg_.clock_12h ? "12h (AM/PM)" : "24h"},
+          {tr(cfg_.language, "setup.year"), std::to_string(setup_year_)},
+          {tr(cfg_.language, "setup.month"), std::to_string(setup_month_)},
+          {tr(cfg_.language, "setup.day"), std::to_string(setup_day_)},
+          {tr(cfg_.language, "setup.hour"), std::to_string(setup_hour_)},
+          {tr(cfg_.language, "setup.minute"), std::to_string(setup_minute_)},
+          {tr(cfg_.language, "setup.clockfmt"),
+           cfg_.clock_12h ? tr(cfg_.language, "status.clock_12")
+                          : tr(cfg_.language, "status.clock_24")},
       }};
       for (int i = 0; i < 6; ++i) {
         const float ry = 192.0f + i * 54.0f;
@@ -1842,13 +1873,13 @@ void XmbApp::render_active_screen(Renderer& r) {
                      theme_glow_color(current_theme_, cfg_.monthly_colors, 0.45f));
     } else if (setup_step_ == 6) {
       const std::array<std::pair<std::string, std::string>, 7> controls = {{
-          {"D-Pad / Analog Stick", "Navigate XMB & Lists"},
-          {"X / Enter", "Confirm / Launch Game / Play"},
-          {"O / Esc", "Back / Close Overlay"},
-          {"Triangle / T", "Scrape Cover / Refresh Store / Set Wallpaper"},
-          {"L1 / R1  (Q / E)", "Switch XMB Category"},
-          {"SELECT / Tab", "Open ARK-Style VSH Menu"},
-          {"FN Switch / F3", "Quick Action (CPU / RGB / Fan / Mute)"},
+          {tr(cfg_.language, "ctrl.dpad"), tr(cfg_.language, "ctrl.dpad_desc")},
+          {tr(cfg_.language, "ctrl.confirm"), tr(cfg_.language, "ctrl.confirm_desc")},
+          {tr(cfg_.language, "ctrl.cancel"), tr(cfg_.language, "ctrl.cancel_desc")},
+          {tr(cfg_.language, "ctrl.options"), tr(cfg_.language, "ctrl.options_desc")},
+          {tr(cfg_.language, "ctrl.lr"), tr(cfg_.language, "ctrl.lr_desc")},
+          {tr(cfg_.language, "ctrl.vsh"), tr(cfg_.language, "ctrl.vsh_desc")},
+          {tr(cfg_.language, "ctrl.home"), tr(cfg_.language, "ctrl.home_desc")},
       }};
       for (int i = 0; i < 7; ++i) {
         const float ry = 196.0f + i * 48.0f;
@@ -1867,62 +1898,92 @@ void XmbApp::render_active_screen(Renderer& r) {
   }
 
   if (screen_ == AppScreen::InputTestView) {
-    r.draw_rounded_rect(90.0f, 70.0f, 1100.0f, 570.0f, 18.0f, {0.05f, 0.09f, 0.17f, 0.90f});
-    r.draw_rounded_rect_outline(90.0f, 70.0f, 1100.0f, 570.0f, 18.0f, 1.5f,
+    r.draw_rounded_rect(70.0f, 62.0f, 1140.0f, 586.0f, 18.0f, {0.05f, 0.09f, 0.17f, 0.90f});
+    r.draw_rounded_rect_outline(70.0f, 62.0f, 1140.0f, 586.0f, 18.0f, 1.5f,
                                 {0.45f, 0.80f, 1.0f, 0.70f});
-    r.draw_text(tr(cfg_.language, "inputtest.title"), 130.0f, 96.0f, 26, {1.0f, 1.0f, 1.0f, 1.0f});
+    r.draw_text(tr(cfg_.language, "inputtest.title"), 110.0f, 84.0f, 24, {1.0f, 1.0f, 1.0f, 1.0f});
     const std::string cname = input_mgr_ ? input_mgr_->controller_name() : "Unknown";
-    r.draw_text("Controller: " + cname, 1150.0f, 102.0f, 17, {0.65f, 0.88f, 1.0f, 0.92f}, false,
+    r.draw_text("Controller: " + cname, 1170.0f, 90.0f, 17, {0.65f, 0.88f, 1.0f, 0.92f}, false,
                 true);
 
-    auto draw_pad_btn = [&](float bx, float by, float bw, float bh, const char* lbl, Action a) {
-      const bool active = last_input_.is_held(a);
-      const Color4 bg = active ? Color4{0.18f, 0.72f, 0.96f, 0.92f}
+    auto draw_pad_box = [&](float bx, float by, float bw, float bh, const char* lbl, bool active) {
+      const Color4 bg = active ? Color4{0.18f, 0.74f, 0.98f, 0.95f}
                                : Color4{0.10f, 0.16f, 0.28f, 0.85f};
-      const Color4 br = active ? Color4{0.85f, 0.98f, 1.0f, 1.0f}
+      const Color4 br = active ? Color4{0.90f, 0.99f, 1.0f, 1.0f}
                                : Color4{0.40f, 0.62f, 0.85f, 0.55f};
       r.draw_rounded_rect(bx, by, bw, bh, 10.0f, bg);
       r.draw_rounded_rect_outline(bx, by, bw, bh, 10.0f, 1.5f, br);
       r.draw_text(lbl, bx + bw * 0.5f, by + bh * 0.5f - 10.0f, 18, {1.0f, 1.0f, 1.0f, 1.0f}, true);
     };
 
-    draw_pad_btn(150.0f, 154.0f, 130.0f, 42.0f, "L1", Action::L1);
-    draw_pad_btn(1000.0f, 154.0f, 130.0f, 42.0f, "R1", Action::R1);
+    // Shoulders (L2/L1 left, R1/R2 right — Trimui Smart Pro S top edge)
+    draw_pad_box(120.0f, 134.0f, 105.0f, 40.0f, "L2",
+                 last_input_.is_held(Action::L2) || last_input_.l2_axis > 8000);
+    draw_pad_box(238.0f, 134.0f, 105.0f, 40.0f, "L1", last_input_.is_held(Action::L1));
+    draw_pad_box(937.0f, 134.0f, 105.0f, 40.0f, "R1", last_input_.is_held(Action::R1));
+    draw_pad_box(1055.0f, 134.0f, 105.0f, 40.0f, "R2",
+                 last_input_.is_held(Action::R2) || last_input_.r2_axis > 8000);
 
-    draw_pad_btn(210.0f, 230.0f, 56.0f, 52.0f, "UP", Action::Up);
-    draw_pad_btn(210.0f, 342.0f, 56.0f, 52.0f, "DN", Action::Down);
-    draw_pad_btn(150.0f, 286.0f, 56.0f, 52.0f, "LT", Action::Left);
-    draw_pad_btn(270.0f, 286.0f, 56.0f, 52.0f, "RT", Action::Right);
+    // Left D-Pad
+    draw_pad_box(204.0f, 200.0f, 54.0f, 48.0f, "UP", last_input_.is_held(Action::Up));
+    draw_pad_box(204.0f, 304.0f, 54.0f, 48.0f, "DN", last_input_.is_held(Action::Down));
+    draw_pad_box(144.0f, 252.0f, 54.0f, 48.0f, "LT", last_input_.is_held(Action::Left));
+    draw_pad_box(264.0f, 252.0f, 54.0f, 48.0f, "RT", last_input_.is_held(Action::Right));
 
-    draw_pad_btn(1010.0f, 230.0f, 56.0f, 52.0f, "Y/△", Action::Options);
-    draw_pad_btn(1010.0f, 342.0f, 56.0f, 52.0f, "OK", Action::Confirm);
-    draw_pad_btn(950.0f, 286.0f, 56.0f, 52.0f, "X/□", Action::Square);
-    draw_pad_btn(1070.0f, 286.0f, 56.0f, 52.0f, "BK", Action::Cancel);
+    // Right Face Buttons (TSPS Nintendo-style diamond: North=X, West=Y, East=A, South=B)
+    const bool north_held = last_input_.is_held(Action::Options) ||
+                            last_input_.raw_btn_held[SDL_CONTROLLER_BUTTON_Y];
+    const bool west_held = last_input_.is_held(Action::Square) ||
+                           last_input_.raw_btn_held[SDL_CONTROLLER_BUTTON_X];
+    const bool east_held = last_input_.raw_btn_held[SDL_CONTROLLER_BUTTON_B] ||
+                           (!cfg_.swap_xo && last_input_.is_held(Action::Confirm));
+    const bool south_held = last_input_.raw_btn_held[SDL_CONTROLLER_BUTTON_A] ||
+                            (!cfg_.swap_xo && last_input_.is_held(Action::Cancel));
+    draw_pad_box(1022.0f, 200.0f, 54.0f, 48.0f, "X", north_held);
+    draw_pad_box(1022.0f, 304.0f, 54.0f, 48.0f, "B", south_held);
+    draw_pad_box(962.0f, 252.0f, 54.0f, 48.0f, "Y", west_held);
+    draw_pad_box(1082.0f, 252.0f, 54.0f, 48.0f, "A", east_held);
 
-    draw_pad_btn(420.0f, 240.0f, 120.0f, 44.0f, "SELECT", Action::VshMenu);
-    draw_pad_btn(560.0f, 240.0f, 120.0f, 44.0f, "START", Action::Start);
-    draw_pad_btn(700.0f, 240.0f, 120.0f, 44.0f, "HOME", Action::Home);
-    draw_pad_btn(420.0f, 300.0f, 180.0f, 44.0f, "MENU", Action::Menu);
-    draw_pad_btn(640.0f, 300.0f, 180.0f, 44.0f, "FN", Action::FnSwitch);
+    // Center System Buttons (SELECT, START, MENU, HOME)
+    draw_pad_box(420.0f, 224.0f, 195.0f, 46.0f, "SELECT", last_input_.is_held(Action::VshMenu));
+    draw_pad_box(665.0f, 224.0f, 195.0f, 46.0f, "START", last_input_.is_held(Action::Start));
+    draw_pad_box(420.0f, 288.0f, 195.0f, 46.0f, "MENU", last_input_.is_held(Action::Menu));
+    draw_pad_box(665.0f, 288.0f, 195.0f, 46.0f, "HOME", last_input_.is_held(Action::Home));
 
-    r.draw_rounded_rect(180.0f, 430.0f, 130.0f, 130.0f, 14.0f, {0.08f, 0.14f, 0.24f, 0.9f});
-    r.draw_rounded_rect_outline(180.0f, 430.0f, 130.0f, 130.0f, 14.0f, 1.5f,
+    // Left Analog Stick + L3
+    r.draw_rounded_rect(166.0f, 384.0f, 130.0f, 130.0f, 16.0f, {0.08f, 0.14f, 0.24f, 0.90f});
+    r.draw_rounded_rect_outline(166.0f, 384.0f, 130.0f, 130.0f, 16.0f, 1.5f,
                                 {0.45f, 0.78f, 1.0f, 0.65f});
-    const float sx = 245.0f + (static_cast<float>(last_input_.analog_x) / 32768.0f) * 48.0f;
-    const float sy = 495.0f + (static_cast<float>(last_input_.analog_y) / 32768.0f) * 48.0f;
-    r.draw_rounded_rect(sx - 10.0f, sy - 10.0f, 20.0f, 20.0f, 10.0f, {0.35f, 0.88f, 1.0f, 0.95f});
-    r.draw_text("L-Stick X:" + std::to_string(last_input_.analog_x) +
-                    " Y:" + std::to_string(last_input_.analog_y),
-                335.0f, 456.0f, 17, {0.85f, 0.94f, 1.0f, 0.9f});
-    r.draw_text("L2:" + std::to_string(last_input_.l2_axis) +
-                    "  R2:" + std::to_string(last_input_.r2_axis),
-                335.0f, 492.0f, 17, {0.85f, 0.94f, 1.0f, 0.9f});
+    const float lx = 231.0f + (static_cast<float>(last_input_.analog_x) / 32768.0f) * 46.0f;
+    const float ly = 449.0f + (static_cast<float>(last_input_.analog_y) / 32768.0f) * 46.0f;
+    r.draw_rounded_rect(lx - 11.0f, ly - 11.0f, 22.0f, 22.0f, 11.0f, {0.35f, 0.88f, 1.0f, 0.96f});
+    draw_pad_box(186.0f, 526.0f, 90.0f, 36.0f, "L3", last_input_.is_held(Action::L3));
+
+    // Right Analog Stick + R3
+    r.draw_rounded_rect(984.0f, 384.0f, 130.0f, 130.0f, 16.0f, {0.08f, 0.14f, 0.24f, 0.90f});
+    r.draw_rounded_rect_outline(984.0f, 384.0f, 130.0f, 130.0f, 16.0f, 1.5f,
+                                {0.45f, 0.78f, 1.0f, 0.65f});
+    const float rx_pos = 1049.0f + (static_cast<float>(last_input_.right_x) / 32768.0f) * 46.0f;
+    const float ry_pos = 449.0f + (static_cast<float>(last_input_.right_y) / 32768.0f) * 46.0f;
+    r.draw_rounded_rect(rx_pos - 11.0f, ry_pos - 11.0f, 22.0f, 22.0f, 11.0f,
+                        {0.35f, 0.88f, 1.0f, 0.96f});
+    draw_pad_box(1004.0f, 526.0f, 90.0f, 36.0f, "R3", last_input_.is_held(Action::R3));
+
+    // Telemetry in bottom-center
+    r.draw_text("L-Stick: " + std::to_string(last_input_.analog_x) + ", " +
+                    std::to_string(last_input_.analog_y) + "   |   R-Stick: " +
+                    std::to_string(last_input_.right_x) + ", " +
+                    std::to_string(last_input_.right_y),
+                Renderer::kWidth * 0.5f, 416.0f, 17, {0.85f, 0.94f, 1.0f, 0.92f}, true);
+    r.draw_text("L2: " + std::to_string(last_input_.l2_axis) +
+                    "   |   R2: " + std::to_string(last_input_.r2_axis),
+                Renderer::kWidth * 0.5f, 452.0f, 17, {0.85f, 0.94f, 1.0f, 0.92f}, true);
 
     std::string raw_str = "Raw SDL BTN held: ";
     for (std::size_t b = 0; b < last_input_.raw_btn_held.size(); ++b) {
       if (last_input_.raw_btn_held[b]) raw_str += "[" + std::to_string(b) + "] ";
     }
-    r.draw_text(raw_str, 335.0f, 528.0f, 17, {1.0f, 0.92f, 0.55f, 0.95f});
+    r.draw_text(raw_str, Renderer::kWidth * 0.5f, 492.0f, 17, {1.0f, 0.92f, 0.55f, 0.95f}, true);
 
     draw_bottom_bar(r, "", "", "", tr(cfg_.language, "inputtest.exit"));
     return;
@@ -2100,12 +2161,13 @@ void XmbApp::render_active_screen(Renderer& r) {
     r.draw_rounded_rect(140.0f, 140.0f, 1000.0f, 440.0f, 18.0f, {0.05f, 0.09f, 0.16f, 0.80f});
     r.draw_rounded_rect_outline(140.0f, 140.0f, 1000.0f, 440.0f, 18.0f, 1.5f,
                                 {0.5f, 0.82f, 1.0f, 0.55f});
-    r.draw_text("MUSIK-PLAYER", Renderer::kWidth * 0.5f, 168.0f, 18,
+    r.draw_text(tr(cfg_.language, "music.title"), Renderer::kWidth * 0.5f, 168.0f, 18,
                 {0.55f, 0.85f, 1.0f, 0.95f}, true);
     r.draw_text(music_[music_cursor_].display_name, Renderer::kWidth * 0.5f, 218.0f, 30,
                 {1.0f, 1.0f, 1.0f, 1.0f}, true);
-    r.draw_text(music_paused_ ? "PAUSIERT" : "WIEDERGABE LÄUFT", Renderer::kWidth * 0.5f, 268.0f,
-                17, {0.75f, 0.92f, 1.0f, 0.9f}, true);
+    r.draw_text(music_paused_ ? tr(cfg_.language, "music.paused")
+                              : tr(cfg_.language, "music.playing"),
+                Renderer::kWidth * 0.5f, 268.0f, 17, {0.75f, 0.92f, 1.0f, 0.9f}, true);
 
     for (int b = 0; b < 24; ++b) {
       const float amp = music_paused_
@@ -2124,9 +2186,8 @@ void XmbApp::render_active_screen(Renderer& r) {
     r.draw_rounded_rect(110.0f, 86.0f, 1060.0f, 560.0f, 18.0f, {0.05f, 0.09f, 0.17f, 0.86f});
     r.draw_rounded_rect_outline(110.0f, 86.0f, 1060.0f, 560.0f, 18.0f, 1.5f,
                                 {0.45f, 0.80f, 1.0f, 0.65f});
-    r.draw_text("PORTALOS THEME STORE", 150.0f, 114.0f, 28, {1.0f, 1.0f, 1.0f, 1.0f});
-    r.draw_text("T: Online-Katalog aktualisieren  •  Bestätigen: Installieren & Aktivieren",
-                150.0f, 152.0f, 17, {0.65f, 0.85f, 1.0f, 0.9f});
+    r.draw_text(tr(cfg_.language, "tstore.title"), 150.0f, 114.0f, 28, {1.0f, 1.0f, 1.0f, 1.0f});
+    r.draw_text(tr(cfg_.language, "tstore.hint"), 150.0f, 152.0f, 17, {0.65f, 0.85f, 1.0f, 0.9f});
 
     for (size_t i = 0; i < store_catalog_.size(); ++i) {
       const float ry = 200.0f + static_cast<float>(i) * 94.0f;
@@ -2137,9 +2198,12 @@ void XmbApp::render_active_screen(Renderer& r) {
       const auto& t = store_catalog_[i];
       r.draw_rounded_rect(164.0f, ry + 6.0f, 56.0f, 56.0f, 12.0f,
                           {t.wave_secondary.r, t.wave_secondary.g, t.wave_secondary.b, 1.0f});
-      r.draw_text(t.name + (t.id == cfg_.active_theme ? "  [AKTIV]"
-                                                      : (t.installed ? "  [Installiert]" : "")),
-                  238.0f, ry + 6.0f, 22, {1.0f, 1.0f, 1.0f, 1.0f});
+      const std::string t_status =
+          (t.id == cfg_.active_theme)
+              ? (std::string("  [") + tr(cfg_.language, "common.active") + "]")
+              : (t.installed ? (std::string("  [") + tr(cfg_.language, "common.installed") + "]")
+                             : "");
+      r.draw_text(t.name + t_status, 238.0f, ry + 6.0f, 22, {1.0f, 1.0f, 1.0f, 1.0f});
       r.draw_text(t.description + "  —  " + t.author, 238.0f, ry + 38.0f, 17,
                   {0.82f, 0.90f, 0.98f, 0.85f});
     }
@@ -2152,9 +2216,8 @@ void XmbApp::render_active_screen(Renderer& r) {
     r.draw_rounded_rect(110.0f, 86.0f, 1060.0f, 560.0f, 18.0f, {0.05f, 0.09f, 0.17f, 0.86f});
     r.draw_rounded_rect_outline(110.0f, 86.0f, 1060.0f, 560.0f, 18.0f, 1.5f,
                                 {0.45f, 0.80f, 1.0f, 0.65f});
-    r.draw_text("PORTALOS APP STORE", 150.0f, 114.0f, 28, {1.0f, 1.0f, 1.0f, 1.0f});
-    r.draw_text("T: Online-Katalog aktualisieren  •  Bestätigen: App / PortMaster installieren",
-                150.0f, 152.0f, 17, {0.65f, 0.85f, 1.0f, 0.9f});
+    r.draw_text(tr(cfg_.language, "astore.title"), 150.0f, 114.0f, 28, {1.0f, 1.0f, 1.0f, 1.0f});
+    r.draw_text(tr(cfg_.language, "astore.hint"), 150.0f, 152.0f, 17, {0.65f, 0.85f, 1.0f, 0.9f});
 
     const int total_apps = static_cast<int>(app_catalog_.size());
     const int max_vis = 4;
@@ -2170,8 +2233,10 @@ void XmbApp::render_active_screen(Renderer& r) {
       const auto& a = app_catalog_[i];
       r.draw_rounded_rect(164.0f, ry + 8.0f, 52.0f, 52.0f, 12.0f, {0.16f, 0.46f, 0.82f, 0.92f});
       r.draw_text(a.id.substr(0, 2), 190.0f, ry + 21.0f, 20, {1.0f, 1.0f, 1.0f, 1.0f}, true);
-      r.draw_text(a.name + (a.installed ? "  [Installed]" : "  [Available]"),
-                  234.0f, ry + 6.0f, 22, {1.0f, 1.0f, 1.0f, 1.0f});
+      const std::string a_status =
+          a.installed ? (std::string("  [") + tr(cfg_.language, "common.installed") + "]")
+                      : (std::string("  [") + tr(cfg_.language, "common.available") + "]");
+      r.draw_text(a.name + a_status, 234.0f, ry + 6.0f, 22, {1.0f, 1.0f, 1.0f, 1.0f});
       r.draw_text(fit_text(r, a.description + "  (" + a.category + " • v" + a.version + ")", 17,
                            880.0f),
                   234.0f, ry + 38.0f, 17, {0.82f, 0.90f, 0.98f, 0.85f});
@@ -2199,7 +2264,10 @@ void XmbApp::render_active_screen(Renderer& r) {
           r.draw_pill_glow(166.0f, ry - 6.0f, 948.0f, 42.0f, 12.0f,
                            {0.22f, 0.50f, 0.88f, 0.50f});
         }
-        r.draw_text(wifi_list_[i].ssid + (wifi_list_[i].connected ? "  [CONNECTED]" : ""),
+        r.draw_text(wifi_list_[i].ssid +
+                        (wifi_list_[i].connected
+                             ? (std::string("  ") + tr(cfg_.language, "wifi.connected"))
+                             : ""),
                     188.0f, ry + 4.0f, 20, {1.0f, 1.0f, 1.0f, 1.0f});
         r.draw_text(std::to_string(wifi_list_[i].signal) + "%", 1094.0f, ry + 4.0f, 18,
                     {0.78f, 0.90f, 1.0f, 0.9f}, false, true);
@@ -2210,7 +2278,7 @@ void XmbApp::render_active_screen(Renderer& r) {
         r.draw_pill_glow(166.0f, ry_scan - 6.0f, 948.0f, 44.0f, 12.0f,
                          {0.22f, 0.50f, 0.88f, 0.55f});
       }
-      r.draw_text("Rescan Wi-Fi Networks", 188.0f, ry_scan + 4.0f, 20,
+      r.draw_text(tr(cfg_.language, "wifi.rescan"), 188.0f, ry_scan + 4.0f, 20,
                   {1.0f, 1.0f, 0.75f, 1.0f});
     }
     draw_bottom_bar(r, tr(cfg_.language, "help.confirm"), tr(cfg_.language, "help.back"), "",
@@ -2228,14 +2296,14 @@ void XmbApp::render_active_screen(Renderer& r) {
     if (bt_cursor_ == 0) {
       r.draw_pill_glow(166.0f, 174.0f, 948.0f, 44.0f, 12.0f, {0.22f, 0.50f, 0.88f, 0.50f});
     }
-    r.draw_text("Bluetooth Power", 188.0f, 184.0f, 20, {1.0f, 1.0f, 1.0f, 1.0f});
-    r.draw_text(bt_power_ ? "On" : "Off", 1094.0f, 184.0f, 20, {0.82f, 0.92f, 1.0f, 1.0f}, false,
-                true);
+    r.draw_text(tr(cfg_.language, "bt.power"), 188.0f, 184.0f, 20, {1.0f, 1.0f, 1.0f, 1.0f});
+    r.draw_text(bt_power_ ? tr(cfg_.language, "common.on") : tr(cfg_.language, "common.off"),
+                1094.0f, 184.0f, 20, {0.82f, 0.92f, 1.0f, 1.0f}, false, true);
 
     if (bt_cursor_ == 1) {
       r.draw_pill_glow(166.0f, 228.0f, 948.0f, 44.0f, 12.0f, {0.22f, 0.50f, 0.88f, 0.50f});
     }
-    r.draw_text("Scan Bluetooth Devices", 188.0f, 238.0f, 20, {1.0f, 1.0f, 0.75f, 1.0f});
+    r.draw_text(tr(cfg_.language, "bt.scan"), 188.0f, 238.0f, 20, {1.0f, 1.0f, 0.75f, 1.0f});
 
     const int n = std::min(5, static_cast<int>(bt_list_.size()));
     for (int i = 0; i < n; ++i) {
@@ -2243,8 +2311,11 @@ void XmbApp::render_active_screen(Renderer& r) {
       if (bt_cursor_ == i + 2) {
         r.draw_pill_glow(166.0f, ry - 6.0f, 948.0f, 44.0f, 12.0f, {0.22f, 0.50f, 0.88f, 0.50f});
       }
-      r.draw_text(bt_list_[i].name + (bt_list_[i].connected ? "  [CONNECTED]" : ""), 188.0f,
-                  ry + 4.0f, 20, {1.0f, 1.0f, 1.0f, 1.0f});
+      r.draw_text(bt_list_[i].name +
+                      (bt_list_[i].connected
+                           ? (std::string("  ") + tr(cfg_.language, "wifi.connected"))
+                           : ""),
+                  188.0f, ry + 4.0f, 20, {1.0f, 1.0f, 1.0f, 1.0f});
     }
     draw_bottom_bar(r, tr(cfg_.language, "help.confirm"), tr(cfg_.language, "help.back"), "",
                     tr(cfg_.language, "help.sub_right"));
@@ -2258,12 +2329,12 @@ void XmbApp::render_active_screen(Renderer& r) {
     r.draw_text(tr(cfg_.language, "set.sysinfo"), 220.0f, 150.0f, 24, {1.0f, 1.0f, 1.0f, 1.0f});
 
     const std::array<std::pair<std::string, std::string>, 6> rows = {{
-        {"System Software", std::string("PortalOS v") + kPortalOsVersion},
-        {"Hardware", "Trimui Smart Pro S (TG5050) • A523 / Mali-G57"},
-        {"MAC Address", sysinfo_mac_},
-        {"IP Address", sysinfo_ip_},
-        {"Wi-Fi", wifi_status_},
-        {"Storage", sysinfo_storage_},
+        {tr(cfg_.language, "sys.software"), std::string("PortalOS v") + kPortalOsVersion},
+        {tr(cfg_.language, "sys.hardware"), "Trimui Smart Pro S (TG5050) • A523 / Mali-G57"},
+        {tr(cfg_.language, "sys.mac"), sysinfo_mac_},
+        {tr(cfg_.language, "sys.ip"), sysinfo_ip_},
+        {tr(cfg_.language, "sys.wifi"), wifi_status_},
+        {tr(cfg_.language, "sys.storage"), sysinfo_storage_},
     }};
     for (int i = 0; i < 6; ++i) {
       const float ry = 216.0f + i * 50.0f;
@@ -2282,23 +2353,24 @@ void XmbApp::render_active_screen(Renderer& r) {
     r.draw_text("Current: v" + std::string(kPortalOsVersion) + "  •  Repo: " + cfg_.update_repo,
                 220.0f, 202.0f, 18, {0.72f, 0.88f, 1.0f, 0.92f});
 
-    const std::string st = update_info_.checked
-                               ? (update_info_.available
-                                      ? ("Update Available: v" + update_info_.latest_version)
-                                      : "System is up to date!")
-                               : (update_info_.error.empty() ? "Ready to check GitHub Releases"
-                                                             : update_info_.error);
+    const std::string st =
+        update_info_.checked
+            ? (update_info_.available
+                   ? (std::string(tr(cfg_.language, "upd.available")) + update_info_.latest_version)
+                   : std::string(tr(cfg_.language, "upd.uptodate")))
+            : (update_info_.error.empty() ? std::string(tr(cfg_.language, "upd.ready"))
+                                          : update_info_.error);
     r.draw_text(st, 220.0f, 244.0f, 20, {1.0f, 1.0f, 1.0f, 1.0f});
 
     if (update_cursor_ == 0) {
       r.draw_pill_glow(206.0f, 304.0f, 868.0f, 48.0f, 12.0f, {0.22f, 0.50f, 0.88f, 0.52f});
     }
-    r.draw_text("Check for Updates", 230.0f, 316.0f, 21, {1.0f, 1.0f, 1.0f, 1.0f});
+    r.draw_text(tr(cfg_.language, "upd.check"), 230.0f, 316.0f, 21, {1.0f, 1.0f, 1.0f, 1.0f});
     if (update_info_.available) {
       if (update_cursor_ == 1) {
         r.draw_pill_glow(206.0f, 366.0f, 868.0f, 48.0f, 12.0f, {0.22f, 0.50f, 0.88f, 0.52f});
       }
-      r.draw_text("Download & Stage Update", 230.0f, 378.0f, 21, {1.0f, 1.0f, 0.75f, 1.0f});
+      r.draw_text(tr(cfg_.language, "upd.download"), 230.0f, 378.0f, 21, {1.0f, 1.0f, 0.75f, 1.0f});
     }
     draw_bottom_bar(r, tr(cfg_.language, "help.confirm"), tr(cfg_.language, "help.back"), "",
                     tr(cfg_.language, "help.sub_right"));
@@ -2312,10 +2384,10 @@ void XmbApp::render_active_screen(Renderer& r) {
     r.draw_text(tr(cfg_.language, "rgb.title"), 240.0f, 160.0f, 24, {1.0f, 1.0f, 1.0f, 1.0f});
 
     const std::array<std::pair<std::string, std::string>, 4> rows = {{
-        {"RGB Ring Mode", to_string(cfg_.rgb_mode)},
-        {"RGB Color Preset", to_string(cfg_.rgb_color)},
-        {"RGB Brightness", std::to_string(cfg_.rgb_brightness) + "%"},
-        {"FN Switch Action", to_string(cfg_.fn_action)},
+        {tr(cfg_.language, "rgb.mode"), to_string(cfg_.rgb_mode)},
+        {tr(cfg_.language, "rgb.color"), to_string(cfg_.rgb_color)},
+        {tr(cfg_.language, "rgb.brightness"), std::to_string(cfg_.rgb_brightness) + "%"},
+        {tr(cfg_.language, "rgb.fn"), to_string(cfg_.fn_action)},
     }};
     for (int i = 0; i < 4; ++i) {
       const float ry = 230.0f + i * 56.0f;
@@ -2346,7 +2418,10 @@ void XmbApp::render_active_screen(Renderer& r) {
       }
       const bool active = ((i == 0 && cfg_.language == Language::English) ||
                            (i == 1 && cfg_.language == Language::German));
-      r.draw_text(std::string(opts[i]) + (active ? "   [ACTIVE]" : ""), 320.0f, ry + 4.0f, 22,
+      r.draw_text(std::string(opts[i]) +
+                      (active ? (std::string("   [") + tr(cfg_.language, "common.active") + "]")
+                              : ""),
+                  320.0f, ry + 4.0f, 22,
                   sel ? Color4{1.0f, 1.0f, 0.7f, 1.0f} : Color4{0.9f, 0.95f, 1.0f, 0.9f});
     }
     draw_bottom_bar(r, tr(cfg_.language, "help.confirm"), tr(cfg_.language, "help.back"), "",
@@ -2355,19 +2430,27 @@ void XmbApp::render_active_screen(Renderer& r) {
   }
 
   if (screen_ == AppScreen::StatusBarSettingsView) {
-    r.draw_rounded_rect(200.0f, 150.0f, 880.0f, 320.0f, 18.0f, {0.05f, 0.09f, 0.17f, 0.88f});
-    r.draw_rounded_rect_outline(200.0f, 150.0f, 880.0f, 320.0f, 18.0f, 1.5f,
+    r.draw_rounded_rect(200.0f, 130.0f, 880.0f, 370.0f, 18.0f, {0.05f, 0.09f, 0.17f, 0.88f});
+    r.draw_rounded_rect_outline(200.0f, 130.0f, 880.0f, 370.0f, 18.0f, 1.5f,
                                 {0.45f, 0.80f, 1.0f, 0.65f});
-    r.draw_text(tr(cfg_.language, "status.title"), 240.0f, 180.0f, 24, {1.0f, 1.0f, 1.0f, 1.0f});
+    r.draw_text(tr(cfg_.language, "status.title"), 240.0f, 160.0f, 24, {1.0f, 1.0f, 1.0f, 1.0f});
 
-    const std::array<std::pair<std::string, std::string>, 3> rows = {{
-        {"Akku-Prozent in Zahlen anzeigen", cfg_.show_battery_percent ? "An" : "Aus"},
-        {"Uhrzeit-Format", cfg_.clock_12h ? "12 Stunden (AM/PM)" : "24 Stunden"},
-        {"CPU-Profil in Leiste anzeigen", cfg_.show_status_cpu ? "An" : "Aus"},
+    const std::array<std::pair<std::string, std::string>, 4> rows = {{
+        {tr(cfg_.language, "status.battery"),
+         cfg_.show_battery_percent ? tr(cfg_.language, "common.on")
+                                   : tr(cfg_.language, "common.off")},
+        {tr(cfg_.language, "status.clock"),
+         cfg_.clock_12h ? tr(cfg_.language, "status.clock_12")
+                        : tr(cfg_.language, "status.clock_24")},
+        {tr(cfg_.language, "status.cpu"),
+         cfg_.show_status_cpu ? tr(cfg_.language, "common.on") : tr(cfg_.language, "common.off")},
+        {tr(cfg_.language, "status.btn_style"),
+         cfg_.ps_button_icons ? tr(cfg_.language, "status.btn_ps")
+                              : tr(cfg_.language, "status.btn_abxy")},
     }};
 
-    for (int i = 0; i < 3; ++i) {
-      const float ry = 248.0f + i * 54.0f;
+    for (int i = 0; i < 4; ++i) {
+      const float ry = 228.0f + i * 54.0f;
       const bool sel = (i == status_cursor_);
       if (sel) {
         r.draw_pill_glow(226.0f, ry - 6.0f, 828.0f, 44.0f, 12.0f, {0.22f, 0.50f, 0.88f, 0.50f});
@@ -2385,20 +2468,30 @@ void XmbApp::render_active_screen(Renderer& r) {
     r.draw_rounded_rect(180.0f, 82.0f, 920.0f, 566.0f, 18.0f, {0.05f, 0.09f, 0.17f, 0.86f});
     r.draw_rounded_rect_outline(180.0f, 82.0f, 920.0f, 566.0f, 18.0f, 1.5f,
                                 {0.45f, 0.80f, 1.0f, 0.65f});
-    r.draw_text("PORTALOS CFW-EINSTELLUNGEN (ARK-STYLE)", 216.0f, 108.0f, 22,
-                {1.0f, 1.0f, 1.0f, 1.0f});
+    r.draw_text(tr(cfg_.language, "cfw.title"), 216.0f, 108.0f, 22, {1.0f, 1.0f, 1.0f, 1.0f});
 
+    const std::string swap_val = cfg_.ps_button_icons
+                                     ? (cfg_.swap_xo ? tr(cfg_.language, "cfw.swap_xo_o")
+                                                     : tr(cfg_.language, "cfw.swap_xo_x"))
+                                     : (cfg_.swap_xo ? tr(cfg_.language, "cfw.swap_ab_b")
+                                                     : tr(cfg_.language, "cfw.swap_ab_a"));
     const std::array<std::pair<std::string, std::string>, 10> rows = {{
-        {"CPU-Leistungsprofil", to_string(cfg_.cpu_profile)},
-        {"Lüfter-Modus (TSPS)", to_string(cfg_.fan_mode)},
-        {"PPSSPP Grafik-Backend", to_string(cfg_.ppsspp_backend)},
-        {"PPSSPP Render-Auflösung", std::to_string(cfg_.ppsspp_resolution) + "x PSP (720p)"},
-        {"Coldboot überspringen", cfg_.skip_coldboot ? "Ja" : "Nein"},
-        {"Gameboot überspringen", cfg_.skip_gameboot ? "Ja" : "Nein"},
-        {"Spiel-Hintergrund (PIC1.PNG)", cfg_.show_pic1 ? "An" : "Aus"},
-        {"Monatliche XMB-Farben", cfg_.monthly_colors ? "An" : "Aus"},
-        {"X / O Tasten tauschen", cfg_.swap_xo ? "O = Bestätigen" : "X = Bestätigen"},
-        {"Auto-Titelbild-Scraper", cfg_.auto_scrape_boxart ? "An" : "Aus"},
+        {tr(cfg_.language, "cfw.cpu"), to_string(cfg_.cpu_profile)},
+        {tr(cfg_.language, "cfw.fan"), to_string(cfg_.fan_mode)},
+        {tr(cfg_.language, "cfw.backend"), to_string(cfg_.ppsspp_backend)},
+        {tr(cfg_.language, "cfw.res"), std::to_string(cfg_.ppsspp_resolution) + "x PSP (720p)"},
+        {tr(cfg_.language, "cfw.skip_cold"),
+         cfg_.skip_coldboot ? tr(cfg_.language, "common.yes") : tr(cfg_.language, "common.no")},
+        {tr(cfg_.language, "cfw.skip_game"),
+         cfg_.skip_gameboot ? tr(cfg_.language, "common.yes") : tr(cfg_.language, "common.no")},
+        {tr(cfg_.language, "cfw.pic1"),
+         cfg_.show_pic1 ? tr(cfg_.language, "common.on") : tr(cfg_.language, "common.off")},
+        {tr(cfg_.language, "cfw.monthly"),
+         cfg_.monthly_colors ? tr(cfg_.language, "common.on") : tr(cfg_.language, "common.off")},
+        {tr(cfg_.language, "cfw.swap_xo"), swap_val},
+        {tr(cfg_.language, "cfw.scraper"),
+         cfg_.auto_scrape_boxart ? tr(cfg_.language, "common.on")
+                                 : tr(cfg_.language, "common.off")},
     }};
 
     for (int i = 0; i < 10; ++i) {
