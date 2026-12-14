@@ -81,6 +81,13 @@ if [ -f /mnt/UDISK/portal_sd_expand.log ]; then
 fi
 
 start_system_daemons() {
+  # Stock on-screen display daemon: shows the volume level over games (fed
+  # by portal-powerd). Its quick menu is only opened by the stock keymon,
+  # which PortalOS does not run.
+  if [ -x /usr/trimui/osd/trimui_osdd ] && ! pidof trimui_osdd >/dev/null 2>&1; then
+    mkdir -p /tmp/trimui_osd
+    (cd /usr/trimui/osd && LD_LIBRARY_PATH="${SYS_LD_PATH}" ./trimui_osdd </dev/null >/dev/null 2>&1 &)
+  fi
   # When booting directly via .tmp_update/updater, Stock OS has not started trimui_inputd yet.
   if [ -x /usr/trimui/bin/trimui_inputd ] && ! pidof trimui_inputd >/dev/null 2>&1; then
     echo "[PortalOS] Starting /usr/trimui/bin/trimui_inputd..."

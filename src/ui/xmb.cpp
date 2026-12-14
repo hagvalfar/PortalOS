@@ -1251,7 +1251,8 @@ XmbUpdateResult XmbApp::update(float dt, const InputState& input) {
     return res;
   }
 
-  if (input.is_pressed(Action::Menu)) {
+  // MENU and SELECT both open/close the VSH menu from every screen.
+  if (input.is_pressed(Action::Menu) || input.is_pressed(Action::VshMenu)) {
     play_sfx(sfx_scroll_);
     if (screen_ == AppScreen::VshOverlay) {
       if (config_dirty_) {

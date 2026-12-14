@@ -154,6 +154,25 @@ void publish_volume(int level) {
   }
 }
 
+// portal-xmb draws its own volume bar. While it is not running (a game is),
+// the stock OSD daemon shows the level instead, the way keymon does.
+bool xmb_running() {
+  namespace fs = std::filesystem;
+  std::error_code ec;
+  for (const auto& e : fs::directory_iterator("/proc", ec)) {
+    const std::string name = e.path().filename().string();
+    if (name.empty() || name.find_first_not_of("0123456789") != std::string::npos) continue;
+    if (read_trimmed(e.path() / "comm") == "portal-xmb") return true;
+  }
+  return false;
+}
+
+void show_volume_osd(int level) {
+  const char* script = "/usr/trimui/osd/show_volume_msg.sh";
+  if (access(script, R_OK) != 0 || xmb_running()) return;
+  run_quiet({"sh", script, std::to_string(level)});
+}
+
 bool headphones_inserted(const std::vector<int>& fds) {
   for (int fd : fds) {
     unsigned char sws[(SW_MAX + 7) / 8] = {};
@@ -443,6 +462,7 @@ int main(int argc, char** argv) {
           const int next = volume + (ev.code == KEY_VOLUMEUP ? 1 : -1);
           if (next < 0 || next > kVolumeMax) {
             publish_volume(volume);  // still show the indicator at the limit
+            show_volume_osd(volume);
             volume_changed_at = now;
             continue;
           }
@@ -450,6 +470,7 @@ int main(int argc, char** argv) {
           volume_changed_at = now;
           apply_volume(volume);
           publish_volume(volume);
+          show_volume_osd(volume);
           continue;
         }
         if (ev.type != EV_KEY || ev.code != KEY_POWER) continue;
