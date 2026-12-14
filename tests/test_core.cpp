@@ -224,6 +224,28 @@ void test_media_and_themes(const fs::path& tmp) {
   assert(inst_apps[0].id == "BootRetroArch");
 }
 
+void test_ota_helpers() {
+  assert(portal::is_newer_version("0.2.1", "0.2.0"));
+  assert(portal::is_newer_version("v0.10.0", "0.2.0"));
+  assert(portal::is_newer_version("1.0.0", "0.9.9"));
+  assert(!portal::is_newer_version("0.2.0", "0.2.0"));
+  assert(!portal::is_newer_version("0.1.9", "0.2.0"));
+
+  const std::string fake_json = R"({
+    "tag_name": "v0.2.1",
+    "assets": [
+      {"browser_download_url": "https://github.com/hagvalfar/PortalOS/releases/download/v0.2.1/PortalOS-v0.2.1-TG5050-PPSSPP-1.19.3.img.xz"},
+      {"browser_download_url": "https://github.com/hagvalfar/PortalOS/releases/download/v0.2.1/PortalOS-TG5050-OTA.tar.gz"},
+      {"browser_download_url": "https://github.com/hagvalfar/PortalOS/releases/download/v0.2.1/PortalOS-TG5050-OTA.tar.gz.sha256"}
+    ]
+  })";
+  std::string name, sha_url;
+  const std::string ota_url = portal::select_ota_asset_url(fake_json, &name, &sha_url);
+  assert(name == "PortalOS-TG5050-OTA.tar.gz");
+  assert(ota_url.find("PortalOS-TG5050-OTA.tar.gz") != std::string::npos);
+  assert(sha_url.find("PortalOS-TG5050-OTA.tar.gz.sha256") != std::string::npos);
+}
+
 }  // namespace
 
 int main() {
@@ -235,6 +257,7 @@ int main() {
   test_config_roundtrip(tmp);
   test_sfo_and_iso_scanner(tmp);
   test_media_and_themes(tmp);
+  test_ota_helpers();
 
   fs::remove_all(tmp, ec);
   std::cout << "[PortalOS] All core tests passed!\n";

@@ -753,9 +753,19 @@ XmbUpdateResult XmbApp::update(float dt, const InputState& input) {
                          ? ("Update: " + update_info_.latest_version)
                          : (update_info_.error.empty() ? std::string(tr(cfg_.language, "upd.uptodate"))
                                                        : update_info_.error));
-        } else if (update_info_.available && setup_cursor_ == 1) {
+        } else if (update_info_.available && !update_info_.download_url.empty() &&
+                   setup_cursor_ == 1) {
           std::string msg;
-          download_and_stage_update(update_info_, cfg_.data_root, msg);
+          if (download_and_stage_update(update_info_, cfg_.data_root, msg)) {
+            save_config(config_path_, cfg_);
+#ifdef PORTAL_TARGET_TG5050
+            std::ofstream pf("/tmp/portal_power_action", std::ios::trunc);
+            if (pf.is_open()) pf << "apply_ota\n";
+            res.should_quit = true;
+            res.exit_code = 0;
+            return res;
+#endif
+          }
           show_toast(msg);
         } else {
           setup_step_ = 3;
@@ -1324,7 +1334,9 @@ XmbUpdateResult XmbApp::update(float dt, const InputState& input) {
       screen_ = AppScreen::MainXmb;
       return res;
     }
-    const int total = update_info_.available ? 2 : 1;
+    const bool can_install = update_info_.available && !update_info_.download_url.empty();
+    const int total = can_install ? 2 : 1;
+    if (update_cursor_ >= total) update_cursor_ = 0;
     if (input.is_pressed(Action::Up) || input.is_pressed(Action::Down)) {
       update_cursor_ = (update_cursor_ + 1) % total;
       play_sfx(sfx_scroll_);
@@ -1334,12 +1346,21 @@ XmbUpdateResult XmbApp::update(float dt, const InputState& input) {
       if (update_cursor_ == 0) {
         update_info_ = check_github_update(cfg_.update_repo);
         show_toast(update_info_.available
-                       ? ("Update: " + update_info_.latest_version)
+                       ? ("Update: v" + update_info_.latest_version)
                        : (update_info_.error.empty() ? std::string(tr(cfg_.language, "upd.uptodate"))
                                                      : update_info_.error));
-      } else if (update_info_.available) {
+      } else if (can_install) {
         std::string msg;
-        download_and_stage_update(update_info_, cfg_.data_root, msg);
+        if (download_and_stage_update(update_info_, cfg_.data_root, msg)) {
+          save_config(config_path_, cfg_);
+#ifdef PORTAL_TARGET_TG5050
+          std::ofstream pf("/tmp/portal_power_action", std::ios::trunc);
+          if (pf.is_open()) pf << "apply_ota\n";
+          res.should_quit = true;
+          res.exit_code = 0;
+          return res;
+#endif
+        }
         show_toast(msg);
       }
     }
@@ -2461,17 +2482,22 @@ void XmbApp::render_active_screen(Renderer& r) {
     const std::string st =
         update_info_.checked
             ? (update_info_.available
-                   ? (std::string(tr(cfg_.language, "upd.available")) + update_info_.latest_version)
+                   ? (std::string(tr(cfg_.language, "upd.available")) + update_info_.latest_version +
+                      (update_info_.asset_name.empty() ? "" : ("  (" + update_info_.asset_name + ")")))
                    : std::string(tr(cfg_.language, "upd.uptodate")))
             : (update_info_.error.empty() ? std::string(tr(cfg_.language, "upd.ready"))
                                           : update_info_.error);
-    r.draw_text(st, 220.0f, 244.0f, 20, {1.0f, 1.0f, 1.0f, 1.0f});
+    r.draw_text(fit_text(r, st, 20, 840.0f), 220.0f, 244.0f, 20, {1.0f, 1.0f, 1.0f, 1.0f});
+    if (update_info_.checked && !update_info_.error.empty()) {
+      r.draw_text(fit_text(r, update_info_.error, 16, 840.0f), 220.0f, 274.0f, 16,
+                  {1.0f, 0.78f, 0.45f, 0.95f});
+    }
 
     if (update_cursor_ == 0) {
       r.draw_pill_glow(206.0f, 304.0f, 868.0f, 48.0f, 12.0f, {0.22f, 0.50f, 0.88f, 0.52f});
     }
     r.draw_text(tr(cfg_.language, "upd.check"), 230.0f, 316.0f, 21, {1.0f, 1.0f, 1.0f, 1.0f});
-    if (update_info_.available) {
+    if (update_info_.available && !update_info_.download_url.empty()) {
       if (update_cursor_ == 1) {
         r.draw_pill_glow(206.0f, 366.0f, 868.0f, 48.0f, 12.0f, {0.22f, 0.50f, 0.88f, 0.52f});
       }

@@ -76,7 +76,38 @@ setup_wifi() {
   echo "[PortalOS] Wi-Fi interface: $(ip -o link show wlan0 2>/dev/null || ifconfig wlan0 2>/dev/null | head -n 1 || echo unavailable)"
 }
 
+apply_pending_ota() {
+  OTA_PKG="${PORTAL_DIR}/updates/pending_ota.tar.gz"
+  if [ ! -f "${OTA_PKG}" ]; then
+    return 1
+  fi
+  echo "[PortalOS] Applying staged OTA update: ${OTA_PKG}"
+  cp "${BIN}" "${BIN}.bak" 2>/dev/null || true
+  cp "${PORTAL_DIR}/runportal.sh" "${PORTAL_DIR}/runportal.sh.bak" 2>/dev/null || true
+  killall -9 portal-powerd 2>/dev/null || true
+
+  if tar -xzf "${OTA_PKG}" -C "${SDCARD}"; then
+    chmod +x "${PORTAL_DIR}/bin/portal-xmb" "${PORTAL_DIR}/bin/portal-powerd" \
+             "${PORTAL_DIR}/runportal.sh" "${PORTAL_DIR}/launch_ppsspp.sh" \
+             "${PORTAL_DIR}/expand_sdcard.sh" "${PORTAL_DIR}/install_bootlogo.sh" \
+             "${SDCARD}/.tmp_update/updater" 2>/dev/null || true
+    rm -f "${OTA_PKG}" "${PORTAL_DIR}/updates/pending_version.txt" \
+          "${BIN}.bak" "${PORTAL_DIR}/runportal.sh.bak"
+    sync
+    echo "[PortalOS] OTA update applied cleanly — restarting PortalOS!"
+    exec sh "${PORTAL_DIR}/runportal.sh"
+  else
+    echo "[PortalOS] OTA extraction failed — rolling back previous binaries"
+    [ -f "${BIN}.bak" ] && mv -f "${BIN}.bak" "${BIN}"
+    [ -f "${PORTAL_DIR}/runportal.sh.bak" ] && mv -f "${PORTAL_DIR}/runportal.sh.bak" "${PORTAL_DIR}/runportal.sh"
+    rm -f "${OTA_PKG}"
+    sync
+    return 1
+  fi
+}
+
 setup_wifi
+apply_pending_ota || true
 
 EXTRA_ARGS=""
 while true; do
@@ -96,6 +127,11 @@ while true; do
   if [ -f "${POWER_FLAG}" ]; then
     ACTION="$(cat "${POWER_FLAG}")"
     rm -f "${POWER_FLAG}"
+    if [ "${ACTION}" = "apply_ota" ]; then
+      apply_pending_ota || true
+      EXTRA_ARGS="--skip-coldboot"
+      continue
+    fi
     if [ "${ACTION}" = "expand_sd" ]; then
       rm -rf /tmp/portal_resize_ui /tmp/portal_sd_progress /tmp/portal_sd_done
       mkdir -p /tmp/portal_resize_ui/assets/fonts /tmp/portal_resize_ui/PortalOS

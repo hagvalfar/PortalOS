@@ -26,10 +26,17 @@ struct UpdateInfo {
   bool available = false;
   std::string current_version = kPortalOsVersion;
   std::string latest_version;
+  std::string asset_name;
   std::string download_url;
+  std::string sha256_url;
   std::string notes;
   std::string error;
 };
+
+bool is_newer_version(const std::string& candidate, const std::string& current);
+std::string select_ota_asset_url(const std::string& release_json,
+                                 std::string* out_asset_name = nullptr,
+                                 std::string* out_sha256_url = nullptr);
 
 std::string get_wifi_status_text();
 std::string get_local_ip_address();

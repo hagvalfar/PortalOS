@@ -1,6 +1,7 @@
 #include "core/network.hpp"
 
 #include <algorithm>
+#include <array>
 #include <cstdio>
 #include <cstdlib>
 #include <filesystem>
@@ -323,6 +324,90 @@ bool connect_bluetooth(const std::string& mac, std::string& out_msg) {
   return false;
 }
 
+bool is_newer_version(const std::string& candidate, const std::string& current) {
+  auto parse = [](std::string s) {
+    s = strip_v(s);
+    // Drop any pre-release suffix like "-rc1"
+    const auto dash = s.find('-');
+    if (dash != std::string::npos) s.resize(dash);
+    std::array<int, 3> v = {0, 0, 0};
+    std::istringstream ss(s);
+    std::string part;
+    for (int i = 0; i < 3 && std::getline(ss, part, '.'); ++i) {
+      try {
+        v[i] = std::stoi(part);
+      } catch (...) {
+        v[i] = 0;
+      }
+    }
+    return v;
+  };
+  const auto a = parse(candidate);
+  const auto b = parse(current);
+  for (int i = 0; i < 3; ++i) {
+    if (a[i] != b[i]) return a[i] > b[i];
+  }
+  return false;
+}
+
+std::string select_ota_asset_url(const std::string& release_json,
+                                 std::string* out_asset_name,
+                                 std::string* out_sha256_url) {
+  const std::string marker = "\"browser_download_url\"";
+  std::string best_url;
+  std::string best_name;
+  std::string sha_url;
+  int best_score = -1;
+
+  std::size_t pos = 0;
+  while ((pos = release_json.find(marker, pos)) != std::string::npos) {
+    pos = release_json.find(':', pos + marker.size());
+    if (pos == std::string::npos) break;
+    pos = release_json.find('"', pos + 1);
+    if (pos == std::string::npos) break;
+    const std::size_t end = release_json.find('"', pos + 1);
+    if (end == std::string::npos) break;
+    const std::string url = release_json.substr(pos + 1, end - pos - 1);
+    pos = end + 1;
+
+    const auto slash = url.rfind('/');
+    const std::string fname = (slash == std::string::npos) ? url : url.substr(slash + 1);
+
+    if (fname.find("OTA") != std::string::npos && fname.size() > 7 &&
+        fname.compare(fname.size() - 7, 7, ".sha256") == 0) {
+      sha_url = url;
+      continue;
+    }
+
+    int score = -1;
+    if (fname == "PortalOS-TG5050-OTA.tar.gz") {
+      score = 100;
+    } else if (fname.find("TG5050") != std::string::npos &&
+               fname.find("OTA") != std::string::npos &&
+               fname.size() > 7 &&
+               fname.compare(fname.size() - 7, 7, ".tar.gz") == 0) {
+      score = 90;
+    } else if (fname.find("OTA") != std::string::npos &&
+               fname.size() > 7 &&
+               fname.compare(fname.size() - 7, 7, ".tar.gz") == 0) {
+      score = 70;
+    } else if (fname.size() > 7 &&
+               fname.compare(fname.size() - 7, 7, ".tar.gz") == 0) {
+      score = 50;
+    }
+
+    if (score > best_score) {
+      best_score = score;
+      best_url = url;
+      best_name = fname;
+    }
+  }
+
+  if (out_asset_name) *out_asset_name = best_name;
+  if (out_sha256_url) *out_sha256_url = sha_url;
+  return best_url;
+}
+
 UpdateInfo check_github_update(const std::string& repo_slug, const std::string& current_ver) {
   UpdateInfo info;
   info.current_version = current_ver;
@@ -334,22 +419,25 @@ UpdateInfo check_github_update(const std::string& repo_slug, const std::string& 
   const std::string url = "https://api.github.com/repos/" + repo_slug + "/releases/latest";
   int rc = 0;
   const std::string json = run_capture(
-      "curl -fsSL --connect-timeout 5 -H 'User-Agent: PortalOS-Updater' " + shell_quote(url) +
-          " 2>/dev/null",
+      "curl -fsSL --connect-timeout 6 --max-time 15 -H 'User-Agent: PortalOS-Updater' " +
+          shell_quote(url) + " 2>/dev/null",
       &rc);
   if (rc != 0 || json.empty()) {
-    info.error = "Could not reach GitHub releases (offline or repo not pushed yet)";
+    info.error = "Could not reach GitHub releases (check Wi-Fi connection)";
     return info;
   }
 
   info.checked = true;
   info.latest_version = strip_v(extract_json_field(json, "tag_name"));
-  info.download_url = extract_json_field(json, "browser_download_url");
+  info.download_url = select_ota_asset_url(json, &info.asset_name, &info.sha256_url);
   if (info.latest_version.empty()) {
     info.error = "No published release found";
     return info;
   }
-  info.available = (info.latest_version != strip_v(current_ver));
+  info.available = is_newer_version(info.latest_version, current_ver);
+  if (info.available && info.download_url.empty()) {
+    info.error = "Release v" + info.latest_version + " has no OTA .tar.gz package";
+  }
   return info;
 }
 
@@ -357,21 +445,71 @@ bool download_and_stage_update(const UpdateInfo& info,
                                const std::string& data_root,
                                std::string& out_msg) {
   if (!info.available || info.download_url.empty()) {
-    out_msg = "No update package available";
+    out_msg = info.error.empty() ? "No OTA update package available" : info.error;
     return false;
   }
   namespace fs = std::filesystem;
   std::error_code ec;
   const fs::path upd_dir = fs::path(data_root) / "PortalOS" / "updates";
   fs::create_directories(upd_dir, ec);
-  const fs::path pkg = upd_dir / ("portalos_" + info.latest_version + ".tar.gz");
-  const std::string cmd = "curl -fsSL --connect-timeout 15 -o " + shell_quote(pkg.string()) + " " +
-                          shell_quote(info.download_url) + " >/dev/null 2>&1";
-  if (std::system(cmd.c_str()) != 0) {
-    out_msg = "Update download failed";
+  const fs::path tmp_pkg = upd_dir / "pending_ota.tar.gz.tmp";
+  const fs::path final_pkg = upd_dir / "pending_ota.tar.gz";
+  fs::remove(tmp_pkg, ec);
+
+  const std::string dl_cmd =
+      "curl -fsSL --connect-timeout 15 --max-time 180 -H 'User-Agent: PortalOS-Updater' -o " +
+      shell_quote(tmp_pkg.string()) + " " + shell_quote(info.download_url) + " >/dev/null 2>&1";
+  if (std::system(dl_cmd.c_str()) != 0 || !fs::exists(tmp_pkg, ec) ||
+      fs::file_size(tmp_pkg, ec) < 1024) {
+    fs::remove(tmp_pkg, ec);
+    out_msg = "OTA download failed";
     return false;
   }
-  out_msg = "Update staged: " + info.latest_version;
+
+  // Optional SHA-256 verification when a .sha256 sidecar asset is present in the release
+  if (!info.sha256_url.empty() && has_cmd("sha256sum")) {
+    const fs::path sha_file = upd_dir / "pending_ota.sha256";
+    const std::string sha_cmd =
+        "curl -fsSL --connect-timeout 10 --max-time 30 -H 'User-Agent: PortalOS-Updater' -o " +
+        shell_quote(sha_file.string()) + " " + shell_quote(info.sha256_url) + " >/dev/null 2>&1";
+    if (std::system(sha_cmd.c_str()) == 0 && fs::exists(sha_file, ec)) {
+      std::ifstream sf(sha_file);
+      std::string expected;
+      sf >> expected;
+      const std::string actual_line =
+          run_capture("sha256sum " + shell_quote(tmp_pkg.string()) + " 2>/dev/null");
+      std::istringstream as(actual_line);
+      std::string actual;
+      as >> actual;
+      fs::remove(sha_file, ec);
+      if (expected.size() == 64 && !actual.empty() && expected != actual) {
+        fs::remove(tmp_pkg, ec);
+        out_msg = "OTA checksum mismatch (corrupted download)";
+        return false;
+      }
+    }
+  }
+
+  // Verify tar.gz archive integrity and confirm it contains the PortalOS binary
+  const std::string verify_cmd = "tar -tzf " + shell_quote(tmp_pkg.string()) +
+                                 " 2>/dev/null | grep -q 'PortalOS/bin/portal-xmb'";
+  if (std::system(verify_cmd.c_str()) != 0) {
+    fs::remove(tmp_pkg, ec);
+    out_msg = "Invalid OTA package archive";
+    return false;
+  }
+
+  fs::rename(tmp_pkg, final_pkg, ec);
+  if (ec) {
+    fs::remove(tmp_pkg, ec);
+    out_msg = "Failed to stage OTA package";
+    return false;
+  }
+
+  std::ofstream vf(upd_dir / "pending_version.txt", std::ios::trunc);
+  if (vf.is_open()) vf << info.latest_version << "\n";
+
+  out_msg = "OTA v" + info.latest_version + " staged — applying...";
   return true;
 }
 
