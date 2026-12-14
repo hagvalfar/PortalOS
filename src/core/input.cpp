@@ -39,6 +39,9 @@ Action map_keycode(SDL_Keycode key, bool swap_xo) {
     case SDLK_F1: return Action::VshMenu;
     case SDLK_F2: return Action::Start;
     case SDLK_F3: return Action::FnSwitch;
+    case SDLK_F4:
+    case SDLK_m:
+    case SDLK_MENU: return Action::Menu;
     case SDLK_HOME: return Action::Home;
     default: return Action::Count;
   }
@@ -66,6 +69,7 @@ Action map_controller_button(Uint8 button, bool swap_xo) {
     case SDL_CONTROLLER_BUTTON_BACK: return Action::VshMenu;  // Select
     case SDL_CONTROLLER_BUTTON_START: return Action::Start;
     case SDL_CONTROLLER_BUTTON_GUIDE: return Action::Home;
+    case SDL_CONTROLLER_BUTTON_MISC1: return Action::Menu;
     default: return Action::Count;
   }
 }

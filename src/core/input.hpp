@@ -21,6 +21,7 @@ enum class Action : std::size_t {
   VshMenu,   // Select
   Start,
   Home,
+  Menu,      // Trimui MENU button / M on PC
   FnSwitch,  // Trimui FN switch / F3 on PC
   Count
 };

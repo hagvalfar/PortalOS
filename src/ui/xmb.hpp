@@ -155,12 +155,19 @@ class XmbApp {
   std::string toast_msg_;
   float toast_timer_ = 0.0f;
 
+  bool home_confirm_open_ = false;
+  int home_confirm_cursor_ = 0;
+
   void reload_libraries();
   void start_background_scraper();
   void stop_background_scraper();
   void apply_active_theme();
   void init_setup_wizard();
   void show_toast(const std::string& msg);
+  void draw_bottom_bar(Renderer& r, const std::string& ok_label, const std::string& back_label,
+                       const std::string& tri_label, const std::string& right_label);
+  void render_home_confirm(Renderer& r);
+  void render_active_screen(Renderer& r);
 
   std::mutex games_mutex_;
   std::thread scrape_thread_;

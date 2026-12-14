@@ -858,6 +858,50 @@ XmbUpdateResult XmbApp::update(float dt, const InputState& input) {
     return res;
   }
 
+  if (home_confirm_open_) {
+    if (input.is_pressed(Action::Left) || input.is_pressed(Action::Right)) {
+      play_sfx(sfx_scroll_);
+      home_confirm_cursor_ = 1 - home_confirm_cursor_;
+    }
+    if (input.is_pressed(Action::Cancel) || input.is_pressed(Action::Home)) {
+      play_sfx(sfx_back_);
+      home_confirm_open_ = false;
+      return res;
+    }
+    if (input.is_pressed(Action::Confirm) || input.is_pressed(Action::Start)) {
+      if (home_confirm_cursor_ == 0) {
+        play_sfx(sfx_select_);
+        home_confirm_open_ = false;
+        wifi_entering_pass_ = false;
+        if (config_dirty_) {
+          save_config(config_path_, cfg_);
+          config_dirty_ = false;
+        }
+        screen_ = AppScreen::MainXmb;
+        active_cat_ = static_cast<int>(XmbCategory::Game);
+      } else {
+        play_sfx(sfx_back_);
+        home_confirm_open_ = false;
+      }
+    }
+    return res;
+  }
+
+  if (input.is_pressed(Action::Home)) {
+    play_sfx(sfx_select_);
+    home_confirm_open_ = true;
+    home_confirm_cursor_ = 0;
+    return res;
+  }
+
+  if (input.is_pressed(Action::Menu)) {
+    play_sfx(sfx_scroll_);
+    wifi_entering_pass_ = false;
+    screen_ = AppScreen::MainXmb;
+    active_cat_ = static_cast<int>(XmbCategory::Settings);
+    return res;
+  }
+
   if (screen_ == AppScreen::VshOverlay) {
     const VshAction act = vsh_menu_.update(input, cfg_, config_dirty_);
     if (act == VshAction::Close) {
@@ -1452,8 +1496,83 @@ XmbUpdateResult XmbApp::update(float dt, const InputState& input) {
   return res;
 }
 
+void XmbApp::draw_bottom_bar(Renderer& r, const std::string& ok_label, const std::string& back_label,
+                             const std::string& tri_label, const std::string& right_label) {
+  r.draw_rect(0.0f, Renderer::kHeight - 46.0f, Renderer::kWidth, 46.0f,
+              {0.02f, 0.04f, 0.09f, 0.45f});
+
+  const std::string ok_btn = cfg_.swap_xo ? "btn_circle.png" : "btn_cross.png";
+  const std::string back_btn = cfg_.swap_xo ? "btn_cross.png" : "btn_circle.png";
+  float x = 36.0f;
+
+  if (!ok_label.empty()) {
+    if (GLuint t = r.load_image_texture(cfg_.assets_root + "/icons/" + ok_btn)) {
+      r.draw_texture(t, x, Renderer::kHeight - 35.0f, 22.0f, 22.0f, 0.92f);
+    }
+    r.draw_text(ok_label, x + 28.0f, Renderer::kHeight - 34.0f, 17,
+                {0.92f, 0.96f, 1.0f, 0.88f});
+    x += 28.0f + r.measure_text_width(ok_label, 17) + 26.0f;
+  }
+
+  if (!back_label.empty()) {
+    if (GLuint t = r.load_image_texture(cfg_.assets_root + "/icons/" + back_btn)) {
+      r.draw_texture(t, x, Renderer::kHeight - 35.0f, 22.0f, 22.0f, 0.92f);
+    }
+    r.draw_text(back_label, x + 28.0f, Renderer::kHeight - 34.0f, 17,
+                {0.92f, 0.96f, 1.0f, 0.88f});
+    x += 28.0f + r.measure_text_width(back_label, 17) + 26.0f;
+  }
+
+  if (!tri_label.empty()) {
+    if (GLuint t = r.load_image_texture(cfg_.assets_root + "/icons/btn_triangle.png")) {
+      r.draw_texture(t, x, Renderer::kHeight - 35.0f, 22.0f, 22.0f, 0.92f);
+    }
+    r.draw_text(tri_label, x + 28.0f, Renderer::kHeight - 34.0f, 17,
+                {0.92f, 0.96f, 1.0f, 0.88f});
+  }
+
+  if (!right_label.empty()) {
+    r.draw_text(right_label, Renderer::kWidth - 36.0f, Renderer::kHeight - 34.0f, 16,
+                {0.88f, 0.94f, 1.0f, 0.82f}, false, true);
+  }
+}
+
+void XmbApp::render_home_confirm(Renderer& r) {
+  if (!home_confirm_open_) return;
+  r.draw_rect(0.0f, 0.0f, Renderer::kWidth, Renderer::kHeight, {0.0f, 0.0f, 0.0f, 0.62f});
+  r.draw_rounded_rect(320.0f, 220.0f, 640.0f, 240.0f, 18.0f, {0.06f, 0.11f, 0.22f, 0.96f});
+  r.draw_rounded_rect_outline(320.0f, 220.0f, 640.0f, 240.0f, 18.0f, 1.8f,
+                              {0.55f, 0.85f, 1.0f, 0.85f});
+  r.draw_text(tr(cfg_.language, "home.title"), Renderer::kWidth * 0.5f, 256.0f, 24,
+              {1.0f, 1.0f, 1.0f, 1.0f}, true);
+  r.draw_text(fit_text(r, tr(cfg_.language, "home.desc"), 17, 580.0f), Renderer::kWidth * 0.5f,
+              304.0f, 17, {0.78f, 0.90f, 1.0f, 0.90f}, true);
+
+  const Color4 glow = theme_glow_color(current_theme_, cfg_.monthly_colors, 0.52f);
+  draw_ui_button(r, 490.0f, 386.0f, 180.0f, 46.0f, tr(cfg_.language, "home.ok"),
+                 home_confirm_cursor_ == 0, glow);
+  draw_ui_button(r, 790.0f, 386.0f, 180.0f, 46.0f, tr(cfg_.language, "home.cancel"),
+                 home_confirm_cursor_ == 1, glow);
+  draw_bottom_bar(r, tr(cfg_.language, "help.confirm"), tr(cfg_.language, "help.back"), "", "");
+}
+
 void XmbApp::render(Renderer& r) {
   r.begin_frame();
+  render_active_screen(r);
+
+  if (toast_timer_ > 0.0f && !toast_msg_.empty()) {
+    r.draw_rounded_rect(320.0f, Renderer::kHeight - 102.0f, 640.0f, 42.0f, 14.0f,
+                        {0.06f, 0.14f, 0.28f, 0.92f});
+    r.draw_rounded_rect_outline(320.0f, Renderer::kHeight - 102.0f, 640.0f, 42.0f, 14.0f, 1.5f,
+                                {0.55f, 0.85f, 1.0f, 0.80f});
+    r.draw_text(toast_msg_, Renderer::kWidth * 0.5f, Renderer::kHeight - 91.0f, 17,
+                {1.0f, 1.0f, 1.0f, 1.0f}, true);
+  }
+
+  render_home_confirm(r);
+}
+
+void XmbApp::render_active_screen(Renderer& r) {
 
   if (screen_ == AppScreen::Coldboot) {
     // Classic PSP Coldboot: black -> sweeping waves -> central light flare -> PortalOS logo
@@ -1637,6 +1756,9 @@ void XmbApp::render(Renderer& r) {
                      tr(cfg_.language, "common.finish"), true,
                      theme_glow_color(current_theme_, cfg_.monthly_colors, 0.50f));
     }
+    draw_bottom_bar(r, tr(cfg_.language, "help.next"),
+                    setup_step_ > 0 ? tr(cfg_.language, "help.back") : "", "",
+                    wifi_entering_pass_ ? tr(cfg_.language, "help.osk_right") : "");
     return;
   }
 
@@ -1733,9 +1855,10 @@ void XmbApp::render(Renderer& r) {
       r.draw_texture(tex, (Renderer::kWidth - dw) * 0.5f + photo_pan_x_,
                      (Renderer::kHeight - dh) * 0.5f + photo_pan_y_, dw, dh, 1.0f);
     }
-    r.draw_text(photos_[photo_cursor_].display_name + "  (L1/R1 Zoom • T als Hintergrund)",
-                Renderer::kWidth * 0.5f, Renderer::kHeight - 40.0f, 17,
-                {0.92f, 0.96f, 1.0f, 0.9f}, true);
+    r.draw_text(photos_[photo_cursor_].display_name, Renderer::kWidth * 0.5f,
+                Renderer::kHeight - 80.0f, 18, {0.92f, 0.96f, 1.0f, 0.92f}, true);
+    draw_bottom_bar(r, "", tr(cfg_.language, "help.back"), tr(cfg_.language, "help.wallpaper"),
+                    tr(cfg_.language, "help.photo_right"));
     return;
   }
 
@@ -1759,8 +1882,8 @@ void XmbApp::render(Renderer& r) {
       r.draw_rounded_rect(260.0f + b * 32.0f, 480.0f - bh, 20.0f, bh, 6.0f,
                           {0.45f, 0.82f, 1.0f, 0.85f});
     }
-    r.draw_text("Bestätigen: Play/Pause  •  L1/R1: Titel  •  Zurück: Im Hintergrund weiter",
-                Renderer::kWidth * 0.5f, 526.0f, 17, {0.85f, 0.92f, 1.0f, 0.85f}, true);
+    draw_bottom_bar(r, tr(cfg_.language, "help.play_pause"), tr(cfg_.language, "help.back"), "",
+                    tr(cfg_.language, "help.music_right"));
     return;
   }
 
@@ -1787,6 +1910,8 @@ void XmbApp::render(Renderer& r) {
       r.draw_text(t.description + "  —  " + t.author, 238.0f, ry + 38.0f, 17,
                   {0.82f, 0.90f, 0.98f, 0.85f});
     }
+    draw_bottom_bar(r, tr(cfg_.language, "help.confirm"), tr(cfg_.language, "help.back"),
+                    tr(cfg_.language, "help.options"), tr(cfg_.language, "help.sub_right"));
     return;
   }
 
@@ -1818,6 +1943,8 @@ void XmbApp::render(Renderer& r) {
                            880.0f),
                   234.0f, ry + 38.0f, 17, {0.82f, 0.90f, 0.98f, 0.85f});
     }
+    draw_bottom_bar(r, tr(cfg_.language, "help.confirm"), tr(cfg_.language, "help.back"),
+                    tr(cfg_.language, "help.options"), tr(cfg_.language, "help.sub_right"));
     return;
   }
 
@@ -1853,6 +1980,9 @@ void XmbApp::render(Renderer& r) {
       r.draw_text("Rescan Wi-Fi Networks", 188.0f, ry_scan + 4.0f, 20,
                   {1.0f, 1.0f, 0.75f, 1.0f});
     }
+    draw_bottom_bar(r, tr(cfg_.language, "help.confirm"), tr(cfg_.language, "help.back"), "",
+                    wifi_entering_pass_ ? tr(cfg_.language, "help.osk_right")
+                                        : tr(cfg_.language, "help.sub_right"));
     return;
   }
 
@@ -1883,6 +2013,8 @@ void XmbApp::render(Renderer& r) {
       r.draw_text(bt_list_[i].name + (bt_list_[i].connected ? "  [CONNECTED]" : ""), 188.0f,
                   ry + 4.0f, 20, {1.0f, 1.0f, 1.0f, 1.0f});
     }
+    draw_bottom_bar(r, tr(cfg_.language, "help.confirm"), tr(cfg_.language, "help.back"), "",
+                    tr(cfg_.language, "help.sub_right"));
     return;
   }
 
@@ -1905,6 +2037,7 @@ void XmbApp::render(Renderer& r) {
       r.draw_text(rows[i].first, 220.0f, ry, 19, {0.68f, 0.88f, 1.0f, 0.95f});
       r.draw_text(rows[i].second, 1060.0f, ry, 19, {0.96f, 0.98f, 1.0f, 0.95f}, false, true);
     }
+    draw_bottom_bar(r, "", tr(cfg_.language, "help.back"), "", tr(cfg_.language, "help.sub_right"));
     return;
   }
 
@@ -1934,6 +2067,8 @@ void XmbApp::render(Renderer& r) {
       }
       r.draw_text("Download & Stage Update", 230.0f, 378.0f, 21, {1.0f, 1.0f, 0.75f, 1.0f});
     }
+    draw_bottom_bar(r, tr(cfg_.language, "help.confirm"), tr(cfg_.language, "help.back"), "",
+                    tr(cfg_.language, "help.sub_right"));
     return;
   }
 
@@ -1959,6 +2094,8 @@ void XmbApp::render(Renderer& r) {
       r.draw_text(rows[i].first, 246.0f, ry + 2.0f, 20, col);
       r.draw_text("< " + rows[i].second + " >", 1034.0f, ry + 2.0f, 20, col, false, true);
     }
+    draw_bottom_bar(r, tr(cfg_.language, "help.select"), tr(cfg_.language, "help.back"), "",
+                    tr(cfg_.language, "help.sub_right"));
     return;
   }
 
@@ -1979,6 +2116,8 @@ void XmbApp::render(Renderer& r) {
       r.draw_text(std::string(opts[i]) + (active ? "   [ACTIVE]" : ""), 320.0f, ry + 4.0f, 22,
                   sel ? Color4{1.0f, 1.0f, 0.7f, 1.0f} : Color4{0.9f, 0.95f, 1.0f, 0.9f});
     }
+    draw_bottom_bar(r, tr(cfg_.language, "help.confirm"), tr(cfg_.language, "help.back"), "",
+                    tr(cfg_.language, "help.sub_right"));
     return;
   }
 
@@ -2004,6 +2143,8 @@ void XmbApp::render(Renderer& r) {
       r.draw_text(rows[i].first, 246.0f, ry + 2.0f, 20, col);
       r.draw_text("< " + rows[i].second + " >", 1034.0f, ry + 2.0f, 20, col, false, true);
     }
+    draw_bottom_bar(r, tr(cfg_.language, "help.select"), tr(cfg_.language, "help.back"), "",
+                    tr(cfg_.language, "help.sub_right"));
     return;
   }
 
@@ -2037,6 +2178,8 @@ void XmbApp::render(Renderer& r) {
       r.draw_text(rows[i].first, 226.0f, ry + 2.0f, 20, col);
       r.draw_text("< " + rows[i].second + " >", 1046.0f, ry + 2.0f, 20, col, false, true);
     }
+    draw_bottom_bar(r, tr(cfg_.language, "help.select"), tr(cfg_.language, "help.back"), "",
+                    tr(cfg_.language, "help.sub_right"));
     return;
   }
 
@@ -2110,38 +2253,8 @@ void XmbApp::render(Renderer& r) {
     }
   }
 
-  // Bottom help bar with PlayStation button icons from xmb-menu-es-de
-  const std::string ok_btn = cfg_.swap_xo ? "btn_circle.png" : "btn_cross.png";
-  const std::string back_btn = cfg_.swap_xo ? "btn_cross.png" : "btn_circle.png";
-  if (GLuint t = r.load_image_texture(cfg_.assets_root + "/icons/" + ok_btn)) {
-    r.draw_texture(t, 36.0f, Renderer::kHeight - 40.0f, 22.0f, 22.0f, 0.90f);
-  }
-  r.draw_text(tr(cfg_.language, "help.open"), 64.0f, Renderer::kHeight - 38.0f, 17,
-              {0.90f, 0.95f, 1.0f, 0.82f});
-
-  if (GLuint t = r.load_image_texture(cfg_.assets_root + "/icons/" + back_btn)) {
-    r.draw_texture(t, 146.0f, Renderer::kHeight - 40.0f, 22.0f, 22.0f, 0.90f);
-  }
-  r.draw_text(tr(cfg_.language, "help.back"), 174.0f, Renderer::kHeight - 38.0f, 17,
-              {0.90f, 0.95f, 1.0f, 0.82f});
-
-  if (GLuint t = r.load_image_texture(cfg_.assets_root + "/icons/btn_triangle.png")) {
-    r.draw_texture(t, 258.0f, Renderer::kHeight - 40.0f, 22.0f, 22.0f, 0.90f);
-  }
-  r.draw_text(tr(cfg_.language, "help.options"), 286.0f, Renderer::kHeight - 38.0f, 17,
-              {0.90f, 0.95f, 1.0f, 0.82f});
-
-  r.draw_text(tr(cfg_.language, "help.right"), Renderer::kWidth - 36.0f, Renderer::kHeight - 38.0f,
-              17, {0.88f, 0.94f, 1.0f, 0.78f}, false, true);
-
-  if (toast_timer_ > 0.0f && !toast_msg_.empty()) {
-    r.draw_rounded_rect(320.0f, Renderer::kHeight - 94.0f, 640.0f, 42.0f, 14.0f,
-                        {0.06f, 0.14f, 0.28f, 0.92f});
-    r.draw_rounded_rect_outline(320.0f, Renderer::kHeight - 94.0f, 640.0f, 42.0f, 14.0f, 1.5f,
-                                {0.55f, 0.85f, 1.0f, 0.80f});
-    r.draw_text(toast_msg_, Renderer::kWidth * 0.5f, Renderer::kHeight - 83.0f, 17,
-                {1.0f, 1.0f, 1.0f, 1.0f}, true);
-  }
+  draw_bottom_bar(r, tr(cfg_.language, "help.open"), tr(cfg_.language, "help.back"),
+                  tr(cfg_.language, "help.options"), tr(cfg_.language, "help.right"));
 
   if (screen_ == AppScreen::VshOverlay) {
     vsh_menu_.render(r, cfg_);
