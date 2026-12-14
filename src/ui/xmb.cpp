@@ -212,6 +212,16 @@ void XmbApp::init() {
   screen_ = cfg_.skip_coldboot ? (cfg_.setup_completed ? AppScreen::MainXmb : AppScreen::SetupWizard)
                                : AppScreen::Coldboot;
   state_timer_ = 0.0f;
+
+  if (std::filesystem::exists("/tmp/portal_sd_expand_result")) {
+    std::ifstream rf("/tmp/portal_sd_expand_result");
+    std::string msg;
+    if (std::getline(rf, msg) && !msg.empty()) {
+      show_toast(msg);
+    }
+    std::error_code ec;
+    std::filesystem::remove("/tmp/portal_sd_expand_result", ec);
+  }
 }
 
 void XmbApp::init_setup_wizard() {
@@ -820,14 +830,23 @@ XmbUpdateResult XmbApp::update(float dt, const InputState& input) {
         play_sfx(sfx_select_);
 #ifdef PORTAL_TARGET_TG5050
         if (!std::filesystem::exists(cfg_.data_root + "/PortalOS/.sd_expanded")) {
-          std::ofstream f("/tmp/portal_power_action", std::ios::trunc);
-          f << "expand_sd";
-          res.should_quit = true;
+          screen_ = AppScreen::ExpandingSdView;
+          state_timer_ = 0.0f;
           return res;
         }
 #endif
         screen_ = AppScreen::MainXmb;
       }
+    }
+    return res;
+  }
+
+  if (screen_ == AppScreen::ExpandingSdView) {
+    state_timer_ += dt;
+    if (state_timer_ >= 0.45f) {
+      std::ofstream f("/tmp/portal_power_action", std::ios::trunc);
+      f << "expand_sd";
+      res.should_quit = true;
     }
     return res;
   }
@@ -896,9 +915,16 @@ XmbUpdateResult XmbApp::update(float dt, const InputState& input) {
 
   if (input.is_pressed(Action::Menu)) {
     play_sfx(sfx_scroll_);
-    wifi_entering_pass_ = false;
-    screen_ = AppScreen::MainXmb;
-    active_cat_ = static_cast<int>(XmbCategory::Settings);
+    if (screen_ == AppScreen::VshOverlay) {
+      if (config_dirty_) {
+        save_config(config_path_, cfg_);
+        config_dirty_ = false;
+      }
+      screen_ = AppScreen::MainXmb;
+    } else {
+      wifi_entering_pass_ = false;
+      screen_ = AppScreen::VshOverlay;
+    }
     return res;
   }
 
@@ -1759,6 +1785,17 @@ void XmbApp::render_active_screen(Renderer& r) {
     draw_bottom_bar(r, tr(cfg_.language, "help.next"),
                     setup_step_ > 0 ? tr(cfg_.language, "help.back") : "", "",
                     wifi_entering_pass_ ? tr(cfg_.language, "help.osk_right") : "");
+    return;
+  }
+
+  if (screen_ == AppScreen::ExpandingSdView) {
+    r.draw_rounded_rect(220.0f, 240.0f, 840.0f, 200.0f, 18.0f, {0.05f, 0.09f, 0.18f, 0.92f});
+    r.draw_rounded_rect_outline(220.0f, 240.0f, 840.0f, 200.0f, 18.0f, 1.8f,
+                                {0.45f, 0.82f, 1.0f, 0.80f});
+    r.draw_text(tr(cfg_.language, "sd.expanding_title"), Renderer::kWidth * 0.5f, 292.0f, 26,
+                {1.0f, 1.0f, 1.0f, 1.0f}, true);
+    r.draw_text(fit_text(r, tr(cfg_.language, "sd.expanding_desc"), 18, 760.0f),
+                Renderer::kWidth * 0.5f, 352.0f, 18, {0.75f, 0.90f, 1.0f, 0.92f}, true);
     return;
   }
 

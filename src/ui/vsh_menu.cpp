@@ -16,7 +16,8 @@ int cycle_int(int val, int min_v, int max_v, int delta) {
 }  // namespace
 
 VshAction VshMenu::update(const InputState& input, PortalConfig& cfg, bool& config_dirty) {
-  if (input.is_pressed(Action::VshMenu) || input.is_pressed(Action::Cancel)) {
+  if (input.is_pressed(Action::VshMenu) || input.is_pressed(Action::Menu) ||
+      input.is_pressed(Action::Cancel)) {
     return VshAction::Close;
   }
   if (input.is_pressed(Action::Up)) {

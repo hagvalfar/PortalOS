@@ -10,7 +10,10 @@ export PATH="/usr/trimui/bin:${PATH}"
 [ -w /sys/class/drm/card0-DSI-1/force_rotate ] && echo 1 > /sys/class/drm/card0-DSI-1/force_rotate 2>/dev/null || true
 
 if [ -f "${SDCARD}/PortalOS/runportal.sh" ]; then
-  sh "${SDCARD}/PortalOS/runportal.sh"
+  cp "${SDCARD}/PortalOS/runportal.sh" /tmp/runportal.sh
+  chmod +x /tmp/runportal.sh
+  cd /tmp
+  exec sh /tmp/runportal.sh
 fi
 
 if [ -f /tmp/portal_boot_stock ] && [ -x /usr/trimui/bin/runtrimui-original.sh ]; then

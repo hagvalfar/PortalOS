@@ -46,6 +46,7 @@ enum class AppScreen {
   BluetoothSettingsView,
   UpdateSettingsView,
   SystemInfoView,
+  ExpandingSdView,
   Gameboot,
 };
 

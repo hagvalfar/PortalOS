@@ -48,7 +48,9 @@ fi
 
 if [ -x "${PORTAL_DIR}/bin/portal-powerd" ] && ! pidof portal-powerd >/dev/null 2>&1; then
   echo "[PortalOS] Starting portal-powerd..."
-  "${PORTAL_DIR}/bin/portal-powerd" >/dev/null 2>&1 &
+  cp "${PORTAL_DIR}/bin/portal-powerd" /tmp/portal-powerd
+  chmod +x /tmp/portal-powerd
+  /tmp/portal-powerd >/dev/null 2>&1 &
 fi
 
 setup_wifi() {

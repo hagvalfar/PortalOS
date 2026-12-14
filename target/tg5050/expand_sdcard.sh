@@ -68,6 +68,7 @@ sync
 
 if ! umount "${SDCARD}"; then
   echo "Could not unmount ${SDCARD} cleanly; skipping resize."
+  echo "SD resize skipped (card busy)" > /tmp/portal_sd_expand_result
   exit 0
 fi
 
@@ -85,7 +86,10 @@ blockdev --rereadpt "${DISK_DEV}" 2>/dev/null || true
 sleep 1
 mount -t vfat -o rw,utf8 "${PART_DEV}" "${SDCARD}" || mount "${PART_DEV}" "${SDCARD}" || true
 
-if mountpoint -q "${SDCARD}" 2>/dev/null; then
+if mountpoint -q "${SDCARD}" 2>/dev/null || grep -q " ${SDCARD} " /proc/mounts 2>/dev/null; then
   touch "${MARKER}"
-  echo "[PortalOS] SD card expansion complete."
+  FREE_SIZE="$(df -h "${SDCARD}" 2>/dev/null | awk 'NR==2 {print $2}')"
+  echo "[PortalOS] SD card expansion complete (${FREE_SIZE:-unknown})."
+  echo "SD card expanded (${FREE_SIZE:-100%})" > /tmp/portal_sd_expand_result
+  cp "${LOG}" "${SDCARD}/PortalOS/sd_expand.log" 2>/dev/null || true
 fi
