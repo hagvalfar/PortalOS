@@ -566,6 +566,35 @@ void XmbApp::stop_music() {
   music_paused_ = false;
 }
 
+static bool usb_mtp_active() { return std::filesystem::exists("/tmp/portal_mtp_active"); }
+
+// Starts or stops the MTP gadget (target/tg5050/usb_mtp.sh) and reports the
+// result. The script prints one status word on its last line.
+void XmbApp::toggle_usb_mtp() {
+  const std::string script = cfg_.data_root + "/PortalOS/usb_mtp.sh";
+  const bool stopping = usb_mtp_active();
+  std::string out;
+  if (std::filesystem::exists(script)) {
+    const std::string cmd =
+        "sh " + shell_quote(script) + (stopping ? " stop" : " start") + " 2>/dev/null";
+    if (FILE* p = popen(cmd.c_str(), "r")) {
+      char buf[128];
+      while (std::fgets(buf, sizeof(buf), p)) out = buf;
+      pclose(p);
+    }
+    while (!out.empty() && (out.back() == '\n' || out.back() == '\r')) out.pop_back();
+  }
+  const char* key = "toast.mtp_err";
+  if (stopping) {
+    key = "toast.mtp_off";
+  } else if (out == "active") {
+    key = "toast.mtp_on";
+  } else if (out == "missing-binary") {
+    key = "toast.mtp_missing";
+  }
+  show_toast(tr(cfg_.language, key));
+}
+
 void XmbApp::launch_video_player(const std::string& path) {
   stop_music();
   const std::string cmd = "mpv --fs --really-quiet " + shell_quote(path) + " >/dev/null 2>&1";
@@ -1134,7 +1163,7 @@ XmbUpdateResult XmbApp::update(float dt, const InputState& input) {
       }
       screen_ = AppScreen::MainXmb;
     } else if (act == VshAction::TriggerUsbTransfer) {
-      show_toast(tr(cfg_.language, "toast.usb"));
+      toggle_usb_mtp();
       screen_ = AppScreen::MainXmb;
     } else if (act == VshAction::Reboot) {
       std::ofstream f("/tmp/portal_power_action", std::ios::trunc);
@@ -1740,6 +1769,7 @@ std::vector<SettingRow> XmbApp::build_settings_rows(SettingsEntry page) {
                         save_config_if_dirty();
                       },
                       {}});
+      rows.push_back({t("set.mtp"), on_off(usb_mtp_active()), [this](int) { toggle_usb_mtp(); }, {}});
       rows.push_back({t("set.sysinfo"), "", {}, [this] { open_system_info(); }});
       rows.push_back({t("set.rescan"), "", {}, [this] {
                         reload_libraries();

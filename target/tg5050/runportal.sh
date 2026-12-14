@@ -196,6 +196,9 @@ while true; do
 
     exec >/dev/null 2>&1
     cd /tmp
+    if [ -f /tmp/portal_mtp_active ] && [ -f "${PORTAL_DIR}/usb_mtp.sh" ]; then
+      sh "${PORTAL_DIR}/usb_mtp.sh" stop >/dev/null 2>&1 || true
+    fi
     killall -9 trimui_inputd wpa_supplicant udhcpc 2>/dev/null || true
     swapoff /dev/zram0 2>/dev/null || true
     sync

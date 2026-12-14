@@ -27,6 +27,14 @@ if [[ -x "${TG_POWERD}" ]]; then
   chmod +x "${STAGE_DIR}/PortalOS/bin/portal-powerd"
 fi
 
+# USB file transfer (MTP): uMTP-Responder, GPLv3, built by scripts/build-umtprd.sh.
+if [[ -f "${ROOT_DIR}/target/tg5050/umtprd/umtprd" ]]; then
+  cp "${ROOT_DIR}/target/tg5050/umtprd/umtprd" "${STAGE_DIR}/PortalOS/bin/umtprd"
+  chmod +x "${STAGE_DIR}/PortalOS/bin/umtprd"
+  mkdir -p "${STAGE_DIR}/PortalOS/licenses"
+  cp "${ROOT_DIR}/target/tg5050/umtprd/LICENSE" "${STAGE_DIR}/PortalOS/licenses/umtprd-GPL-3.0.txt" 2>/dev/null || true
+  cp "${ROOT_DIR}/target/tg5050/umtprd/SOURCE" "${STAGE_DIR}/PortalOS/licenses/umtprd-SOURCE.txt" 2>/dev/null || true
+fi
 if [[ -f "${ROOT_DIR}/target/tg5050/fatresize" ]]; then
   cp "${ROOT_DIR}/target/tg5050/fatresize" "${STAGE_DIR}/PortalOS/bin/fatresize"
   chmod +x "${STAGE_DIR}/PortalOS/bin/fatresize"
@@ -34,7 +42,7 @@ fi
 
 cp -r "${ROOT_DIR}/assets" "${STAGE_DIR}/PortalOS/assets"
 
-for script in runportal.sh launch_ppsspp.sh expand_sdcard.sh install_bootlogo.sh; do
+for script in runportal.sh launch_ppsspp.sh expand_sdcard.sh install_bootlogo.sh usb_mtp.sh; do
   if [[ -f "${ROOT_DIR}/target/tg5050/${script}" ]]; then
     cp "${ROOT_DIR}/target/tg5050/${script}" "${STAGE_DIR}/PortalOS/${script}"
     chmod +x "${STAGE_DIR}/PortalOS/${script}"

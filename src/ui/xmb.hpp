@@ -128,6 +128,7 @@ class XmbApp {
   void open_settings_entry(SettingsEntry entry, XmbUpdateResult& res);
   void open_settings_page(SettingsEntry page);
   void open_system_info();
+  void toggle_usb_mtp();
   void leave_settings_subscreen();
   void save_config_if_dirty();
   XmbUpdateResult update_settings_page(const InputState& input);

@@ -34,7 +34,8 @@ Designed to turn the Trimui Smart Pro S into a sleek, dedicated modern PSP & med
   - **Built-in Input Tester & Button Remapper:** Located under **Game → Apps** (`Input Tester` for live testing all buttons, dual analog sticks, triggers, and raw SDL IDs; `Button Remapper` for persistent custom button mapping in `/PortalOS/keyremap.conf`).
 - **Direct Boot, Standby & Power Management:**
   - Boots directly into PortalOS via `.tmp_update/updater` (and can also be launched from Stock OS → Apps → PortalOS).
-  - **Power-Button Standby (`portal-powerd`):** Short press blanks the display, turns off the RGB rings and Wi-Fi, and suspends to RAM (works in both XMB and PPSSPP); the next press wakes the device. Long press (≥ 2.5s) powers off cleanly.
+  - **Power-Button Standby (`portal-powerd`):** Short press blanks the display, turns off the RGB rings and Wi-Fi, and suspends to RAM (works in both XMB and PPSSPP); the next press wakes the device. Long press (≥ 2.5s) powers off cleanly. Standby is skipped while USB file transfer is on.
+- **USB File Transfer (MTP):** *Settings → System → USB File Transfer* (or the VSH menu) shares the SD card with a PC or laptop over USB-C as an MTP device (Windows Explorer, macOS with Android File Transfer/OpenMTP, Linux file managers). The card stays mounted, so PortalOS keeps running while connected. Turn it off before unplugging. Powered by [uMTP-Responder](https://github.com/viveris/uMTP-Responder) (GPL-3.0).
   - **Settings & VSH Power Actions:** Clean **Restart System** and **Shut Down** entries directly under **Settings** (plus `SELECT` VSH Menu).
   - **Post-Setup Auto-Resize:** Automatically expands the FAT32 SD partition to 100% of your SD card right after completing the Setup Wizard using a bundled static `aarch64` `fatresize`.
 - **CFW-Inspired VSH Menu & Hardware Control:**

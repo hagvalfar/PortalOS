@@ -64,6 +64,14 @@ if [[ -x "${ROOT_DIR}/build/tg5050/portal-powerd" ]]; then
   cp "${ROOT_DIR}/build/tg5050/portal-powerd" "${SD_STAGE}/PortalOS/bin/portal-powerd"
   chmod +x "${SD_STAGE}/PortalOS/bin/portal-powerd"
 fi
+# USB file transfer (MTP): uMTP-Responder, GPLv3, built by scripts/build-umtprd.sh.
+if [[ -f "${ROOT_DIR}/target/tg5050/umtprd/umtprd" ]]; then
+  cp "${ROOT_DIR}/target/tg5050/umtprd/umtprd" "${SD_STAGE}/PortalOS/bin/umtprd"
+  chmod +x "${SD_STAGE}/PortalOS/bin/umtprd"
+  mkdir -p "${SD_STAGE}/PortalOS/licenses"
+  cp "${ROOT_DIR}/target/tg5050/umtprd/LICENSE" "${SD_STAGE}/PortalOS/licenses/umtprd-GPL-3.0.txt" 2>/dev/null || true
+  cp "${ROOT_DIR}/target/tg5050/umtprd/SOURCE" "${SD_STAGE}/PortalOS/licenses/umtprd-SOURCE.txt" 2>/dev/null || true
+fi
 if [[ -x "${ROOT_DIR}/target/tg5050/fatresize" ]]; then
   cp "${ROOT_DIR}/target/tg5050/fatresize" "${SD_STAGE}/PortalOS/bin/fatresize"
   chmod +x "${SD_STAGE}/PortalOS/bin/fatresize"

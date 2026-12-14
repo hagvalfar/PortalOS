@@ -341,7 +341,10 @@ int main(int argc, char** argv) {
         } else if (ev.value == 0 && key_down) {
           // Only a press that started after resume can put the device to sleep.
           key_down = false;
-          if (now - key_down_since < kPoweroffHoldMs) {
+          // Suspending would drop the USB link mid-transfer and could
+          // corrupt files the PC is writing over MTP.
+          if (now - key_down_since < kPoweroffHoldMs &&
+              access("/tmp/portal_mtp_active", F_OK) != 0) {
             ignore_until = enter_standby(fds);
           }
         }
