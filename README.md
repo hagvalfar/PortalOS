@@ -11,7 +11,7 @@ Designed to turn the Trimui Smart Pro S into a sleek, dedicated modern PSP & med
 - **Device:** Trimui Smart Pro S (`TG5050`)
 - **SoC / GPU:** Allwinner A523 (8× Cortex-A55) + ARM Mali-G57 MC1 (Vulkan & OpenGL ES)
 - **Display:** 4.96" IPS, 1280×720 (exact 16:9 PSP aspect ratio)
-- **Memory:** 1 GB LPDDR4X (PortalOS uses a lean native C++/SDL2/GLES shell and unloads itself when launching PPSSPP so games get maximum RAM)
+- **Memory:** 1 GB LPDDR4X + **512 MiB LZ4/ZSTD zRAM Swap** (PortalOS uses a lean native C++/SDL2/GLES shell and unloads itself when launching PPSSPP so games get maximum RAM)
 
 ---
 
@@ -25,6 +25,12 @@ Designed to turn the Trimui Smart Pro S into a sleek, dedicated modern PSP & med
   - Scans `/ISO` (`.iso`, `.cso`, `.chd`) and `/PSP/GAME` (`EBOOT.PBP`).
   - Reads `PARAM.SFO`, `ICON0.PNG`, and `PIC1.PNG` (fullscreen game backgrounds) directly from ISO9660 images.
   - **Automatic Background Boxart Scraper:** Fetches missing covers from Libretro Thumbnails in the background without blocking the UI.
+  - **In-Game Home Button:** Mapped in PPSSPP (`controls.ini`) to open the Pause / Exit menu so you can cleanly quit back to the XMB.
+- **Direct Boot, Standby & Power Management:**
+  - Boots directly into PortalOS via `.tmp_update/updater` (and can also be launched from Stock OS → Apps → PortalOS).
+  - **Power-Button Standby (`portal-powerd`):** Short press blanks the display and enters `/sys/power/state` suspend (works in both XMB and PPSSPP); long press (≥ 2.5s) powers off cleanly.
+  - **Settings & VSH Power Actions:** Clean **Restart System** and **Shut Down** entries directly under **Settings** (plus `SELECT` VSH Menu).
+  - **Post-Setup Auto-Resize:** Automatically expands the FAT32 SD partition to 100% of your SD card right after completing the Setup Wizard using a bundled static `aarch64` `fatresize`.
 - **CFW-Inspired VSH Menu & Hardware Control:**
   - Press `SELECT` anywhere in the XMB for an **ARK-4-style VSH Menu** (CPU profile, fan mode, PPSSPP backend & 1×–3× resolution, X/O button swap, reboot/shutdown).
   - **RGB Joystick Rings & FN Switch:** Full `/sys/class/led_anim/` RGB ring control (Off, ThemeSync, Static, Pulse, brightness) and configurable FN switch quick actions.
@@ -37,7 +43,7 @@ Designed to turn the Trimui Smart Pro S into a sleek, dedicated modern PSP & med
   - **App Store (with NextUI `.pak.zip` support):** Install **PortMaster** and GitHub-hosted apps directly to `/Apps/` — including **Moonlight**, **Grout (RomM)**, **itch.io**, **PICO-8**, **Audiobookshelf**, **Cheat Downloader**, **Pocket Controller**, **FTP / HTTP / SSH Servers**, **HTTP File Browser**, **Syncthing**, and **RetroArch**.
   - **Wi-Fi, Bluetooth & OTA Updater:** Built-in Wi-Fi scanner with On-Screen Keyboard, Bluetooth audio pairing, PSP-style System Information (IP, MAC, storage), and GitHub Releases OTA update checks.
 - **First-Run Setup Wizard & Bilingual UI:**
-  - Guided 7-step setup on first boot (Language with **English** default / German, Wi-Fi, OTA update check, Date/Time & 12h/24h clock, Theme, Optional Apps, and Controls overview).
+  - Guided 7-step setup on first boot (Language with **English** default / German, Wi-Fi with On-Screen Keyboard, OTA update check, Date/Time & 12h/24h clock, Theme, Optional Apps **PortMaster & RetroArch**, and Controls overview).
 
 ---
 
@@ -60,3 +66,5 @@ To cross-compile and build a flashable FAT32 SD image (`dist/PortalOS-TG5050-SD.
 newgrp docker
 ./scripts/build-sd-image.sh
 ```
+
+Flash `dist/PortalOS-TG5050-SD.img` with **balenaEtcher** (on Linux, unplug and re-plug the SD card after flashing so your desktop automounter mounts the FAT32 partition with user write access without `sudo`).
