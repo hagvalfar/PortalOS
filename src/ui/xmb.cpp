@@ -15,6 +15,7 @@
 #include <ctime>
 #include <filesystem>
 #include <fstream>
+#include <type_traits>
 
 namespace portal {
 namespace {
@@ -129,37 +130,35 @@ const std::array<const char*, 6> kCategoryKeys = {{
     "cat.store",
 }};
 
-const std::array<const char*, 13> kSettingsKeys = {{
-    "set.cfw",
-    "set.rgb",
-    "set.lang",
-    "set.status",
-    "set.wifi",
-    "set.bt",
-    "set.update",
-    "set.storage",
-    "set.setup",
-    "set.rescan",
-    "set.sysinfo",
-    "set.reboot",
-    "set.shutdown",
+// Settings column, top to bottom. Adding an entry here is all the XMB needs;
+// what it opens is decided in XmbApp::open_settings_entry().
+struct SettingsEntryInfo {
+  SettingsEntry id;
+  const char* key;
+  const char* sub_key;
+  const char* icon;  // file in assets/icons, or "" for the drawn power glyph
+};
+
+const std::array<SettingsEntryInfo, 11> kSettingsEntries = {{
+    {SettingsEntry::Display, "set.display", "set.display_sub", "sub_theme_store.png"},
+    {SettingsEntry::Controls, "set.controls", "set.controls_sub", "cat_game.png"},
+    {SettingsEntry::Performance, "set.perf", "set.perf_sub", "sub_cfw.png"},
+    {SettingsEntry::Lighting, "set.rgb", "set.rgb_sub", "cat_settings.png"},
+    {SettingsEntry::Wifi, "set.wifi", "set.wifi_sub", "status_wifi.png"},
+    {SettingsEntry::Bluetooth, "set.bt", "set.bt_sub", "status_bt.png"},
+    {SettingsEntry::Update, "set.update", "set.update_sub", "sub_refresh.png"},
+    {SettingsEntry::Storage, "set.storage", "set.storage_sub", "sub_app.png"},
+    {SettingsEntry::System, "set.system", "set.system_sub", "sub_info.png"},
+    {SettingsEntry::Restart, "set.reboot", "set.reboot_sub", "sub_refresh.png"},
+    {SettingsEntry::Shutdown, "set.shutdown", "set.shutdown_sub", ""},
 }};
 
-const std::array<const char*, 13> kSettingsSubKeys = {{
-    "set.cfw_sub",
-    "set.rgb_sub",
-    "set.lang_sub",
-    "set.status_sub",
-    "set.wifi_sub",
-    "set.bt_sub",
-    "set.update_sub",
-    "set.storage_sub",
-    "set.setup_sub",
-    "set.rescan_sub",
-    "set.sysinfo_sub",
-    "set.reboot_sub",
-    "set.shutdown_sub",
-}};
+const SettingsEntryInfo* find_settings_entry(SettingsEntry id) {
+  for (const auto& e : kSettingsEntries) {
+    if (e.id == id) return &e;
+  }
+  return nullptr;
+}
 
 const std::array<const char*, 2> kStoreKeys = {{
     "store.themes",
@@ -170,6 +169,23 @@ const std::array<const char*, 2> kStoreSubKeys = {{
     "store.themes_sub",
     "store.apps_sub",
 }};
+
+// Layout after xmb-menu-es-de (16:9, scaled to 1280x720): category icons and
+// the item column share a vertical axis at x = 288, a hairline runs at
+// y = 360 from the info column (x = 499) to the right edge, and status / help
+// sit 17 px from the screen edges. Flat white iconography, no glow.
+constexpr float kAxisX = 288.0f;
+constexpr float kCatRowY = 168.0f;
+constexpr float kCatSpacing = 228.0f;
+constexpr float kCatIconSize = 112.0f;  // the focused category is drawn x1.2
+constexpr float kLineY = 360.0f;
+constexpr float kInfoX = 499.0f;
+constexpr float kInfoMaxW = 1280.0f - 499.0f - 40.0f;
+constexpr float kEdge = 17.0f;
+constexpr Color4 kWhite{1.0f, 1.0f, 1.0f, 1.0f};
+constexpr Color4 kLineColor{1.0f, 1.0f, 1.0f, 0.67f};
+
+float lerp(float a, float b, float t) { return a + (b - a) * t; }
 
 }  // namespace
 
@@ -346,6 +362,10 @@ void XmbApp::reload_libraries() {
   music_ = scan_media_dir(cfg_.data_root, MediaKind::Music);
   videos_ = scan_media_dir(cfg_.data_root, MediaKind::Video);
   installed_themes_ = discover_installed_themes(cfg_.data_root, cfg_.assets_root);
+  // init() applies the theme before any theme has been discovered; apply it
+  // again now so the configured theme (not the built-in fallback) is used.
+  apply_active_theme();
+  apply_rgb_leds(cfg_, current_theme_);
   start_background_scraper();
 }
 
@@ -563,7 +583,7 @@ void XmbApp::trigger_gameboot(const PspGameEntry& game) {
 
 int XmbApp::item_count_for_category(XmbCategory cat) const {
   switch (cat) {
-    case XmbCategory::Settings: return static_cast<int>(kSettingsKeys.size());
+    case XmbCategory::Settings: return static_cast<int>(kSettingsEntries.size());
     case XmbCategory::Photo: return std::max(1, static_cast<int>(photos_.size()));
     case XmbCategory::Music: return std::max(1, static_cast<int>(music_.size()));
     case XmbCategory::Video: return std::max(1, static_cast<int>(videos_.size()));
@@ -576,7 +596,7 @@ int XmbApp::item_count_for_category(XmbCategory cat) const {
 
 std::string XmbApp::item_label(XmbCategory cat, int idx) const {
   switch (cat) {
-    case XmbCategory::Settings: return tr(cfg_.language, kSettingsKeys[idx]);
+    case XmbCategory::Settings: return tr(cfg_.language, kSettingsEntries[idx].key);
     case XmbCategory::Photo:
       return photos_.empty() ? tr(cfg_.language, "empty.photo") : photos_[idx].display_name;
     case XmbCategory::Music:
@@ -596,7 +616,7 @@ std::string XmbApp::item_label(XmbCategory cat, int idx) const {
 
 std::string XmbApp::item_sublabel(XmbCategory cat, int idx) const {
   switch (cat) {
-    case XmbCategory::Settings: return tr(cfg_.language, kSettingsSubKeys[idx]);
+    case XmbCategory::Settings: return tr(cfg_.language, kSettingsEntries[idx].sub_key);
     case XmbCategory::Photo:
       return photos_.empty() ? tr(cfg_.language, "empty.photo_sub")
                              : format_size_mb(photos_[idx].size_bytes);
@@ -624,20 +644,10 @@ std::string XmbApp::item_icon_path(XmbCategory cat, int idx, bool& is_wide_thumb
   is_wide_thumb = false;
   const std::string icons = cfg_.assets_root + "/icons/";
   switch (cat) {
-    case XmbCategory::Settings:
-      if (idx == 0) return icons + "sub_cfw.png";
-      if (idx == 1) return icons + "cat_settings.png";
-      if (idx == 2) return icons + "sub_info.png";
-      if (idx == 3) return icons + "sub_clock.png";
-      if (idx == 4) return icons + "status_wifi.png";
-      if (idx == 5) return icons + "status_bt.png";
-      if (idx == 6) return icons + "sub_app_store.png";
-      if (idx == 7) return icons + "sub_info.png";
-      if (idx == 8) return icons + "sub_app.png";
-      if (idx == 9) return icons + "sub_refresh.png";
-      if (idx == 10) return icons + "sub_info.png";
-      if (idx == 11) return icons + "sub_refresh.png";
-      return icons + "cat_settings.png";
+    case XmbCategory::Settings: {
+      const char* icon = kSettingsEntries[idx].icon;
+      return icon[0] ? icons + icon : std::string();
+    }
     case XmbCategory::Photo:
       if (!photos_.empty() && idx < static_cast<int>(photos_.size())) {
         is_wide_thumb = true;
@@ -1376,8 +1386,7 @@ XmbUpdateResult XmbApp::update(float dt, const InputState& input) {
 
   if (screen_ == AppScreen::SystemInfoView) {
     if (input.is_pressed(Action::Cancel) || input.is_pressed(Action::Confirm)) {
-      play_sfx(sfx_back_);
-      screen_ = AppScreen::MainXmb;
+      leave_settings_subscreen();
     }
     return res;
   }
@@ -1421,166 +1430,9 @@ XmbUpdateResult XmbApp::update(float dt, const InputState& input) {
     return res;
   }
 
-  if (screen_ == AppScreen::RgbFnSettingsView) {
-    constexpr int kRgbCount = 4;
-    if (input.is_pressed(Action::Cancel)) {
-      play_sfx(sfx_back_);
-      if (config_dirty_) {
-        save_config(config_path_, cfg_);
-        config_dirty_ = false;
-      }
-      screen_ = AppScreen::MainXmb;
-      return res;
-    }
-    if (input.is_pressed(Action::Up)) {
-      rgb_cursor_ = (rgb_cursor_ - 1 + kRgbCount) % kRgbCount;
-      play_sfx(sfx_scroll_);
-    }
-    if (input.is_pressed(Action::Down)) {
-      rgb_cursor_ = (rgb_cursor_ + 1) % kRgbCount;
-      play_sfx(sfx_scroll_);
-    }
-    int lr = 0;
-    if (input.is_pressed(Action::Left)) lr = -1;
-    if (input.is_pressed(Action::Right) || input.is_pressed(Action::Confirm)) lr = 1;
-    if (lr != 0) {
-      play_sfx(sfx_select_);
-      config_dirty_ = true;
-      switch (rgb_cursor_) {
-        case 0:
-          cfg_.rgb_mode =
-              static_cast<RgbMode>((static_cast<int>(cfg_.rgb_mode) + lr + 4) % 4);
-          break;
-        case 1:
-          cfg_.rgb_color =
-              static_cast<RgbColorPreset>((static_cast<int>(cfg_.rgb_color) + lr + 6) % 6);
-          break;
-        case 2: {
-          const int levels[4] = {20, 50, 80, 100};
-          int cur_idx = 2;
-          for (int k = 0; k < 4; ++k) {
-            if (levels[k] == cfg_.rgb_brightness) cur_idx = k;
-          }
-          cfg_.rgb_brightness = levels[(cur_idx + lr + 4) % 4];
-          break;
-        }
-        case 3:
-          cfg_.fn_action =
-              static_cast<FnAction>((static_cast<int>(cfg_.fn_action) + lr + 5) % 5);
-          break;
-        default: break;
-      }
-      apply_rgb_leds(cfg_, current_theme_);
-    }
-    return res;
-  }
-
-  if (screen_ == AppScreen::LanguageSettingsView) {
-    if (input.is_pressed(Action::Cancel)) {
-      play_sfx(sfx_back_);
-      if (config_dirty_) {
-        save_config(config_path_, cfg_);
-        config_dirty_ = false;
-      }
-      screen_ = AppScreen::MainXmb;
-      return res;
-    }
-    if (input.is_pressed(Action::Up) || input.is_pressed(Action::Down)) {
-      lang_cursor_ = 1 - lang_cursor_;
-      play_sfx(sfx_scroll_);
-    }
-    if (input.is_pressed(Action::Confirm) || input.is_pressed(Action::Left) ||
-        input.is_pressed(Action::Right)) {
-      cfg_.language = (lang_cursor_ == 1) ? Language::German : Language::English;
-      config_dirty_ = true;
-      save_config(config_path_, cfg_);
-      play_sfx(sfx_select_);
-      if (input.is_pressed(Action::Confirm)) {
-        screen_ = AppScreen::MainXmb;
-      }
-    }
-    return res;
-  }
-
-  if (screen_ == AppScreen::StatusBarSettingsView) {
-    constexpr int kStatusCount = 4;
-    if (input.is_pressed(Action::Cancel)) {
-      play_sfx(sfx_back_);
-      if (config_dirty_) {
-        save_config(config_path_, cfg_);
-        config_dirty_ = false;
-      }
-      screen_ = AppScreen::MainXmb;
-      return res;
-    }
-    if (input.is_pressed(Action::Up)) {
-      status_cursor_ = (status_cursor_ - 1 + kStatusCount) % kStatusCount;
-      play_sfx(sfx_scroll_);
-    }
-    if (input.is_pressed(Action::Down)) {
-      status_cursor_ = (status_cursor_ + 1) % kStatusCount;
-      play_sfx(sfx_scroll_);
-    }
-    if (input.is_pressed(Action::Left) || input.is_pressed(Action::Right) ||
-        input.is_pressed(Action::Confirm)) {
-      play_sfx(sfx_select_);
-      config_dirty_ = true;
-      switch (status_cursor_) {
-        case 0: cfg_.show_battery_percent = !cfg_.show_battery_percent; break;
-        case 1: cfg_.clock_12h = !cfg_.clock_12h; break;
-        case 2: cfg_.show_status_cpu = !cfg_.show_status_cpu; break;
-        case 3: cfg_.ps_button_icons = !cfg_.ps_button_icons; break;
-        default: break;
-      }
-    }
-    return res;
-  }
-
-  if (screen_ == AppScreen::CfwSettingsView) {
-    constexpr int kCfwCount = 10;
-    if (input.is_pressed(Action::Cancel)) {
-      if (config_dirty_) {
-        save_config(config_path_, cfg_);
-        config_dirty_ = false;
-      }
-      screen_ = AppScreen::MainXmb;
-      return res;
-    }
-    if (input.is_pressed(Action::Up)) cfw_cursor_ = (cfw_cursor_ - 1 + kCfwCount) % kCfwCount;
-    if (input.is_pressed(Action::Down)) cfw_cursor_ = (cfw_cursor_ + 1) % kCfwCount;
-    int lr = 0;
-    if (input.is_pressed(Action::Left)) lr = -1;
-    if (input.is_pressed(Action::Right) || input.is_pressed(Action::Confirm)) lr = 1;
-    if (lr != 0) {
-      config_dirty_ = true;
-      switch (cfw_cursor_) {
-        case 0:
-          cfg_.cpu_profile =
-              static_cast<CpuProfile>((static_cast<int>(cfg_.cpu_profile) + lr + 4) % 4);
-          break;
-        case 1:
-          cfg_.fan_mode = static_cast<FanMode>((static_cast<int>(cfg_.fan_mode) + lr + 3) % 3);
-          break;
-        case 2:
-          cfg_.ppsspp_backend =
-              static_cast<PpssppBackend>((static_cast<int>(cfg_.ppsspp_backend) + lr + 2) % 2);
-          break;
-        case 3:
-          cfg_.ppsspp_resolution = 1 + ((cfg_.ppsspp_resolution - 1 + lr + 3) % 3);
-          break;
-        case 4: cfg_.skip_coldboot = !cfg_.skip_coldboot; break;
-        case 5: cfg_.skip_gameboot = !cfg_.skip_gameboot; break;
-        case 6: cfg_.show_pic1 = !cfg_.show_pic1; break;
-        case 7: cfg_.monthly_colors = !cfg_.monthly_colors; break;
-        case 8: cfg_.swap_xo = !cfg_.swap_xo; break;
-        case 9:
-          cfg_.auto_scrape_boxart = !cfg_.auto_scrape_boxart;
-          if (cfg_.auto_scrape_boxart) start_background_scraper();
-          break;
-        default: break;
-      }
-    }
-    return res;
+  if (screen_ == AppScreen::SettingsPageView) {
+    settings_smooth_ = exp_approach(settings_smooth_, static_cast<float>(settings_cursor_), 14.0f, dt);
+    return update_settings_page(input);
   }
 
   // Main XMB Navigation
@@ -1643,66 +1495,7 @@ XmbUpdateResult XmbApp::update(float dt, const InputState& input) {
     play_sfx(sfx_select_);
     switch (cat) {
       case XmbCategory::Settings:
-        if (idx == 0) {
-          screen_ = AppScreen::CfwSettingsView;
-        } else if (idx == 1) {
-          rgb_cursor_ = 0;
-          screen_ = AppScreen::RgbFnSettingsView;
-        } else if (idx == 2) {
-          lang_cursor_ = (cfg_.language == Language::German) ? 1 : 0;
-          screen_ = AppScreen::LanguageSettingsView;
-        } else if (idx == 3) {
-          status_cursor_ = 0;
-          screen_ = AppScreen::StatusBarSettingsView;
-        } else if (idx == 4) {
-          wifi_cursor_ = 0;
-          wifi_entering_pass_ = false;
-          wifi_status_ = get_wifi_status_text();
-          wifi_list_ = scan_wifi_networks();
-          screen_ = AppScreen::WifiSettingsView;
-        } else if (idx == 5) {
-          bt_cursor_ = 0;
-          bt_list_ = scan_bluetooth_devices();
-          screen_ = AppScreen::BluetoothSettingsView;
-        } else if (idx == 6) {
-          update_cursor_ = 0;
-          update_info_ = UpdateInfo{};
-          screen_ = AppScreen::UpdateSettingsView;
-        } else if (idx == 7) {
-          storage_cursor_ = 0;
-          screen_ = AppScreen::StorageView;
-          start_storage_scan();
-        } else if (idx == 8) {
-          init_setup_wizard();
-          screen_ = AppScreen::SetupWizard;
-        } else if (idx == 9) {
-          reload_libraries();
-          show_toast(tr(cfg_.language, "toast.refreshed"));
-        } else if (idx == 10) {
-          sysinfo_ip_ = get_local_ip_address();
-          sysinfo_mac_ = get_mac_address();
-          wifi_status_ = get_wifi_status_text();
-          std::error_code ec;
-          const auto sp = std::filesystem::space(cfg_.data_root, ec);
-          if (!ec && sp.capacity > 0) {
-            const double free_gb = static_cast<double>(sp.available) / (1024.0 * 1024.0 * 1024.0);
-            const double total_gb = static_cast<double>(sp.capacity) / (1024.0 * 1024.0 * 1024.0);
-            char sbuf[48];
-            std::snprintf(sbuf, sizeof(sbuf), "%.1f GB free / %.1f GB", free_gb, total_gb);
-            sysinfo_storage_ = sbuf;
-          } else {
-            sysinfo_storage_ = "Unknown";
-          }
-          screen_ = AppScreen::SystemInfoView;
-        } else if (idx == 11) {
-          std::ofstream f("/tmp/portal_power_action", std::ios::trunc);
-          f << "reboot";
-          res.should_quit = true;
-        } else {
-          std::ofstream f("/tmp/portal_power_action", std::ios::trunc);
-          f << "shutdown";
-          res.should_quit = true;
-        }
+        open_settings_entry(kSettingsEntries[idx].id, res);
         break;
       case XmbCategory::Photo:
         if (!photos_.empty()) {
@@ -1764,54 +1557,396 @@ XmbUpdateResult XmbApp::update(float dt, const InputState& input) {
   return res;
 }
 
+// ---------------------------------------------------------------------------
+// Settings
+// ---------------------------------------------------------------------------
+
+void XmbApp::save_config_if_dirty() {
+  if (config_dirty_) {
+    save_config(config_path_, cfg_);
+    config_dirty_ = false;
+  }
+}
+
+void XmbApp::open_settings_page(SettingsEntry page) {
+  settings_page_ = page;
+  settings_cursor_ = 0;
+  settings_smooth_ = 0.0f;
+  screen_ = AppScreen::SettingsPageView;
+}
+
+void XmbApp::open_system_info() {
+  sysinfo_ip_ = get_local_ip_address();
+  sysinfo_mac_ = get_mac_address();
+  wifi_status_ = get_wifi_status_text();
+  std::error_code ec;
+  const auto sp = std::filesystem::space(cfg_.data_root, ec);
+  if (!ec && sp.capacity > 0) {
+    const double free_gb = static_cast<double>(sp.available) / (1024.0 * 1024.0 * 1024.0);
+    const double total_gb = static_cast<double>(sp.capacity) / (1024.0 * 1024.0 * 1024.0);
+    char sbuf[48];
+    std::snprintf(sbuf, sizeof(sbuf), "%.1f GB free / %.1f GB", free_gb, total_gb);
+    sysinfo_storage_ = sbuf;
+  } else {
+    sysinfo_storage_ = "Unknown";
+  }
+  settings_return_to_page_ = (screen_ == AppScreen::SettingsPageView);
+  screen_ = AppScreen::SystemInfoView;
+}
+
+void XmbApp::leave_settings_subscreen() {
+  play_sfx(sfx_back_);
+  screen_ = settings_return_to_page_ ? AppScreen::SettingsPageView : AppScreen::MainXmb;
+  settings_return_to_page_ = false;
+}
+
+void XmbApp::open_settings_entry(SettingsEntry entry, XmbUpdateResult& res) {
+  settings_return_to_page_ = false;
+  switch (entry) {
+    case SettingsEntry::Display:
+    case SettingsEntry::Controls:
+    case SettingsEntry::Performance:
+    case SettingsEntry::Lighting:
+    case SettingsEntry::System:
+      open_settings_page(entry);
+      break;
+    case SettingsEntry::Wifi:
+      wifi_cursor_ = 0;
+      wifi_entering_pass_ = false;
+      wifi_status_ = get_wifi_status_text();
+      wifi_list_ = scan_wifi_networks();
+      screen_ = AppScreen::WifiSettingsView;
+      break;
+    case SettingsEntry::Bluetooth:
+      bt_cursor_ = 0;
+      bt_list_ = scan_bluetooth_devices();
+      screen_ = AppScreen::BluetoothSettingsView;
+      break;
+    case SettingsEntry::Update:
+      update_cursor_ = 0;
+      update_info_ = UpdateInfo{};
+      screen_ = AppScreen::UpdateSettingsView;
+      break;
+    case SettingsEntry::Storage:
+      storage_cursor_ = 0;
+      screen_ = AppScreen::StorageView;
+      start_storage_scan();
+      break;
+    case SettingsEntry::Restart:
+    case SettingsEntry::Shutdown: {
+      save_config_if_dirty();
+      std::ofstream f("/tmp/portal_power_action", std::ios::trunc);
+      f << (entry == SettingsEntry::Restart ? "reboot" : "shutdown");
+      res.should_quit = true;
+      break;
+    }
+  }
+}
+
+std::vector<SettingRow> XmbApp::build_settings_rows(SettingsEntry page) {
+  const Language lang = cfg_.language;
+  auto t = [lang](const char* key) { return std::string(tr(lang, key)); };
+  auto on_off = [&](bool v) { return t(v ? "common.on" : "common.off"); };
+  auto yes_no = [&](bool v) { return t(v ? "common.yes" : "common.no"); };
+  auto toggle = [this](bool& flag) {
+    return [this, &flag](int) {
+      flag = !flag;
+      config_dirty_ = true;
+    };
+  };
+  // Steps an enum (or int) field through `n` values, wrapping in both directions.
+  auto cycle = [this](auto& field, int n, std::function<void()> after = nullptr) {
+    return [this, &field, n, after](int dir) {
+      using E = std::remove_reference_t<decltype(field)>;
+      field = static_cast<E>((static_cast<int>(field) + dir + n) % n);
+      config_dirty_ = true;
+      if (after) after();
+    };
+  };
+  auto apply_leds = [this] { apply_rgb_leds(cfg_, current_theme_); };
+
+  std::vector<SettingRow> rows;
+  switch (page) {
+    case SettingsEntry::Display:
+      rows.push_back({t("cfw.monthly"), on_off(cfg_.monthly_colors), toggle(cfg_.monthly_colors), {}});
+      rows.push_back({t("cfw.pic1"), on_off(cfg_.show_pic1), toggle(cfg_.show_pic1), {}});
+      rows.push_back({t("cfw.skip_cold"), yes_no(cfg_.skip_coldboot), toggle(cfg_.skip_coldboot), {}});
+      rows.push_back({t("cfw.skip_game"), yes_no(cfg_.skip_gameboot), toggle(cfg_.skip_gameboot), {}});
+      rows.push_back({t("status.clock"), t(cfg_.clock_12h ? "status.clock_12" : "status.clock_24"),
+                      toggle(cfg_.clock_12h), {}});
+      rows.push_back({t("status.battery"), on_off(cfg_.show_battery_percent),
+                      toggle(cfg_.show_battery_percent), {}});
+      rows.push_back({t("status.cpu"), on_off(cfg_.show_status_cpu), toggle(cfg_.show_status_cpu), {}});
+      break;
+
+    case SettingsEntry::Controls: {
+      const char* swap_key = cfg_.ps_button_icons
+                                 ? (cfg_.swap_xo ? "cfw.swap_xo_o" : "cfw.swap_xo_x")
+                                 : (cfg_.swap_xo ? "cfw.swap_ab_b" : "cfw.swap_ab_a");
+      rows.push_back({t("cfw.swap_xo"), t(swap_key), toggle(cfg_.swap_xo), {}});
+      rows.push_back({t("status.btn_style"),
+                      t(cfg_.ps_button_icons ? "status.btn_ps" : "status.btn_abxy"),
+                      toggle(cfg_.ps_button_icons), {}});
+      rows.push_back({t("rgb.fn"), to_string(cfg_.fn_action), cycle(cfg_.fn_action, 5), {}});
+      break;
+    }
+
+    case SettingsEntry::Performance:
+      rows.push_back({t("cfw.cpu"), to_string(cfg_.cpu_profile), cycle(cfg_.cpu_profile, 4), {}});
+      rows.push_back({t("cfw.fan"), to_string(cfg_.fan_mode), cycle(cfg_.fan_mode, 3), {}});
+      rows.push_back({t("cfw.backend"), to_string(cfg_.ppsspp_backend), cycle(cfg_.ppsspp_backend, 2), {}});
+      rows.push_back({t("cfw.res"), std::to_string(cfg_.ppsspp_resolution) + "x PSP (720p)",
+                      [this](int dir) {
+                        cfg_.ppsspp_resolution = 1 + ((cfg_.ppsspp_resolution - 1 + dir + 3) % 3);
+                        config_dirty_ = true;
+                      },
+                      {}});
+      rows.push_back({t("cfw.scraper"), on_off(cfg_.auto_scrape_boxart),
+                      [this](int) {
+                        cfg_.auto_scrape_boxart = !cfg_.auto_scrape_boxart;
+                        config_dirty_ = true;
+                        if (cfg_.auto_scrape_boxart) start_background_scraper();
+                      },
+                      {}});
+      break;
+
+    case SettingsEntry::Lighting:
+      rows.push_back({t("rgb.mode"), to_string(cfg_.rgb_mode), cycle(cfg_.rgb_mode, 4, apply_leds), {}});
+      rows.push_back({t("rgb.color"), to_string(cfg_.rgb_color), cycle(cfg_.rgb_color, 6, apply_leds), {}});
+      rows.push_back({t("rgb.brightness"), std::to_string(cfg_.rgb_brightness) + "%",
+                      [this, apply_leds](int dir) {
+                        static constexpr int kLevels[4] = {20, 50, 80, 100};
+                        int cur = 2;
+                        for (int k = 0; k < 4; ++k) {
+                          if (kLevels[k] == cfg_.rgb_brightness) cur = k;
+                        }
+                        cfg_.rgb_brightness = kLevels[(cur + dir + 4) % 4];
+                        config_dirty_ = true;
+                        apply_leds();
+                      },
+                      {}});
+      break;
+
+    case SettingsEntry::System:
+      rows.push_back({t("set.lang"), cfg_.language == Language::German ? "Deutsch" : "English",
+                      [this](int) {
+                        cfg_.language =
+                            (cfg_.language == Language::German) ? Language::English : Language::German;
+                        config_dirty_ = true;
+                        save_config_if_dirty();
+                      },
+                      {}});
+      rows.push_back({t("set.sysinfo"), "", {}, [this] { open_system_info(); }});
+      rows.push_back({t("set.rescan"), "", {}, [this] {
+                        reload_libraries();
+                        show_toast(tr(cfg_.language, "toast.refreshed"));
+                      }});
+      rows.push_back({t("set.setup"), "", {}, [this] {
+                        save_config_if_dirty();
+                        init_setup_wizard();
+                        screen_ = AppScreen::SetupWizard;
+                      }});
+      break;
+
+    default:
+      break;
+  }
+  return rows;
+}
+
+XmbUpdateResult XmbApp::update_settings_page(const InputState& input) {
+  XmbUpdateResult res;
+  if (input.is_pressed(Action::Cancel)) {
+    play_sfx(sfx_back_);
+    save_config_if_dirty();
+    screen_ = AppScreen::MainXmb;
+    return res;
+  }
+
+  std::vector<SettingRow> rows = build_settings_rows(settings_page_);
+  const int count = static_cast<int>(rows.size());
+  if (count == 0) return res;
+  if (input.is_pressed(Action::Up)) {
+    settings_cursor_ = (settings_cursor_ - 1 + count) % count;
+    play_sfx(sfx_scroll_);
+  }
+  if (input.is_pressed(Action::Down)) {
+    settings_cursor_ = (settings_cursor_ + 1) % count;
+    play_sfx(sfx_scroll_);
+  }
+  settings_cursor_ = std::clamp(settings_cursor_, 0, count - 1);
+
+  const SettingRow& row = rows[settings_cursor_];
+  if (row.value.empty()) {
+    if (input.is_pressed(Action::Confirm) && row.activate) {
+      play_sfx(sfx_select_);
+      row.activate();
+    }
+  } else {
+    int dir = 0;
+    if (input.is_pressed(Action::Left)) dir = -1;
+    if (input.is_pressed(Action::Right) || input.is_pressed(Action::Confirm)) dir = 1;
+    if (dir != 0 && row.change) {
+      play_sfx(sfx_select_);
+      row.change(dir);
+    }
+  }
+  return res;
+}
+
 void XmbApp::draw_bottom_bar(Renderer& r, const std::string& ok_label, const std::string& back_label,
                              const std::string& tri_label, const std::string& right_label) {
-  r.draw_rect(0.0f, Renderer::kHeight - 46.0f, Renderer::kWidth, 46.0f,
-              {0.02f, 0.04f, 0.09f, 0.45f});
+  // Help prompts without a backing bar, 17 px from the bottom edge: button
+  // glyphs and labels on the left, navigation hints right-aligned.
+  constexpr float kGlyph = 24.0f;
+  const float glyph_y = Renderer::kHeight - kEdge - kGlyph;
+  const float text_y = glyph_y + 1.0f;
+  const Color4 text_col{1.0f, 1.0f, 1.0f, 0.95f};
 
-  auto draw_btn_glyph = [&](float bx, const char* letter, const char* ps_icon, Color4 badge_col) {
+  auto draw_btn_glyph = [&](float bx, const char* letter, const char* ps_icon) {
     if (cfg_.ps_button_icons) {
       if (GLuint t = r.load_image_texture(cfg_.assets_root + "/icons/" + ps_icon)) {
-        r.draw_texture(t, bx, Renderer::kHeight - 35.0f, 22.0f, 22.0f, 0.92f);
+        r.draw_texture(t, bx, glyph_y, kGlyph, kGlyph, 0.95f);
         return;
       }
     }
-    r.draw_rounded_rect(bx, Renderer::kHeight - 35.0f, 22.0f, 22.0f, 11.0f, badge_col);
-    r.draw_rounded_rect_outline(bx, Renderer::kHeight - 35.0f, 22.0f, 22.0f, 11.0f, 1.2f,
-                                {1.0f, 1.0f, 1.0f, 0.78f});
-    r.draw_text(letter, bx + 11.0f, Renderer::kHeight - 34.0f, 15, {1.0f, 1.0f, 1.0f, 0.98f}, true);
+    r.draw_rounded_rect_outline(bx, glyph_y, kGlyph, kGlyph, kGlyph * 0.5f, 1.6f,
+                                {1.0f, 1.0f, 1.0f, 0.95f});
+    r.draw_text(letter, bx + kGlyph * 0.5f, glyph_y + 2.0f, 16, text_col, true);
   };
 
   const char* ok_ps = cfg_.swap_xo ? "btn_circle.png" : "btn_cross.png";
   const char* back_ps = cfg_.swap_xo ? "btn_cross.png" : "btn_circle.png";
   const char* ok_abxy = cfg_.swap_xo ? "B" : "A";
   const char* back_abxy = cfg_.swap_xo ? "A" : "B";
-  float x = 36.0f;
-
-  if (!ok_label.empty()) {
-    draw_btn_glyph(x, ok_abxy, ok_ps, {0.16f, 0.62f, 0.36f, 0.92f});
-    r.draw_text(ok_label, x + 28.0f, Renderer::kHeight - 34.0f, 17,
-                {0.92f, 0.96f, 1.0f, 0.88f});
-    x += 28.0f + r.measure_text_width(ok_label, 17) + 26.0f;
-  }
-
-  if (!back_label.empty()) {
-    draw_btn_glyph(x, back_abxy, back_ps, {0.74f, 0.24f, 0.28f, 0.92f});
-    r.draw_text(back_label, x + 28.0f, Renderer::kHeight - 34.0f, 17,
-                {0.92f, 0.96f, 1.0f, 0.88f});
-    x += 28.0f + r.measure_text_width(back_label, 17) + 26.0f;
-  }
-
-  if (!tri_label.empty()) {
-    draw_btn_glyph(x, "X", "btn_triangle.png", {0.72f, 0.54f, 0.16f, 0.92f});
-    r.draw_text(tri_label, x + 28.0f, Renderer::kHeight - 34.0f, 17,
-                {0.92f, 0.96f, 1.0f, 0.88f});
-  }
+  float x = kEdge + 3.0f;
+  auto entry = [&](const std::string& label, const char* letter, const char* ps_icon) {
+    if (label.empty()) return;
+    draw_btn_glyph(x, letter, ps_icon);
+    r.draw_text(label, x + kGlyph + 8.0f, text_y, 20, text_col);
+    x += kGlyph + 8.0f + static_cast<float>(r.measure_text_width(label, 20)) + 17.0f;
+  };
+  entry(ok_label, ok_abxy, ok_ps);
+  entry(back_label, back_abxy, back_ps);
+  entry(tri_label, "X", "btn_triangle.png");
 
   if (!right_label.empty()) {
-    r.draw_text(right_label, Renderer::kWidth - 36.0f, Renderer::kHeight - 34.0f, 16,
-                {0.88f, 0.94f, 1.0f, 0.82f}, false, true);
+    r.draw_text(right_label, Renderer::kWidth - kEdge - 3.0f, text_y + 1.0f, 18,
+                {1.0f, 1.0f, 1.0f, 0.85f}, false, true);
   }
+}
+
+void XmbApp::draw_icon_fit(Renderer& r, const std::string& path, float cx, float cy, float box_w,
+                           float box_h, float alpha) {
+  if (path.empty()) {
+    // Drawn power glyph (no icon asset for it).
+    const float d = std::min(box_w, box_h) * 0.62f;
+    const float stroke = std::max(2.0f, d * 0.09f);
+    r.draw_rounded_rect_outline(cx - d * 0.5f, cy - d * 0.44f, d, d, d * 0.5f, stroke,
+                                {1.0f, 1.0f, 1.0f, alpha});
+    r.draw_rounded_rect(cx - stroke * 0.5f, cy - d * 0.62f, stroke, d * 0.55f, stroke * 0.5f,
+                        {1.0f, 1.0f, 1.0f, alpha});
+    return;
+  }
+  int w = 0;
+  int h = 0;
+  const GLuint tex = r.load_image_texture(path, &w, &h);
+  if (!tex) return;
+  float dw = box_w;
+  float dh = box_h;
+  if (w > 0 && h > 0) {
+    const float scale = std::min(box_w / static_cast<float>(w), box_h / static_cast<float>(h));
+    dw = static_cast<float>(w) * scale;
+    dh = static_cast<float>(h) * scale;
+  }
+  r.draw_texture(tex, cx - dw * 0.5f, cy - dh * 0.5f, dw, dh, alpha);
+}
+
+void XmbApp::draw_status_bar(Renderer& r) {
+  // Clock top-left, system status top-right (xmb-menu-es-de placement).
+  r.draw_text(current_clock_str(cfg_.clock_12h), kEdge + 3.0f, 12.0f, 24,
+              {1.0f, 1.0f, 1.0f, 0.95f});
+
+  const float cy = 27.0f;
+  float rx = Renderer::kWidth - kEdge - 3.0f;
+  const int bat = read_battery_percent();
+  if (cfg_.show_battery_percent) {
+    const std::string bat_str = std::to_string(bat) + "%";
+    r.draw_text(bat_str, rx, 14.0f, 20, {1.0f, 1.0f, 1.0f, 0.95f}, false, true);
+    rx -= static_cast<float>(r.measure_text_width(bat_str, 20)) + 10.0f;
+  }
+  const std::string icons = cfg_.assets_root + "/icons/";
+  const char* bat_icon = (bat > 65) ? "status_bat_full.png"
+                                    : (bat > 25 ? "status_bat_med.png" : "status_bat_low.png");
+  draw_icon_fit(r, icons + bat_icon, rx - 16.0f, cy, 32.0f, 16.0f, 0.95f);
+  rx -= 32.0f + 16.0f;
+  draw_icon_fit(r, icons + "status_bt.png", rx - 9.0f, cy, 18.0f, 22.0f, 0.95f);
+  rx -= 18.0f + 16.0f;
+  draw_icon_fit(r, icons + "status_wifi.png", rx - 12.0f, cy, 24.0f, 20.0f, 0.95f);
+  rx -= 24.0f + 16.0f;
+  if (cfg_.show_status_cpu) {
+    r.draw_text(to_string(cfg_.cpu_profile), rx, 15.0f, 18, {1.0f, 1.0f, 1.0f, 0.85f}, false,
+                true);
+  }
+}
+
+void XmbApp::render_settings_page(Renderer& r) {
+  const SettingsEntryInfo* entry = find_settings_entry(settings_page_);
+  const std::vector<SettingRow> rows = build_settings_rows(settings_page_);
+  const int count = static_cast<int>(rows.size());
+
+  // Left: the Settings column collapsed onto the axis with the opened entry.
+  r.draw_category_icon(CategoryIcon::Settings, kAxisX, kCatRowY, kCatIconSize * 1.2f,
+                       {1.0f, 1.0f, 1.0f, 0.9f});
+  if (entry) {
+    const std::string icon = entry->icon[0] ? cfg_.assets_root + "/icons/" + entry->icon : "";
+    draw_icon_fit(r, icon, kAxisX, kLineY, 120.0f, 120.0f, 0.9f);
+  }
+
+  // Right: page title, then the rows; the focused row sits on the hairline
+  // with its value below it, like a focused XMB item.
+  if (entry) {
+    r.draw_text(tr(cfg_.language, entry->key), kInfoX, 96.0f, 18, {1.0f, 1.0f, 1.0f, 0.85f});
+  }
+  r.draw_rect(kInfoX, kLineY - 1.25f, Renderer::kWidth - kInfoX, 2.5f, kLineColor);
+
+  constexpr float kFocusTop = 318.0f;
+  constexpr float kFirstAbove = 270.0f;
+  constexpr float kFirstBelow = 432.0f;
+  constexpr float kPitch = 44.0f;
+  auto row_y = [&](float d) {
+    if (d >= 0.0f) {
+      return d <= 1.0f ? lerp(kFocusTop, kFirstBelow, d) : kFirstBelow + (d - 1.0f) * kPitch;
+    }
+    return d >= -1.0f ? lerp(kFocusTop, kFirstAbove, -d) : kFirstAbove + (d + 1.0f) * kPitch;
+  };
+  const float value_right = Renderer::kWidth - 48.0f;
+
+  for (int i = 0; i < count; ++i) {
+    const float d = static_cast<float>(i) - settings_smooth_;
+    const float y = row_y(d);
+    if (y < 128.0f || y > Renderer::kHeight - 80.0f) continue;
+    const SettingRow& row = rows[i];
+    if (i == settings_cursor_) {
+      r.draw_text(fit_text(r, row.label, 30, kInfoMaxW), kInfoX, y, 30, kWhite);
+      const std::string value =
+          row.value.empty() ? std::string(tr(cfg_.language, "help.open")) : "<  " + row.value + "  >";
+      r.draw_text(fit_text(r, value, 24, kInfoMaxW), kInfoX, kLineY + 14.0f, 24,
+                  {1.0f, 1.0f, 1.0f, 0.92f});
+    } else {
+      const float alpha = std::clamp(0.9f - (std::abs(d) - 1.0f) * 0.12f, 0.35f, 0.9f);
+      r.draw_text(fit_text(r, row.label, 22, kInfoMaxW * 0.62f), kInfoX, y, 22,
+                  {1.0f, 1.0f, 1.0f, alpha});
+      if (!row.value.empty()) {
+        r.draw_text(fit_text(r, row.value, 22, kInfoMaxW * 0.34f), value_right, y, 22,
+                    {1.0f, 1.0f, 1.0f, alpha * 0.85f}, false, true);
+      }
+    }
+  }
+
+  const bool action_row = count > 0 && rows[std::clamp(settings_cursor_, 0, count - 1)].value.empty();
+  draw_bottom_bar(r, tr(cfg_.language, action_row ? "help.open" : "help.select"),
+                  tr(cfg_.language, "help.back"), "", tr(cfg_.language, "help.sub_right"));
 }
 
 void XmbApp::render_home_confirm(Renderer& r) {
@@ -2284,38 +2419,7 @@ void XmbApp::render_active_screen(Renderer& r) {
     }
   }
 
-  // Top status bar: PortalOS left, Clock centered, Wi-Fi / BT / Battery (+ %) right
-  const int bat = read_battery_percent();
-  r.draw_text("PortalOS", 36.0f, 22.0f, 20, {0.96f, 0.98f, 1.0f, 0.90f});
-
-  r.draw_text(current_clock_str(cfg_.clock_12h), Renderer::kWidth * 0.5f, 22.0f, 20,
-              {0.98f, 0.99f, 1.0f, 0.95f}, true);
-
-  float rx = Renderer::kWidth - 36.0f;
-  if (cfg_.show_battery_percent) {
-    const std::string bat_str = std::to_string(bat) + "%";
-    r.draw_text(bat_str, rx, 24.0f, 17, {0.94f, 0.97f, 1.0f, 0.92f}, false, true);
-    rx -= static_cast<float>(r.measure_text_width(bat_str, 17)) + 10.0f;
-  }
-
-  const char* bat_icon = (bat > 65) ? "status_bat_full.png"
-                                    : (bat > 25 ? "status_bat_med.png" : "status_bat_low.png");
-  if (GLuint t = r.load_image_texture(cfg_.assets_root + "/icons/" + bat_icon)) {
-    r.draw_texture(t, rx - 32.0f, 23.0f, 32.0f, 20.0f, 0.92f);
-    rx -= 42.0f;
-  }
-  if (GLuint t = r.load_image_texture(cfg_.assets_root + "/icons/status_bt.png")) {
-    r.draw_texture(t, rx - 22.0f, 22.0f, 22.0f, 22.0f, 0.90f);
-    rx -= 30.0f;
-  }
-  if (GLuint t = r.load_image_texture(cfg_.assets_root + "/icons/status_wifi.png")) {
-    r.draw_texture(t, rx - 22.0f, 22.0f, 22.0f, 22.0f, 0.90f);
-    rx -= 34.0f;
-  }
-  if (cfg_.show_status_cpu) {
-    r.draw_text(to_string(cfg_.cpu_profile), rx, 24.0f, 16, {0.88f, 0.94f, 1.0f, 0.85f},
-                false, true);
-  }
+  draw_status_bar(r);
 
   if (screen_ == AppScreen::PhotoViewer && !photos_.empty()) {
     int iw = 0, ih = 0;
@@ -2694,207 +2798,74 @@ void XmbApp::render_active_screen(Renderer& r) {
     return;
   }
 
-  if (screen_ == AppScreen::RgbFnSettingsView) {
-    r.draw_rounded_rect(200.0f, 130.0f, 880.0f, 380.0f, 18.0f, {0.05f, 0.09f, 0.17f, 0.88f});
-    r.draw_rounded_rect_outline(200.0f, 130.0f, 880.0f, 380.0f, 18.0f, 1.5f,
-                                {0.45f, 0.80f, 1.0f, 0.65f});
-    r.draw_text(tr(cfg_.language, "rgb.title"), 240.0f, 160.0f, 24, {1.0f, 1.0f, 1.0f, 1.0f});
-
-    const std::array<std::pair<std::string, std::string>, 4> rows = {{
-        {tr(cfg_.language, "rgb.mode"), to_string(cfg_.rgb_mode)},
-        {tr(cfg_.language, "rgb.color"), to_string(cfg_.rgb_color)},
-        {tr(cfg_.language, "rgb.brightness"), std::to_string(cfg_.rgb_brightness) + "%"},
-        {tr(cfg_.language, "rgb.fn"), to_string(cfg_.fn_action)},
-    }};
-    for (int i = 0; i < 4; ++i) {
-      const float ry = 230.0f + i * 56.0f;
-      const bool sel = (i == rgb_cursor_);
-      if (sel) {
-        r.draw_pill_glow(226.0f, ry - 6.0f, 828.0f, 44.0f, 12.0f, {0.22f, 0.50f, 0.88f, 0.50f});
-      }
-      const Color4 col = sel ? Color4{1.0f, 1.0f, 0.7f, 1.0f} : Color4{0.9f, 0.95f, 1.0f, 0.9f};
-      r.draw_text(rows[i].first, 246.0f, ry + 2.0f, 20, col);
-      r.draw_text("< " + rows[i].second + " >", 1034.0f, ry + 2.0f, 20, col, false, true);
-    }
-    draw_bottom_bar(r, tr(cfg_.language, "help.select"), tr(cfg_.language, "help.back"), "",
-                    tr(cfg_.language, "help.sub_right"));
+  if (screen_ == AppScreen::SettingsPageView) {
+    render_settings_page(r);
     return;
   }
 
-  if (screen_ == AppScreen::LanguageSettingsView) {
-    r.draw_rounded_rect(260.0f, 170.0f, 760.0f, 280.0f, 18.0f, {0.05f, 0.09f, 0.17f, 0.88f});
-    r.draw_rounded_rect_outline(260.0f, 170.0f, 760.0f, 280.0f, 18.0f, 1.5f,
-                                {0.45f, 0.80f, 1.0f, 0.65f});
-    r.draw_text(tr(cfg_.language, "lang.title"), 300.0f, 200.0f, 24, {1.0f, 1.0f, 1.0f, 1.0f});
-    const char* opts[2] = {"English", "Deutsch"};
-    for (int i = 0; i < 2; ++i) {
-      const float ry = 276.0f + i * 62.0f;
-      const bool sel = (i == lang_cursor_);
-      if (sel) {
-        r.draw_pill_glow(290.0f, ry - 6.0f, 700.0f, 48.0f, 12.0f, {0.22f, 0.50f, 0.88f, 0.52f});
-      }
-      const bool active = ((i == 0 && cfg_.language == Language::English) ||
-                           (i == 1 && cfg_.language == Language::German));
-      r.draw_text(std::string(opts[i]) +
-                      (active ? (std::string("   [") + tr(cfg_.language, "common.active") + "]")
-                              : ""),
-                  320.0f, ry + 4.0f, 22,
-                  sel ? Color4{1.0f, 1.0f, 0.7f, 1.0f} : Color4{0.9f, 0.95f, 1.0f, 0.9f});
-    }
-    draw_bottom_bar(r, tr(cfg_.language, "help.confirm"), tr(cfg_.language, "help.back"), "",
-                    tr(cfg_.language, "help.sub_right"));
-    return;
-  }
-
-  if (screen_ == AppScreen::StatusBarSettingsView) {
-    r.draw_rounded_rect(200.0f, 130.0f, 880.0f, 370.0f, 18.0f, {0.05f, 0.09f, 0.17f, 0.88f});
-    r.draw_rounded_rect_outline(200.0f, 130.0f, 880.0f, 370.0f, 18.0f, 1.5f,
-                                {0.45f, 0.80f, 1.0f, 0.65f});
-    r.draw_text(tr(cfg_.language, "status.title"), 240.0f, 160.0f, 24, {1.0f, 1.0f, 1.0f, 1.0f});
-
-    const std::array<std::pair<std::string, std::string>, 4> rows = {{
-        {tr(cfg_.language, "status.battery"),
-         cfg_.show_battery_percent ? tr(cfg_.language, "common.on")
-                                   : tr(cfg_.language, "common.off")},
-        {tr(cfg_.language, "status.clock"),
-         cfg_.clock_12h ? tr(cfg_.language, "status.clock_12")
-                        : tr(cfg_.language, "status.clock_24")},
-        {tr(cfg_.language, "status.cpu"),
-         cfg_.show_status_cpu ? tr(cfg_.language, "common.on") : tr(cfg_.language, "common.off")},
-        {tr(cfg_.language, "status.btn_style"),
-         cfg_.ps_button_icons ? tr(cfg_.language, "status.btn_ps")
-                              : tr(cfg_.language, "status.btn_abxy")},
-    }};
-
-    for (int i = 0; i < 4; ++i) {
-      const float ry = 228.0f + i * 54.0f;
-      const bool sel = (i == status_cursor_);
-      if (sel) {
-        r.draw_pill_glow(226.0f, ry - 6.0f, 828.0f, 44.0f, 12.0f, {0.22f, 0.50f, 0.88f, 0.50f});
-      }
-      const Color4 col = sel ? Color4{1.0f, 1.0f, 0.7f, 1.0f} : Color4{0.9f, 0.95f, 1.0f, 0.9f};
-      r.draw_text(rows[i].first, 246.0f, ry + 2.0f, 20, col);
-      r.draw_text("< " + rows[i].second + " >", 1034.0f, ry + 2.0f, 20, col, false, true);
-    }
-    draw_bottom_bar(r, tr(cfg_.language, "help.select"), tr(cfg_.language, "help.back"), "",
-                    tr(cfg_.language, "help.sub_right"));
-    return;
-  }
-
-  if (screen_ == AppScreen::CfwSettingsView) {
-    r.draw_rounded_rect(180.0f, 82.0f, 920.0f, 566.0f, 18.0f, {0.05f, 0.09f, 0.17f, 0.86f});
-    r.draw_rounded_rect_outline(180.0f, 82.0f, 920.0f, 566.0f, 18.0f, 1.5f,
-                                {0.45f, 0.80f, 1.0f, 0.65f});
-    r.draw_text(tr(cfg_.language, "cfw.title"), 216.0f, 108.0f, 22, {1.0f, 1.0f, 1.0f, 1.0f});
-
-    const std::string swap_val = cfg_.ps_button_icons
-                                     ? (cfg_.swap_xo ? tr(cfg_.language, "cfw.swap_xo_o")
-                                                     : tr(cfg_.language, "cfw.swap_xo_x"))
-                                     : (cfg_.swap_xo ? tr(cfg_.language, "cfw.swap_ab_b")
-                                                     : tr(cfg_.language, "cfw.swap_ab_a"));
-    const std::array<std::pair<std::string, std::string>, 10> rows = {{
-        {tr(cfg_.language, "cfw.cpu"), to_string(cfg_.cpu_profile)},
-        {tr(cfg_.language, "cfw.fan"), to_string(cfg_.fan_mode)},
-        {tr(cfg_.language, "cfw.backend"), to_string(cfg_.ppsspp_backend)},
-        {tr(cfg_.language, "cfw.res"), std::to_string(cfg_.ppsspp_resolution) + "x PSP (720p)"},
-        {tr(cfg_.language, "cfw.skip_cold"),
-         cfg_.skip_coldboot ? tr(cfg_.language, "common.yes") : tr(cfg_.language, "common.no")},
-        {tr(cfg_.language, "cfw.skip_game"),
-         cfg_.skip_gameboot ? tr(cfg_.language, "common.yes") : tr(cfg_.language, "common.no")},
-        {tr(cfg_.language, "cfw.pic1"),
-         cfg_.show_pic1 ? tr(cfg_.language, "common.on") : tr(cfg_.language, "common.off")},
-        {tr(cfg_.language, "cfw.monthly"),
-         cfg_.monthly_colors ? tr(cfg_.language, "common.on") : tr(cfg_.language, "common.off")},
-        {tr(cfg_.language, "cfw.swap_xo"), swap_val},
-        {tr(cfg_.language, "cfw.scraper"),
-         cfg_.auto_scrape_boxart ? tr(cfg_.language, "common.on")
-                                 : tr(cfg_.language, "common.off")},
-    }};
-
-    for (int i = 0; i < 10; ++i) {
-      const float ry = 164.0f + i * 44.0f;
-      const bool sel = (i == cfw_cursor_);
-      if (sel) {
-        r.draw_pill_glow(206.0f, ry - 4.0f, 868.0f, 38.0f, 10.0f, {0.22f, 0.50f, 0.88f, 0.50f});
-      }
-      const Color4 col = sel ? Color4{1.0f, 1.0f, 0.7f, 1.0f} : Color4{0.9f, 0.95f, 1.0f, 0.9f};
-      r.draw_text(rows[i].first, 226.0f, ry + 2.0f, 20, col);
-      r.draw_text("< " + rows[i].second + " >", 1046.0f, ry + 2.0f, 20, col, false, true);
-    }
-    draw_bottom_bar(r, tr(cfg_.language, "help.select"), tr(cfg_.language, "help.back"), "",
-                    tr(cfg_.language, "help.sub_right"));
-    return;
-  }
-
-  // xmb-menu-es-de 16:9 XMB Layout: active column at ~22.5% (288px), icon bar at ~24.5% (176px)
-  const float anchor_x = 288.0f;
-  const float bar_y = 176.0f;
-  const float cat_spacing = 158.0f;
-
+  // Category row: flat white icons, focused one scaled x1.2, others at 0.9.
   for (int c = 0; c < static_cast<int>(XmbCategory::Count); ++c) {
-    const float dist = std::abs(c - smooth_cat_);
-    const float cx = anchor_x + (c - smooth_cat_) * cat_spacing;
-    const float scale = (c == active_cat_) ? 1.18f : 0.78f;
-    const float alpha = std::clamp(1.0f - dist * 0.22f, 0.28f, 1.0f);
-    const Color4 icon_col = (c == active_cat_) ? Color4{1.0f, 1.0f, 1.0f, alpha}
-                                               : Color4{0.85f, 0.92f, 1.0f, alpha * 0.85f};
-
-    r.draw_category_icon(static_cast<CategoryIcon>(c), cx, bar_y, 70.0f * scale, icon_col);
-    if (c == active_cat_) {
-      r.draw_text(tr(cfg_.language, kCategoryKeys[c]), cx, bar_y + 46.0f, 19,
-                  {1.0f, 1.0f, 1.0f, 0.98f}, true);
-    }
+    const float d = static_cast<float>(c) - smooth_cat_;
+    const float cx = kAxisX + d * kCatSpacing;
+    if (cx < -kCatIconSize || cx > Renderer::kWidth + kCatIconSize) continue;
+    const float focus = std::clamp(1.0f - std::abs(d), 0.0f, 1.0f);
+    const float size = kCatIconSize * (1.0f + 0.2f * focus);
+    const float alpha = (c == active_cat_)
+                            ? 1.0f
+                            : 0.9f * std::clamp(1.6f - std::abs(d) * 0.25f, 0.0f, 1.0f);
+    r.draw_category_icon(static_cast<CategoryIcon>(c), cx, kCatRowY, size,
+                         {1.0f, 1.0f, 1.0f, alpha});
   }
 
-  // Vertical Item List + classic xmb-menu-es-de right-side metadata line (pos 0.39, 0.50)
+  // Item column on the axis. The focused item sits on the hairline; the one
+  // before it moves up above the category row, the rest follow below.
   const int count = item_count_for_category(cur_cat);
   const int cur_idx = std::clamp(item_index_[active_cat_], 0, count - 1);
+  bool wide_col = false;
+  (void)item_icon_path(cur_cat, cur_idx, wide_col);
+  const float big_w = wide_col ? 288.0f : 120.0f;
+  const float big_h = wide_col ? 160.0f : 120.0f;
+  const float small_w = wide_col ? 120.0f : 60.0f;
+  const float small_h = wide_col ? 67.0f : 60.0f;
+  const float pitch = wide_col ? 88.0f : 72.0f;
+  const float first_below = big_h * 0.5f + 26.0f + small_h * 0.5f;
+  const float first_above = kLineY - 64.0f;
+  auto item_y = [&](float d) {
+    if (d >= 0.0f) {
+      return d <= 1.0f ? kLineY + d * first_below : kLineY + first_below + (d - 1.0f) * pitch;
+    }
+    return d >= -1.0f ? kLineY + d * first_above : kLineY - first_above + (d + 1.0f) * pitch;
+  };
 
   for (int i = 0; i < count; ++i) {
-    const float dy = static_cast<float>(i) - smooth_item_;
-    if (std::abs(dy) > 4.5f) continue;
-
-    const float iy = (i == cur_idx) ? (bar_y + 150.0f)
-                                    : (dy < 0 ? (bar_y - 54.0f + dy * 54.0f)
-                                              : (bar_y + 206.0f + dy * 60.0f));
-    const bool sel = (i == cur_idx);
-    const float alpha = sel ? 1.0f : std::clamp(0.76f - std::abs(dy) * 0.15f, 0.22f, 0.76f);
+    const float d = static_cast<float>(i) - smooth_item_;
+    if (d < -1.6f || d > 7.0f) continue;
+    const float y = item_y(d);
+    if (y + small_h * 0.5f > Renderer::kHeight - 56.0f) continue;  // keep clear of the help bar
+    const float focus = std::clamp(1.0f - std::abs(d), 0.0f, 1.0f);
+    const float w = lerp(small_w, big_w, focus);
+    const float h = lerp(small_h, big_h, focus);
+    const float alpha = lerp(d < 0.0f ? 0.7f : 0.9f, 1.0f, focus);
 
     bool is_wide = false;
-    const std::string icon_path_copy = item_icon_path(cur_cat, i, is_wide);
+    const std::string icon_path = item_icon_path(cur_cat, i, is_wide);
+    draw_icon_fit(r, icon_path, kAxisX, y, w, h, alpha);
 
-    if (sel) {
-      const Color4 glow_col = theme_glow_color(current_theme_, cfg_.monthly_colors, 0.34f);
-      GLuint icon_tex = icon_path_copy.empty() ? 0 : r.load_image_texture(icon_path_copy);
-      if (icon_tex) {
-        const float iw = is_wide ? 148.0f : 78.0f;
-        const float ih = is_wide ? 84.0f : 78.0f;
-        r.draw_pill_glow(anchor_x - iw * 0.5f - 8.0f, iy - 6.0f, iw + 16.0f, ih + 12.0f, 14.0f,
-                         glow_col);
-        r.draw_texture(icon_tex, anchor_x - iw * 0.5f, iy, iw, ih, 1.0f);
-      } else {
-        r.draw_pill_glow(anchor_x - 36.0f, iy + 6.0f, 72.0f, 44.0f, 12.0f, glow_col);
-      }
-
-      // Right: xmb-menu-es-de metadata split line (x = 498px, y = 360px)
-      const float meta_x = 498.0f;
-      const float line_y = 360.0f;
-      r.draw_text(item_label(cur_cat, i), meta_x, line_y - 38.0f, 24, {1.0f, 1.0f, 1.0f, 1.0f});
-      r.draw_rect(meta_x, line_y, 736.0f, 2.0f, {1.0f, 1.0f, 1.0f, 0.72f});
-      r.draw_text(item_sublabel(cur_cat, i), meta_x, line_y + 12.0f, 17,
-                  {0.82f, 0.92f, 1.0f, 0.92f});
-    } else {
-      float text_x = anchor_x + 18.0f;
-      GLuint icon_tex = icon_path_copy.empty() ? 0 : r.load_image_texture(icon_path_copy);
-      if (icon_tex) {
-        const float iw = is_wide ? 64.0f : 38.0f;
-        const float ih = is_wide ? 38.0f : 38.0f;
-        r.draw_texture(icon_tex, anchor_x - iw * 0.5f, iy - 1.0f, iw, ih, alpha);
-        text_x = anchor_x + iw * 0.5f + 16.0f;
-      }
-      r.draw_text(item_label(cur_cat, i), text_x, iy + 4.0f, 19, {1.0f, 1.0f, 1.0f, alpha});
+    if (focus < 0.5f) {
+      const float tx = kAxisX + small_w * 0.5f + 22.0f;
+      const float label_a = alpha * (1.0f - focus * 2.0f);
+      r.draw_text(fit_text(r, item_label(cur_cat, i), 22, Renderer::kWidth - tx - 40.0f), tx,
+                  y - 14.0f, 22, {1.0f, 1.0f, 1.0f, label_a});
     }
   }
+
+  // Info column: category (small), title above the hairline, details below.
+  r.draw_text(tr(cfg_.language, kCategoryKeys[active_cat_]), kInfoX, 262.0f, 18,
+              {1.0f, 1.0f, 1.0f, 0.85f});
+  r.draw_text(fit_text(r, item_label(cur_cat, cur_idx), 36, kInfoMaxW), kInfoX, 300.0f, 36, kWhite);
+  r.draw_rect(kInfoX, kLineY - 1.25f, Renderer::kWidth - kInfoX, 2.5f, kLineColor);
+  r.draw_text(fit_text(r, item_sublabel(cur_cat, cur_idx), 24, kInfoMaxW), kInfoX, 374.0f, 24,
+              {1.0f, 1.0f, 1.0f, 0.92f});
 
   draw_bottom_bar(r, tr(cfg_.language, "help.open"), tr(cfg_.language, "help.back"),
                   tr(cfg_.language, "help.options"), tr(cfg_.language, "help.right"));

@@ -2,6 +2,7 @@
 
 #include <array>
 #include <atomic>
+#include <functional>
 #include <mutex>
 #include <string>
 #include <thread>
@@ -39,10 +40,7 @@ enum class AppScreen {
   MusicPlayer,
   ThemeStoreView,
   AppStoreView,
-  CfwSettingsView,
-  StatusBarSettingsView,
-  RgbFnSettingsView,
-  LanguageSettingsView,
+  SettingsPageView,
   WifiSettingsView,
   BluetoothSettingsView,
   UpdateSettingsView,
@@ -52,6 +50,33 @@ enum class AppScreen {
   InputTestView,
   KeyMapperView,
   Gameboot,
+};
+
+// Entries of the Settings column, top to bottom. Pages are edited in the
+// generic SettingsPageView; the other entries open their own screen or act
+// directly.
+enum class SettingsEntry {
+  Display,
+  Controls,
+  Performance,
+  Lighting,
+  Wifi,
+  Bluetooth,
+  Update,
+  Storage,
+  System,
+  Restart,
+  Shutdown,
+};
+
+// One line of a settings page. Value rows show `value` and are changed with
+// Left/Right (Confirm = Right); action rows have an empty value and run
+// `activate` on Confirm.
+struct SettingRow {
+  std::string label;
+  std::string value;
+  std::function<void(int dir)> change;
+  std::function<void()> activate;
 };
 
 struct XmbUpdateResult {
@@ -94,10 +119,22 @@ class XmbApp {
   std::vector<AppEntry> installed_apps_;
   int app_store_cursor_ = 0;
 
-  int cfw_cursor_ = 0;
-  int status_cursor_ = 0;
-  int rgb_cursor_ = 0;
-  int lang_cursor_ = 0;
+  // Settings pages
+  SettingsEntry settings_page_ = SettingsEntry::Display;
+  int settings_cursor_ = 0;
+  float settings_smooth_ = 0.0f;
+  bool settings_return_to_page_ = false;  // sub-screen opened from a page
+  std::vector<SettingRow> build_settings_rows(SettingsEntry page);
+  void open_settings_entry(SettingsEntry entry, XmbUpdateResult& res);
+  void open_settings_page(SettingsEntry page);
+  void open_system_info();
+  void leave_settings_subscreen();
+  void save_config_if_dirty();
+  XmbUpdateResult update_settings_page(const InputState& input);
+  void render_settings_page(Renderer& r);
+  void draw_status_bar(Renderer& r);
+  void draw_icon_fit(Renderer& r, const std::string& path, float cx, float cy, float box_w,
+                     float box_h, float alpha);
 
   // Wi-Fi, Bluetooth & Update state
   std::vector<WifiNetwork> wifi_list_;
