@@ -41,6 +41,10 @@ if [[ -x "${ROOT_DIR}/build/tg5050/portal-powerd" ]]; then
   cp "${ROOT_DIR}/build/tg5050/portal-powerd" "${SD_STAGE}/PortalOS/bin/portal-powerd"
   chmod +x "${SD_STAGE}/PortalOS/bin/portal-powerd"
 fi
+if [[ -x "${ROOT_DIR}/target/tg5050/fatresize" ]]; then
+  cp "${ROOT_DIR}/target/tg5050/fatresize" "${SD_STAGE}/PortalOS/bin/fatresize"
+  chmod +x "${SD_STAGE}/PortalOS/bin/fatresize"
+fi
 cp -r "${ROOT_DIR}/assets" "${SD_STAGE}/PortalOS/"
 cp "${ROOT_DIR}/target/tg5050/"*.sh "${SD_STAGE}/PortalOS/"
 chmod +x "${SD_STAGE}/PortalOS/"*.sh

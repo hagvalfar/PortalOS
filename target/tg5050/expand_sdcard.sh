@@ -48,7 +48,16 @@ if [ "${PART_SECTORS}" -ge "${THRESHOLD}" ]; then
   exit 0
 fi
 
-if ! command -v fatresize >/dev/null 2>&1; then
+FATRESIZE_BIN=""
+if [ -x "${SDCARD}/PortalOS/bin/fatresize" ]; then
+  cp "${SDCARD}/PortalOS/bin/fatresize" /tmp/fatresize
+  chmod +x /tmp/fatresize
+  FATRESIZE_BIN="/tmp/fatresize"
+elif command -v fatresize >/dev/null 2>&1; then
+  FATRESIZE_BIN="$(command -v fatresize)"
+fi
+
+if [ -z "${FATRESIZE_BIN}" ]; then
   echo "fatresize not available on this firmware; skipping automatic FAT32 resize."
   exit 0
 fi
@@ -71,7 +80,9 @@ fi
 partprobe "${DISK_DEV}" 2>/dev/null || blockdev --rereadpt "${DISK_DEV}" 2>/dev/null || true
 sleep 1
 
-fatresize -s max "${PART_DEV}" || true
+"${FATRESIZE_BIN}" -s max "${PART_DEV}" || true
+blockdev --rereadpt "${DISK_DEV}" 2>/dev/null || true
+sleep 1
 mount -t vfat -o rw,utf8 "${PART_DEV}" "${SDCARD}" || mount "${PART_DEV}" "${SDCARD}" || true
 
 if mountpoint -q "${SDCARD}" 2>/dev/null; then

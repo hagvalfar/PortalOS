@@ -34,9 +34,6 @@ setup_zram() {
 }
 
 setup_zram
-if [ -f "${PORTAL_DIR}/expand_sdcard.sh" ] && [ ! -f "${PORTAL_DIR}/.sd_expanded" ]; then
-  sh "${PORTAL_DIR}/expand_sdcard.sh" || true
-fi
 rm -f "${LAUNCH_FLAG}" "${POWER_FLAG}"
 
 exec >> "${PORTAL_DIR}/portal.log" 2>&1
@@ -103,6 +100,15 @@ while true; do
     sync
     umount -r "${SDCARD}" 2>/dev/null || true
     case "${ACTION}" in
+      expand_sd)
+        exec >/tmp/portal_boot.log 2>&1
+        if [ -f "${PORTAL_DIR}/expand_sdcard.sh" ]; then
+          sh "${PORTAL_DIR}/expand_sdcard.sh" || true
+        fi
+        exec >> "${PORTAL_DIR}/portal.log" 2>&1
+        EXTRA_ARGS="--skip-coldboot"
+        continue
+        ;;
       reboot)
         reboot 2>/dev/null || true
         sleep 5

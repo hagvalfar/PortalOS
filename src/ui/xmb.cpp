@@ -818,6 +818,14 @@ XmbUpdateResult XmbApp::update(float dt, const InputState& input) {
         save_config(config_path_, cfg_);
         apply_rgb_leds(cfg_, current_theme_);
         play_sfx(sfx_select_);
+#ifdef PORTAL_TARGET_TG5050
+        if (!std::filesystem::exists(cfg_.data_root + "/PortalOS/.sd_expanded")) {
+          std::ofstream f("/tmp/portal_power_action", std::ios::trunc);
+          f << "expand_sd";
+          res.should_quit = true;
+          return res;
+        }
+#endif
         screen_ = AppScreen::MainXmb;
       }
     }
