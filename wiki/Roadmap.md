@@ -1,50 +1,64 @@
 # PortalOS Roadmap
 
-This roadmap outlines the planned direction and upcoming milestones for **PortalOS**. Community feedback, issue reports, translations, and pull requests are always welcome!
+This roadmap tracks what has already shipped and outlines the planned milestones and target handheld ports for **PortalOS**. Community feedback, bug reports, translations, and pull requests are always welcome!
 
 ---
 
-## Short-Term Goals (`v0.2.x` – `v0.3.0`)
+## Completed (`v0.2.1` → `v0.42.1`)
 
-### 1. Bug Fixes & Hardware Stability
-- Continue real-hardware testing and polish on the **Trimui Smart Pro S (`TG5050`)**.
-- Refine power management, standby/resume, and shutdown edge cases across firmware revisions.
-- Fine-tune **PPSSPP 2.0 (SDL3 / Mali-G57 KMSDRM)** performance, controller mapping, and audio latency.
-- Improve Wi-Fi / Bluetooth connection reliability and UI edge cases.
+- ✅ **Two Official PSP Editions:** Stock PPSSPP 1.19.3 (SDL2) & cross-compiled PPSSPP 2.0 (static SDL3 / Mali-G57 KMSDRM).
+- ✅ **Reliable SD Card Auto-Resize:** Symlink-safe, RAM-executed, libparted-aligned FAT32 expansion with persistent internal log (`/mnt/UDISK/portal_sd_expand.log`).
+- ✅ **Verified In-Place GitHub OTA Updates:** Bundled Mozilla CA certificates (`cacert.pem`), SHA-256 & archive verification, automatic rollback, and working live Theme & App Store catalogs.
+- ✅ **Audio, Volume & In-Game OSD:** Boot audio init, 20-step hardware volume keys, headphone switching, PortalOS-styled in-game volume bar (`trimui_osdd`), and working FN Mute toggle.
+- ✅ **USB File Transfer (MTP):** Background `umtprd` gadget mode while PortalOS stays running.
+- ✅ **Clean Standby & Power Management:** Suspend-to-RAM with clean resume, RGB/Wi-Fi/backlight restore, and long-press shutdown via `portal-powerd`.
+- ✅ **Automatic NTP Clock & Timezones:** Background NTP sync with hardware clock save and timezone selector.
+- ✅ **SD Card Storage Management:** Color-coded segmented storage breakdown with Cover & OTA cache cleanup.
+- ✅ **Restyled XMB & 12 PSP Themes:** `xmb-menu-es-de`-inspired layout, `M PLUS 1p` (OFL) font, `SELECT`/`MENU` VSH shortcut everywhere, and 12 PSP monthly color themes in a scrolling Theme Store.
+- ✅ **New Logo & Selectable Bootscreens:** Handheld emblem as boot logo, launcher icon and website logo; five coldboot screens in *Store → Bootscreens*.
+- ✅ **Project Website & Screenshots:** GitHub Pages site and screenshots in the README and wiki.
+
+---
+
+## Short-Term Goals (`v0.43` – `v0.5.0`)
+
+### 1. Real-Hardware Verification & Bug Fixes (`TG5050`)
+- Confirm the newest `v0.42` / `v0.42.1` features on real Trimui Smart Pro S hardware (in-game PortalOS volume bar, volume keys & headphone switching, background MTP toggle, NTP clock/timezone sync, and live OTA updates — the update from v0.42 to v0.42.1 failed for one tester; `PortalOS/ota.log` now records why), and the SD resize fix for large cards.
+- Fine-tune **PPSSPP 2.0 (SDL3 / Mali-G57 KMSDRM)** performance, audio latency, and controller edge cases.
+- Polish Wi-Fi, Bluetooth, and UI edge cases reported by testers.
 
 ### 2. More Languages (i18n)
 - Expand PortalOS beyond **English** and **German**.
-- Planned additions: **Spanish, French, Italian, Portuguese, Polish, Japanese, Chinese** (and community-submitted languages).
-- Keep PPSSPP's language automatically synced with the selected PortalOS UI language.
+- Planned additions: **Spanish, French, Italian, Portuguese, Polish, Japanese, Chinese** (and community-contributed translations).
+- Keep PPSSPP's language automatically synced with the active PortalOS UI language.
+
+### 3. Quality-of-Life Features
+- **Per-Game PPSSPP Settings:** Override graphics backend, resolution, and CPU profile per game.
+- **`.cso` / `.chd` Metadata Extraction:** Read `PARAM.SFO` and `ICON0.PNG` directly from compressed PSP images without requiring uncompressed `.iso`.
+- **Expanded Theme Store:** Add PSP Firmware 6.00 extra XMB colors (once verified) and community-created `.ptheme` packs.
 
 ---
 
-## Done since v0.2.1
-- SD auto-resize working on all card sizes; resize screen stays until done.
-- Sound at boot, volume keys with on-screen level (XMB and games), headphone detection.
-- USB file transfer (MTP).
-- HTTPS fixed on the device (bundled CA certificates), so OTA updates and the online stores work.
-- Automatic date/time sync and time zone setting.
-- Clean wake from standby.
-- XMB restyle after xmb-menu-es-de, reorganised Settings, 12 PSP monthly color themes.
+## Planned Device Ports (16:9 ARM Linux Handhelds)
 
----
+PortalOS targets **horizontal 16:9 ARM Linux handhelds** with solid PSP emulation capability (no x86 PC handhelds, no 4:3-only devices, and no Android-only devices without Linux boot).
 
-## Mid-Term Goals (`v0.4.0+`)
+### Tier 1 — Primary Linux 16:9 Targets
+1. **Trimui Smart Pro (`TG5040` / Allwinner A133P — 4.96" `1280×720` 16:9)** *(Top Priority)*
+   - Nearly identical Trimui ecosystem to the Smart Pro S (`TG5050`), same `1280×720` aspect ratio and PSP form factor, lowest porting effort and large community.
+   - Separate `TG5040` build target & clearly named SD images/OTA bundles so `TG5040` and `TG5050` can never be mixed up.
+2. **Powkiddy X55 & Powkiddy RGB10 Max 3 (`RK3566` — 5.5" / 5.0" `1280×720` 16:9)**
+   - Mature mainline Linux / ROCKNIX platform with exact `1280×720` displays and strong PortMaster support; one shared RK3566 port covers both devices.
+3. **Powkiddy RGB10 Max 3 Pro (`Amlogic A311D` — 5.0" `854×480` 16:9)**
+   - Significantly faster PSP performance than RK3566/A133P; requires clean UI scaling to `854×480`.
 
-### 3. Trimui Smart Pro (`TG5040`) Port
-- Bring PortalOS to the original **Trimui Smart Pro (`TG5040` / Allwinner A133P)** alongside the Smart Pro S (`TG5050`).
-- Separate `TG5040` cross-compile target, input/LED/power hooks, and dedicated flashable SD images while keeping `TG5050` and `TG5040` clearly separated so users never flash the wrong image.
-
-### 4. Additional Quality-of-Life Features
-- Per-game PPSSPP settings (override backend / resolution / CPU profile per title).
-- Expanded **Theme Store** catalog with community-created `.ptheme` packs, and the extra XMB colors from PSP firmware 6.00.
-- A working online **App Store** catalog (the configured URL currently returns 404).
-- FN switch action **Mute** (currently a placeholder).
-- Improved `.cso` / `.chd` metadata extraction (reading `PARAM.SFO` and `ICON0.PNG` without requiring uncompressed `.iso`).
+### Tier 2 — Long-Term Linux Dual-Boot Targets (High-End PSP Power)
+4. **Retroid Pocket 5 (`Snapdragon 865` — 5.5" 1080p AMOLED 16:9)**
+5. **AYN Odin 2 / Odin 2 Mini (`Snapdragon 8 Gen 2` — 1080p 16:9)**
+   - Capable of running 100% of the PSP library at 3×–4× resolution via **ROCKNIX Linux SD dual-boot**. Planned as long-term targets once Linux audio/standby/driver support on Snapdragon handhelds matures further.
 
 ---
 
 ## Want to Contribute?
 - Report bugs or suggest features in **[GitHub Issues](https://github.com/hagvalfar/PortalOS/issues)**.
-- Submit translations, custom themes, or App Store entries via Pull Request!
+- Submit translations, custom `.ptheme` packs, App Store entries, or device port PRs!
