@@ -77,7 +77,9 @@ if command -v mcopy >/dev/null 2>&1 && command -v mkfs.vfat >/dev/null 2>&1; the
   rm -f "${PART_IMG}"
   truncate -s "$((PART_LEN_SECTORS * 512))" "${PART_IMG}"
   mkfs.vfat -F 32 -n PORTALOS "${PART_IMG}" >/dev/null
+  shopt -s dotglob nullglob
   MTOOLS_SKIP_CHECK=1 mcopy -s -i "${PART_IMG}" "${SD_STAGE}/"* ::/
+  shopt -u dotglob nullglob
   dd if="${PART_IMG}" of="${OUT_IMG}" bs=1M seek=1 conv=notrunc status=none
   rm -f "${PART_IMG}"
 else
