@@ -55,7 +55,7 @@ Wenn das Gerät komplett leer ist bzw. nicht startet, nutze das **SD-Recovery-Im
    - `build/tg5050/portal-xmb` → `/mnt/SDCARD/PortalOS/bin/portal-xmb`
    - `assets/` → `/mnt/SDCARD/PortalOS/assets/`
    - `target/tg5050/runportal.sh` & `target/tg5050/launch_ppsspp.sh` → `/mnt/SDCARD/PortalOS/`
-3. Für den Start als Ersatz von `MainUI` kannst du auf dem TSPS `Apps/PortalOS/launch.sh` anlegen oder den Stock-Autostart-Hook auf `/mnt/SDCARD/PortalOS/runportal.sh` zeigen lassen (SD-Karte raus = sofort wieder Stock-UI, null Brick-Risiko).
+3. Für den automatischen Start direkt beim Einschalten (statt Stock `MainUI`) muss auf der SD-Karte die Datei `/mnt/SDCARD/.tmp_update/tg5050.sh` liegen (wird von `scripts/build-sd-image.sh` automatisch mit ins Image gepackt; SD-Karte raus = sofort wieder Stock-UI, null Brick-Risiko).
 
 ---
 
