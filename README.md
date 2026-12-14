@@ -94,12 +94,14 @@ PORTAL_PPSSPP_DIR=build/tg5050-ppsspp2 ./scripts/build-sd-image.sh
 
 ## Roadmap
 
-Planned milestones for upcoming releases (see the full [Roadmap in the Wiki](https://github.com/hagvalfar/PortalOS/wiki/Roadmap)):
+Many early milestones (in-place GitHub OTA updates with CA bundle, working SD auto-resize, audio/volume/in-game OSD, USB MTP, NTP clock, Storage Management, and 12 PSP themes) have shipped in `v0.42`–`v0.42.1`. Upcoming goals (see the full [Roadmap in the Wiki](https://github.com/hagvalfar/PortalOS/wiki/Roadmap)):
 
-- **Bug Fixes & Hardware Polish:** Continued testing and stability fixes on real `TG5050` hardware (power/shutdown edge cases, Wi-Fi/Bluetooth reliability, PPSSPP 2.0 SDL3/KMSDRM tuning, and UI polish).
-- **More Languages (i18n):** Expanding localization beyond English and German (e.g., Spanish, French, Italian, Portuguese, Japanese, Chinese, Polish) with community translation support.
-- **Trimui Smart Pro (`TG5040`) Port:** Adapting PortalOS for the original **Trimui Smart Pro (`TG5040` / Allwinner A133P)** alongside the `TG5050` Smart Pro S.
-- **Additional Planned Improvements:** One-click in-place OTA updates, per-game PPSSPP profiles, and more community `.ptheme` packs.
+- **Bug Fixes & Hardware Verification (`TG5050`):** Confirming all `v0.42.1` hardware features on device (in-game OSD, volume/headphones, background MTP, NTP sync, live OTA) and tuning PPSSPP 2.0 (SDL3).
+- **More Languages (i18n):** Expanding beyond English and German (Spanish, French, Italian, Portuguese, Polish, Japanese, Chinese, etc.).
+- **Quality of Life:** Per-game PPSSPP profiles, `.cso`/`.chd` `PARAM.SFO`/`ICON0` extraction, and more community `.ptheme` packs.
+- **New 16:9 ARM Linux Handheld Ports:**
+  - **Tier 1 (Primary):** **Trimui Smart Pro (`TG5040`)**, **Powkiddy X55** & **RGB10 Max 3 (`RK3566`)**, and **Powkiddy RGB10 Max 3 Pro (`A311D`)**.
+  - **Tier 2 (Long-Term Linux Dual-Boot):** **Retroid Pocket 5 (`SD865`)** and **AYN Odin 2 / Odin 2 Mini (`SD8 Gen 2`)** via ROCKNIX Linux SD boot.
 
 ---
 
