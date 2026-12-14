@@ -96,9 +96,19 @@ class Renderer {
   TTF_Font* font_med_ = nullptr;
   TTF_Font* font_large_ = nullptr;
   TTF_Font* font_title_ = nullptr;
+  // Exact pixel sizes are opened on first use so draw_text(size_px) renders at
+  // the requested size instead of snapping to one of the four presets above.
+  std::string font_path_;
+  mutable std::unordered_map<int, TTF_Font*> sized_fonts_;
 
   std::unordered_map<std::string, TextTexture> text_cache_;
-  std::unordered_map<std::string, GLuint> image_cache_;
+  struct CachedImage {
+    GLuint tex = 0;
+    int w = 0;
+    int h = 0;
+  };
+  std::unordered_map<std::string, CachedImage> image_cache_;
+  static constexpr std::size_t kImageCacheLimit = 96;
 
   TTF_Font* font_for_size(int size_px) const;
   GLuint compile_shader(GLenum type, const char* src);

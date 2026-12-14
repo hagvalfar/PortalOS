@@ -106,34 +106,38 @@ uniform float uAmp;
 uniform float uIntensity;
 out vec4 FragColor;
 
-float waveRibbon(vec2 uv, float phase, float freq, float amp, float yOff, float width) {
-  float s1 = sin(uv.x * freq + uTime * uSpeed * 0.65 + phase);
-  float s2 = sin(uv.x * (freq * 0.48) - uTime * uSpeed * 0.42 + phase * 1.6);
-  float curve = yOff + (s1 * 0.65 + s2 * 0.35) * amp * uAmp;
+// Soft translucent light sheet in the style of the PSP/PS3 XMB waves: a thin
+// bright rim along a slowly moving curve plus a faint fill below it.
+float waveSheet(vec2 uv, float phase, float freq, float amp, float yOff, float width) {
+  float s1 = sin(uv.x * freq + uTime * uSpeed * 0.35 + phase);
+  float s2 = sin(uv.x * (freq * 0.55) - uTime * uSpeed * 0.22 + phase * 1.7);
+  float curve = yOff + (s1 * 0.6 + s2 * 0.4) * amp * uAmp;
   float dist = uv.y - curve;
-  float rim = exp(-abs(dist) * (1.0 / max(width, 0.003))) * 0.55;
-  float body = smoothstep(-width * 8.0, 0.0, dist) * smoothstep(width * 2.2, 0.0, dist) * 0.28;
-  return rim + body;
+  float rim = exp(-abs(dist) / max(width, 0.002));
+  float fill = smoothstep(-width * 18.0, 0.0, dist) * step(dist, 0.0) * 0.35;
+  return rim + fill;
 }
 
 void main() {
   vec2 uv = vUv;
-  float diag = clamp(uv.y * 0.72 + (1.0 - uv.x) * 0.28, 0.0, 1.0);
-  vec3 deepBg = uPrimary * 0.30;
-  vec3 midBg  = mix(uPrimary * 0.95, uSecondary * 0.62, 0.40);
-  vec3 col = mix(deepBg, midBg, smoothstep(0.0, 1.0, diag));
+  // xmb-menu-es-de look: clean vertical gradient, primary at the top and
+  // secondary at the bottom, multiplied by a near-white wave layer that is a
+  // little darker at the top (~0.86) than at the bottom (~0.97).
+  float t = 1.0 - uv.y;
+  vec3 col = mix(uPrimary, uSecondary, t);
+  float shade = mix(0.86, 0.97, t);
 
-  float w1 = waveRibbon(uv, 0.2, 2.8, 0.13, 0.52, 0.010);
-  float w2 = waveRibbon(uv, 1.9, 2.2, 0.16, 0.48, 0.014);
-  float w3 = waveRibbon(uv, 3.7, 3.3, 0.10, 0.56, 0.008);
-  float w4 = waveRibbon(uv, 5.1, 1.7, 0.19, 0.44, 0.018);
+  // One soft light band at roughly 52-65% of the screen height.
+  float band = waveSheet(uv, 0.3, 2.4, 0.060, 0.430, 0.010) * 0.55
+             + waveSheet(uv, 2.1, 1.9, 0.080, 0.405, 0.016) * 0.40
+             + waveSheet(uv, 4.0, 3.1, 0.050, 0.455, 0.007) * 0.35;
+  band *= uIntensity;
+  shade = min(1.0, shade + band * 0.22);
+  col *= shade;
+  col = mix(col, vec3(1.0), clamp(band * 0.16, 0.0, 0.30));
 
-  vec3 highlight = mix(uSecondary, vec3(0.95, 0.98, 1.0), 0.55);
-  float totalWave = (w1 * 0.75 + w2 * 0.65 + w3 * 0.55 + w4 * 0.40) * uIntensity;
-  col += highlight * totalWave;
-
-  float vig = smoothstep(1.30, 0.20, length(uv - vec2(0.5, 0.48)));
-  col *= mix(0.72, 1.04, vig);
+  // uIntensity < 1 is used by the coldboot fade-in.
+  col *= mix(0.12, 1.0, uIntensity);
   FragColor = vec4(col, 1.0);
 }
 )";
@@ -226,34 +230,38 @@ uniform float uSpeed;
 uniform float uAmp;
 uniform float uIntensity;
 
-float waveRibbon(vec2 uv, float phase, float freq, float amp, float yOff, float width) {
-  float s1 = sin(uv.x * freq + uTime * uSpeed * 0.65 + phase);
-  float s2 = sin(uv.x * (freq * 0.48) - uTime * uSpeed * 0.42 + phase * 1.6);
-  float curve = yOff + (s1 * 0.65 + s2 * 0.35) * amp * uAmp;
+// Soft translucent light sheet in the style of the PSP/PS3 XMB waves: a thin
+// bright rim along a slowly moving curve plus a faint fill below it.
+float waveSheet(vec2 uv, float phase, float freq, float amp, float yOff, float width) {
+  float s1 = sin(uv.x * freq + uTime * uSpeed * 0.35 + phase);
+  float s2 = sin(uv.x * (freq * 0.55) - uTime * uSpeed * 0.22 + phase * 1.7);
+  float curve = yOff + (s1 * 0.6 + s2 * 0.4) * amp * uAmp;
   float dist = uv.y - curve;
-  float rim = exp(-abs(dist) * (1.0 / max(width, 0.003))) * 0.55;
-  float body = smoothstep(-width * 8.0, 0.0, dist) * smoothstep(width * 2.2, 0.0, dist) * 0.28;
-  return rim + body;
+  float rim = exp(-abs(dist) / max(width, 0.002));
+  float fill = smoothstep(-width * 18.0, 0.0, dist) * step(dist, 0.0) * 0.35;
+  return rim + fill;
 }
 
 void main() {
   vec2 uv = vUv;
-  float diag = clamp(uv.y * 0.72 + (1.0 - uv.x) * 0.28, 0.0, 1.0);
-  vec3 deepBg = uPrimary * 0.30;
-  vec3 midBg  = mix(uPrimary * 0.95, uSecondary * 0.62, 0.40);
-  vec3 col = mix(deepBg, midBg, smoothstep(0.0, 1.0, diag));
+  // xmb-menu-es-de look: clean vertical gradient, primary at the top and
+  // secondary at the bottom, multiplied by a near-white wave layer that is a
+  // little darker at the top (~0.86) than at the bottom (~0.97).
+  float t = 1.0 - uv.y;
+  vec3 col = mix(uPrimary, uSecondary, t);
+  float shade = mix(0.86, 0.97, t);
 
-  float w1 = waveRibbon(uv, 0.2, 2.8, 0.13, 0.52, 0.010);
-  float w2 = waveRibbon(uv, 1.9, 2.2, 0.16, 0.48, 0.014);
-  float w3 = waveRibbon(uv, 3.7, 3.3, 0.10, 0.56, 0.008);
-  float w4 = waveRibbon(uv, 5.1, 1.7, 0.19, 0.44, 0.018);
+  // One soft light band at roughly 52-65% of the screen height.
+  float band = waveSheet(uv, 0.3, 2.4, 0.060, 0.430, 0.010) * 0.55
+             + waveSheet(uv, 2.1, 1.9, 0.080, 0.405, 0.016) * 0.40
+             + waveSheet(uv, 4.0, 3.1, 0.050, 0.455, 0.007) * 0.35;
+  band *= uIntensity;
+  shade = min(1.0, shade + band * 0.22);
+  col *= shade;
+  col = mix(col, vec3(1.0), clamp(band * 0.16, 0.0, 0.30));
 
-  vec3 highlight = mix(uSecondary, vec3(0.95, 0.98, 1.0), 0.55);
-  float totalWave = (w1 * 0.75 + w2 * 0.65 + w3 * 0.55 + w4 * 0.40) * uIntensity;
-  col += highlight * totalWave;
-
-  float vig = smoothstep(1.30, 0.20, length(uv - vec2(0.5, 0.48)));
-  col *= mix(0.72, 1.04, vig);
+  // uIntensity < 1 is used by the coldboot fade-in.
+  col *= mix(0.12, 1.0, uIntensity);
   gl_FragColor = vec4(col, 1.0);
 }
 )";
@@ -341,6 +349,7 @@ bool Renderer::init(const std::string& assets_root) {
     return false;
   }
 
+  font_path_ = font_path;
   font_small_ = TTF_OpenFont(font_path.c_str(), 17);
   font_med_ = TTF_OpenFont(font_path.c_str(), 22);
   font_large_ = TTF_OpenFont(font_path.c_str(), 30);
@@ -405,7 +414,8 @@ void Renderer::shutdown() {
   }
   text_cache_.clear();
 
-  for (auto& [_, tex] : image_cache_) {
+  for (auto& [_, img] : image_cache_) {
+    GLuint tex = img.tex;
     if (tex) glDeleteTextures(1, &tex);
   }
   image_cache_.clear();
@@ -423,6 +433,8 @@ void Renderer::shutdown() {
   auto close_font = [](TTF_Font*& f) {
     if (f) { TTF_CloseFont(f); f = nullptr; }
   };
+  for (auto& [_, f] : sized_fonts_) close_font(f);
+  sized_fonts_.clear();
   close_font(font_small_);
   close_font(font_med_);
   close_font(font_large_);
@@ -435,6 +447,14 @@ void Renderer::shutdown() {
 }
 
 void Renderer::begin_frame() {
+  // Evict cached images only between frames: textures fetched earlier in a
+  // frame must stay valid until it has been drawn.
+  if (image_cache_.size() > kImageCacheLimit) {
+    for (auto& [_, img] : image_cache_) {
+      if (img.tex) glDeleteTextures(1, &img.tex);
+    }
+    image_cache_.clear();
+  }
   glViewport(0, 0, kWidth, kHeight);
   glClearColor(0.0f, 0.0f, 0.0f, 1.0f);
   glClear(GL_COLOR_BUFFER_BIT);
@@ -555,6 +575,14 @@ void Renderer::draw_texture(GLuint tex, float x, float y, float w, float h, floa
 }
 
 TTF_Font* Renderer::font_for_size(int size_px) const {
+  const int size = std::clamp(size_px, 10, 96);
+  auto it = sized_fonts_.find(size);
+  if (it != sized_fonts_.end() && it->second) return it->second;
+  if (it == sized_fonts_.end() && !font_path_.empty()) {
+    TTF_Font* f = TTF_OpenFont(font_path_.c_str(), size);
+    sized_fonts_[size] = f;  // remember failures too, so we do not retry every frame
+    if (f) return f;
+  }
   if (size_px >= 48) return font_title_;
   if (size_px >= 27) return font_large_;
   if (size_px >= 20) return font_med_;
@@ -634,7 +662,11 @@ void Renderer::draw_category_icon(CategoryIcon icon, float cx, float cy, float s
 GLuint Renderer::load_image_texture(const std::string& path, int* out_w, int* out_h) {
   if (path.empty() || !std::filesystem::exists(path)) return 0;
   auto it = image_cache_.find(path);
-  if (it != image_cache_.end()) return it->second;
+  if (it != image_cache_.end()) {
+    if (out_w) *out_w = it->second.w;
+    if (out_h) *out_h = it->second.h;
+    return it->second.tex;
+  }
 
   SDL_Surface* surf = nullptr;
 #ifdef PORTAL_HAS_SDL_IMAGE
@@ -648,8 +680,10 @@ GLuint Renderer::load_image_texture(const std::string& path, int* out_w, int* ou
   SDL_FreeSurface(surf);
   if (!rgba) return 0;
 
-  if (out_w) *out_w = rgba->w;
-  if (out_h) *out_h = rgba->h;
+  const int img_w = rgba->w;
+  const int img_h = rgba->h;
+  if (out_w) *out_w = img_w;
+  if (out_h) *out_h = img_h;
 
   GLuint tex = 0;
   glGenTextures(1, &tex);
@@ -662,13 +696,7 @@ GLuint Renderer::load_image_texture(const std::string& path, int* out_w, int* ou
                rgba->pixels);
   SDL_FreeSurface(rgba);
 
-  if (image_cache_.size() > 64) {
-    for (auto& [_, old] : image_cache_) {
-      if (old) glDeleteTextures(1, &old);
-    }
-    image_cache_.clear();
-  }
-  image_cache_[path] = tex;
+  image_cache_[path] = CachedImage{tex, img_w, img_h};
   return tex;
 }
 
