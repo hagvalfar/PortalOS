@@ -72,6 +72,7 @@ constexpr Entry kStrings[] = {
     {"set.sysinfo", "System Information", "Systeminformationen"},
     {"set.mtp", "USB File Transfer (MTP)", "USB-Dateiübertragung (MTP)"},
     {"vol.label", "Volume", "Lautstärke"},
+    {"mtp.busy", "Please wait...", "Bitte warten..."},
     {"set.reboot", "Restart System", "System neu starten"},
     {"set.reboot_sub", "Reboot the Trimui Smart Pro S",
      "Trimui Smart Pro S neu starten"},

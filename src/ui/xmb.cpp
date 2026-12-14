@@ -568,28 +568,64 @@ void XmbApp::stop_music() {
 
 static bool usb_mtp_active() { return std::filesystem::exists("/tmp/portal_mtp_active"); }
 
-// Starts or stops the MTP gadget (target/tg5050/usb_mtp.sh) and reports the
-// result. The script prints one status word on its last line.
+// Starts or stops the MTP gadget (target/tg5050/usb_mtp.sh) in the
+// background: setting up the USB gadget can take seconds, and running it
+// synchronously froze the UI. The script's status word and exit code land in
+// kMtpResult; poll_usb_mtp() picks them up.
+constexpr const char* kMtpResult = "/tmp/portal_mtp_result";
+
 void XmbApp::toggle_usb_mtp() {
+  if (mtp_busy_) return;
   const std::string script = cfg_.data_root + "/PortalOS/usb_mtp.sh";
-  const bool stopping = usb_mtp_active();
-  std::string out;
-  if (std::filesystem::exists(script)) {
-    const std::string cmd =
-        "sh " + shell_quote(script) + (stopping ? " stop" : " start") + " 2>/dev/null";
-    if (FILE* p = popen(cmd.c_str(), "r")) {
-      char buf[128];
-      while (std::fgets(buf, sizeof(buf), p)) out = buf;
-      pclose(p);
-    }
-    while (!out.empty() && (out.back() == '\n' || out.back() == '\r')) out.pop_back();
+  if (!std::filesystem::exists(script)) {
+    show_toast(tr(cfg_.language, "toast.mtp_err"));
+    return;
   }
+  mtp_stopping_ = usb_mtp_active();
+  std::error_code ec;
+  std::filesystem::remove(kMtpResult, ec);
+  const std::string cmd = "(cd /tmp && sh " + shell_quote(script) +
+                          (mtp_stopping_ ? " stop" : " start") +
+                          "; echo \"rc=$?\") </dev/null >" + kMtpResult + " 2>/dev/null &";
+  if (std::system(cmd.c_str()) != 0) {
+    show_toast(tr(cfg_.language, "toast.mtp_err"));
+    return;
+  }
+  mtp_busy_ = true;
+  mtp_poll_ = 0.0f;
+  mtp_busy_time_ = 0.0f;
+}
+
+void XmbApp::poll_usb_mtp(float dt) {
+  if (!mtp_busy_) return;
+  mtp_busy_time_ += dt;
+  if (mtp_busy_time_ > 25.0f) {
+    // The script hangs (see PortalOS/usb_mtp.log); show the real state again.
+    mtp_busy_ = false;
+    show_toast(tr(cfg_.language, "toast.mtp_err"));
+    return;
+  }
+  mtp_poll_ -= dt;
+  if (mtp_poll_ > 0.0f) return;
+  mtp_poll_ = 0.2f;
+  std::ifstream f(kMtpResult);
+  std::string line, status;
+  bool done = false;
+  while (std::getline(f, line)) {
+    if (line.rfind("rc=", 0) == 0) {
+      done = true;
+    } else if (!line.empty()) {
+      status = line;
+    }
+  }
+  if (!done) return;
+  mtp_busy_ = false;
   const char* key = "toast.mtp_err";
-  if (stopping) {
+  if (mtp_stopping_) {
     key = "toast.mtp_off";
-  } else if (out == "active") {
+  } else if (status == "active") {
     key = "toast.mtp_on";
-  } else if (out == "missing-binary") {
+  } else if (status == "missing-binary") {
     key = "toast.mtp_missing";
   }
   show_toast(tr(cfg_.language, key));
@@ -730,6 +766,7 @@ XmbUpdateResult XmbApp::update(float dt, const InputState& input) {
     toast_timer_ = std::max(0.0f, toast_timer_ - dt);
   }
   poll_volume_indicator(dt);
+  poll_usb_mtp(dt);
   if (input.quit_requested) {
     res.should_quit = true;
     return res;
@@ -1771,7 +1808,8 @@ std::vector<SettingRow> XmbApp::build_settings_rows(SettingsEntry page) {
                         save_config_if_dirty();
                       },
                       {}});
-      rows.push_back({t("set.mtp"), on_off(usb_mtp_active()), [this](int) { toggle_usb_mtp(); }, {}});
+      rows.push_back({t("set.mtp"), mtp_busy_ ? t("mtp.busy") : on_off(usb_mtp_active()),
+                      [this](int) { toggle_usb_mtp(); }, {}});
       rows.push_back({t("set.sysinfo"), "", {}, [this] { open_system_info(); }});
       rows.push_back({t("set.rescan"), "", {}, [this] {
                         reload_libraries();

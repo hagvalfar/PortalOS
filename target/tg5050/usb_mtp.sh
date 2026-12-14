@@ -19,12 +19,13 @@ UMTPRD_SRC="${PORTAL_DIR}/bin/umtprd"
 UMTPRD="/tmp/portal-umtprd"
 CONF="/tmp/portal_umtprd.conf"
 FLAG="/tmp/portal_mtp_active"
-LOG="/tmp/portal_mtp.log"
+# Step log on the card, so it can be read over MTP or after a hang.
+LOG="${PORTAL_DIR}/usb_mtp.log"
 CFG="/sys/kernel/config"
 G="${CFG}/usb_gadget/g1"
 FFS="/dev/ffs-mtp"
 
-log() { echo "[usb_mtp] $*" >> "${LOG}"; }
+log() { echo "$(date +%H:%M:%S) $*" >> "${LOG}"; }
 
 udc_name() { ls /sys/class/udc 2>/dev/null | head -n 1; }
 
@@ -78,6 +79,7 @@ write_conf() {
 }
 
 do_stop() {
+  log "stopping"
   unbind_udc
   killall umtprd portal-umtprd 2>/dev/null || true
   sleep 1
@@ -102,12 +104,13 @@ do_start() {
     exit 3
   fi
 
+  log "start requested"
   do_stop
-  : > "${LOG}"
   cd /tmp || exit 1
   cp "${UMTPRD_SRC}" "${UMTPRD}" && chmod +x "${UMTPRD}"
   write_conf
 
+  log "configuring gadget"
   mount -t configfs none "${CFG}" 2>/dev/null || true
   mkdir -p "${G}/strings/0x409" "${G}/configs/c.1/strings/0x409" "${G}/functions/ffs.mtp"
   echo 0x1D6B > "${G}/idVendor"
@@ -133,6 +136,7 @@ do_start() {
 
   ln -s "${G}/functions/ffs.mtp" "${G}/configs/c.1/ffs.mtp" 2>/dev/null || true
 
+  log "mounting functionfs"
   mkdir -p "${FFS}"
   mountpoint -q "${FFS}" || mount -t functionfs mtp "${FFS}" || {
     log "mounting functionfs failed"
@@ -141,7 +145,18 @@ do_start() {
     exit 4
   }
 
-  (cd /tmp && LD_LIBRARY_PATH="/lib:/usr/lib" "${UMTPRD}" -conf "${CONF}" </dev/null >> "${LOG}" 2>&1 &)
+  log "starting umtprd"
+  # In a subshell: close the files inherited from portal-xmb (SD card files,
+  # display, audio) so umtprd does not keep them open, then start it.
+  (
+    cd /tmp || exit 1
+    for fd in /proc/self/fd/*; do
+      n="${fd##*/}"
+      case "${n}" in ''|*[!0-9]*) continue ;; esac
+      [ "${n}" -gt 2 ] && eval "exec ${n}>&-" 2>/dev/null
+    done
+    LD_LIBRARY_PATH="/lib:/usr/lib" exec "${UMTPRD}" -conf "${CONF}" </dev/null >/tmp/portal_umtprd.log 2>&1
+  ) &
 
   # umtprd writes the USB descriptors to ep0; the UDC can only be bound after.
   i=0
@@ -156,6 +171,7 @@ do_start() {
     exit 5
   fi
 
+  log "binding UDC $(udc_name)"
   if ! echo "$(udc_name)" > "${G}/UDC" 2>> "${LOG}"; then
     log "binding UDC failed"
     do_stop

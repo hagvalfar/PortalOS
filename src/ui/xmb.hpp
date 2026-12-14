@@ -129,6 +129,11 @@ class XmbApp {
   void open_settings_page(SettingsEntry page);
   void open_system_info();
   void toggle_usb_mtp();
+  void poll_usb_mtp(float dt);
+  bool mtp_busy_ = false;
+  bool mtp_stopping_ = false;
+  float mtp_poll_ = 0.0f;
+  float mtp_busy_time_ = 0.0f;
   void leave_settings_subscreen();
   void save_config_if_dirty();
   XmbUpdateResult update_settings_page(const InputState& input);
