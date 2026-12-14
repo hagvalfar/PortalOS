@@ -25,7 +25,9 @@ Designed to turn the Trimui Smart Pro S into a sleek, dedicated modern PSP & med
   - Scans `/ISO` (`.iso`, `.cso`, `.chd`) and `/PSP/GAME` (`EBOOT.PBP`).
   - Reads `PARAM.SFO`, `ICON0.PNG`, and `PIC1.PNG` (fullscreen game backgrounds) directly from ISO9660 images.
   - **Automatic Background Boxart Scraper:** Fetches missing covers from Libretro Thumbnails in the background without blocking the UI.
-  - **In-Game Home Button:** Mapped in PPSSPP (`controls.ini`) to open the Pause / Exit menu so you can cleanly quit back to the XMB.
+  - **In-Game Home & Menu Buttons:** Mapped in PPSSPP (`controls.ini`) to open the Pause / Exit menu so you can cleanly quit back to the XMB.
+  - **Bottom Navigation Bar & Home Confirmation:** Consistent button-hint bar across every screen (adapting to `swap_xo`), plus a `HOME` button confirmation popup (`OK` / `Cancel`) and `MENU` / `SELECT` VSH Menu shortcut.
+  - **Built-in Input Tester & Button Remapper:** Located under **Game → Apps** (`Input Tester` for live testing all buttons, sticks, triggers, and raw SDL IDs; `Button Remapper` for persistent custom button mapping in `/PortalOS/keyremap.conf`).
 - **Direct Boot, Standby & Power Management:**
   - Boots directly into PortalOS via `.tmp_update/updater` (and can also be launched from Stock OS → Apps → PortalOS).
   - **Power-Button Standby (`portal-powerd`):** Short press blanks the display and enters `/sys/power/state` suspend (works in both XMB and PPSSPP); long press (≥ 2.5s) powers off cleanly.
