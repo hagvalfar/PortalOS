@@ -4,7 +4,7 @@
 
 Designed to turn the Trimui Smart Pro S into a sleek, dedicated modern PSP & media handheld, PortalOS replaces the stock interface while keeping the official `TG5050` Linux kernel and hardware drivers (Mali-G57 Vulkan, Wi-Fi 6, Bluetooth 5.4, active cooling fan, and RGB joystick rings).
 
-📖 **[Full Documentation & Guides in the PortalOS Wiki](https://github.com/hagvalfar/PortalOS/wiki)** · 📦 **[Download Latest Release (`v0.2.0`)](https://github.com/hagvalfar/PortalOS/releases)**
+📖 **[Full Documentation & Guides in the PortalOS Wiki](https://github.com/hagvalfar/PortalOS/wiki)** · 📦 **[Download Latest Release (`v0.2.1`)](https://github.com/hagvalfar/PortalOS/releases)**
 
 ---
 
@@ -47,7 +47,7 @@ Designed to turn the Trimui Smart Pro S into a sleek, dedicated modern PSP & med
 - **Theme Store, App Store & OTA Updates:**
   - **Theme Store:** Browse and apply wave themes (`XMB Classic Blue`, `Emerald Green`, `Sunset Orange`, `Duotone`, or custom `.ptheme` packs).
   - **App Store (with NextUI `.pak.zip` support):** Install **PortMaster** and GitHub-hosted apps directly to `/Apps/` — including **Moonlight**, **Grout (RomM)**, **itch.io**, **PICO-8**, **Audiobookshelf**, **Cheat Downloader**, **Pocket Controller**, **FTP / HTTP / SSH Servers**, **HTTP File Browser**, **Syncthing**, and **RetroArch**.
-  - **Wi-Fi, Bluetooth & OTA Updater:** Built-in Wi-Fi scanner with On-Screen Keyboard, Bluetooth audio pairing, PSP-style System Information (IP, MAC, storage), and GitHub Releases OTA update checks.
+  - **Wi-Fi, Bluetooth, Storage Management & In-Place OTA Updater:** Built-in Wi-Fi scanner with On-Screen Keyboard, Bluetooth audio pairing, color-coded **SD Card Storage Management** (with cover/OTA cache cleanup), PSP-style System Information (IP, MAC, storage), and **one-click GitHub Releases OTA updates** (`PortalOS-TG5050-OTA.tar.gz` with SHA-256 verification and automatic rollback).
 - **First-Run Setup Wizard & Bilingual UI:**
   - Guided 7-step setup on first boot (Language with **English** default / German, Wi-Fi with On-Screen Keyboard, OTA update check, Date/Time & 12h/24h clock, Theme, Optional Apps **PortMaster & RetroArch**, and Controls overview).
 
@@ -68,8 +68,9 @@ Designed to turn the Trimui Smart Pro S into a sleek, dedicated modern PSP & med
 ### Pre-Built Releases (Recommended)
 
 Download either edition from [GitHub Releases](https://github.com/hagvalfar/PortalOS/releases):
-- **`PortalOS-v0.2.0-TG5050-PPSSPP-1.19.3.img.xz`** — Stable Stock PPSSPP 1.19.3 edition
-- **`PortalOS-v0.2.0-TG5050-PPSSPP-2.0.img.xz`** — Modern PPSSPP 2.0 (SDL3) edition
+- **`PortalOS-v0.2.1-TG5050-PPSSPP-1.19.3.img.xz`** — Stable Stock PPSSPP 1.19.3 edition
+- **`PortalOS-v0.2.1-TG5050-PPSSPP-2.0.img.xz`** — Modern PPSSPP 2.0 (SDL3) edition
+- **`PortalOS-TG5050-OTA.tar.gz`** — Lightweight (~4 MB) in-place OTA update package (installed automatically via **Settings → System Update** without touching your ROMs, saves, configs, or PPSSPP edition)
 
 Flash the `.img.xz` file directly with **balenaEtcher** (no manual decompression required). On Linux, unplug and re-plug the SD card after flashing so your desktop automounter mounts the FAT32 partition with user write access without `sudo`. On first boot, complete the Setup Wizard and PortalOS will automatically expand the FAT32 partition to 100% of your SD card.
 

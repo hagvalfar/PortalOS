@@ -8,6 +8,7 @@
 #include <vector>
 
 #include "core/config.hpp"
+#include "core/hardware.hpp"
 #include "core/input.hpp"
 #include "core/network.hpp"
 #include "media/media_scanner.hpp"
@@ -45,6 +46,7 @@ enum class AppScreen {
   WifiSettingsView,
   BluetoothSettingsView,
   UpdateSettingsView,
+  StorageView,
   SystemInfoView,
   ExpandingSdView,
   InputTestView,
@@ -118,6 +120,14 @@ class XmbApp {
 
   UpdateInfo update_info_;
   int update_cursor_ = 0;
+
+  // Storage Management state (async scan)
+  StorageBreakdown storage_stats_;
+  std::mutex storage_mutex_;
+  std::thread storage_thread_;
+  std::atomic<bool> storage_scanning_{false};
+  int storage_cursor_ = 0;
+  void start_storage_scan();
 
   std::string sysinfo_ip_;
   std::string sysinfo_mac_;

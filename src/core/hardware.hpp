@@ -1,11 +1,40 @@
 #pragma once
 
+#include <cstdint>
 #include <string>
 
 #include "core/config.hpp"
 #include "ui/theme_store.hpp"
 
 namespace portal {
+
+struct StorageCategoryStats {
+  uint64_t bytes = 0;
+  int file_count = 0;
+};
+
+struct StorageBreakdown {
+  uint64_t total_bytes = 0;
+  uint64_t used_bytes = 0;
+  uint64_t free_bytes = 0;
+  StorageCategoryStats games;
+  StorageCategoryStats music;
+  StorageCategoryStats videos;
+  StorageCategoryStats photos;
+  StorageCategoryStats apps;
+  StorageCategoryStats system;
+  StorageCategoryStats cache;
+  StorageCategoryStats other;
+};
+
+// Scans SD card capacity and per-category disk usage under data_root.
+StorageBreakdown scan_storage_breakdown(const std::string& data_root);
+
+// Formats a byte size into a compact human-readable string (e.g. "1.42 GB", "320.5 MB").
+std::string format_bytes_human(uint64_t bytes);
+
+// Removes all files/subdirectories inside dir_path (keeping dir_path itself) and returns freed bytes.
+uint64_t clear_directory_contents(const std::string& dir_path);
 
 // Applies RGB LED ring settings to /sys/class/led_anim/ on Trimui Smart Pro S (no-op on PC).
 void apply_rgb_leds(const PortalConfig& cfg, const ThemeSpec& active_theme);

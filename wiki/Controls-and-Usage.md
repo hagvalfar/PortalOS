@@ -61,8 +61,9 @@ Both utilities are located under **Game → Apps**:
 
 ---
 
-## 5. Wi-Fi, Bluetooth & OTA Updates
+## 5. Wi-Fi, Bluetooth, Storage Management & OTA Updates
 
 - **Wi-Fi:** Open **Settings → Network / Wi-Fi**, scan for networks, and enter the password using the built-in On-Screen Keyboard. Your IP and MAC address are displayed under **Settings → System Information**.
 - **Bluetooth:** Pair Bluetooth headphones or controllers under **Settings → Bluetooth**.
-- **OTA Updates:** Under **Settings → System Update**, PortalOS checks the latest GitHub Release tag and notifies you when a newer version is available.
+- **Storage Management:** Open **Settings → Storage Management** for a color-coded breakdown of your SD card (PSP Games, Music, Videos, Photos, Apps & Emulators, System & Themes, Cover Cache, Other, and Free Space) with one-click **Rescan**, **Clear Cover Cache**, and **Clear OTA Cache** actions.
+- **In-Place OTA Updates:** Open **Settings → System Update**, check for updates, and select **Download & Install**. PortalOS downloads `PortalOS-TG5050-OTA.tar.gz` (~4 MB), verifies its SHA-256 checksum and archive integrity, applies the update safely with automatic rollback protection, and restarts straight into the new version — preserving all your ROMs, saves, settings, and PPSSPP edition (`1.19.3` or `2.0`).

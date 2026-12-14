@@ -105,4 +105,105 @@ std::string execute_fn_action(PortalConfig& cfg, const ThemeSpec& active_theme, 
   return "";
 }
 
+namespace {
+
+void accumulate_dir(const std::filesystem::path& dir, StorageCategoryStats& out) {
+  namespace fs = std::filesystem;
+  std::error_code ec;
+  if (!fs::exists(dir, ec) || !fs::is_directory(dir, ec)) return;
+  for (const auto& entry :
+       fs::recursive_directory_iterator(dir, fs::directory_options::skip_permission_denied, ec)) {
+    if (ec) {
+      ec.clear();
+      continue;
+    }
+    std::error_code fec;
+    if (entry.is_regular_file(fec) && !fec) {
+      const uint64_t sz = entry.file_size(fec);
+      if (!fec) {
+        out.bytes += sz;
+        out.file_count += 1;
+      }
+    }
+  }
+}
+
+}  // namespace
+
+StorageBreakdown scan_storage_breakdown(const std::string& data_root) {
+  namespace fs = std::filesystem;
+  StorageBreakdown sb;
+  std::error_code ec;
+  const fs::path root(data_root);
+
+  const fs::space_info sp = fs::space(root, ec);
+  if (!ec && sp.capacity > 0) {
+    sb.total_bytes = sp.capacity;
+    sb.free_bytes = sp.available;
+    sb.used_bytes = (sp.capacity >= sp.available) ? (sp.capacity - sp.available) : 0;
+  }
+
+  accumulate_dir(root / "ISO", sb.games);
+  accumulate_dir(root / "Roms", sb.games);
+  accumulate_dir(root / "PSP", sb.games);
+
+  accumulate_dir(root / "Music", sb.music);
+  accumulate_dir(root / "Videos", sb.videos);
+  accumulate_dir(root / "Pictures", sb.photos);
+
+  accumulate_dir(root / "Apps", sb.apps);
+  accumulate_dir(root / "Emus", sb.apps);
+
+  accumulate_dir(root / "PortalOS", sb.system);
+  accumulate_dir(root / "Themes", sb.system);
+  accumulate_dir(root / "trimui", sb.system);
+  accumulate_dir(root / ".config", sb.system);
+  accumulate_dir(root / ".tmp_update", sb.system);
+
+  accumulate_dir(root / "cache", sb.cache);
+
+  const uint64_t known = sb.games.bytes + sb.music.bytes + sb.videos.bytes + sb.photos.bytes +
+                         sb.apps.bytes + sb.system.bytes + sb.cache.bytes;
+  if (sb.used_bytes > known) {
+    sb.other.bytes = sb.used_bytes - known;
+  } else if (sb.total_bytes == 0) {
+    sb.used_bytes = known;
+    sb.total_bytes = known;
+  }
+  return sb;
+}
+
+std::string format_bytes_human(uint64_t bytes) {
+  char buf[32];
+  constexpr double kKB = 1024.0;
+  constexpr double kMB = 1024.0 * 1024.0;
+  constexpr double kGB = 1024.0 * 1024.0 * 1024.0;
+  if (bytes >= static_cast<uint64_t>(kGB)) {
+    std::snprintf(buf, sizeof(buf), "%.2f GB", static_cast<double>(bytes) / kGB);
+  } else if (bytes >= static_cast<uint64_t>(kMB)) {
+    std::snprintf(buf, sizeof(buf), "%.1f MB", static_cast<double>(bytes) / kMB);
+  } else if (bytes >= static_cast<uint64_t>(kKB)) {
+    std::snprintf(buf, sizeof(buf), "%.1f KB", static_cast<double>(bytes) / kKB);
+  } else {
+    std::snprintf(buf, sizeof(buf), "%llu B", static_cast<unsigned long long>(bytes));
+  }
+  return buf;
+}
+
+uint64_t clear_directory_contents(const std::string& dir_path) {
+  namespace fs = std::filesystem;
+  std::error_code ec;
+  const fs::path dir(dir_path);
+  if (!fs::exists(dir, ec) || !fs::is_directory(dir, ec)) return 0;
+
+  StorageCategoryStats before;
+  accumulate_dir(dir, before);
+
+  for (const auto& entry : fs::directory_iterator(dir, ec)) {
+    std::error_code rec;
+    fs::remove_all(entry.path(), rec);
+  }
+  return before.bytes;
+}
+
 }  // namespace portal

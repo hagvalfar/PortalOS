@@ -8,6 +8,7 @@
 #include <vector>
 
 #include "core/config.hpp"
+#include "core/hardware.hpp"
 #include "core/i18n.hpp"
 #include "core/network.hpp"
 #include "media/media_scanner.hpp"
@@ -246,6 +247,22 @@ void test_ota_helpers() {
   assert(sha_url.find("PortalOS-TG5050-OTA.tar.gz.sha256") != std::string::npos);
 }
 
+void test_storage_breakdown(const fs::path& tmp) {
+  const auto sb = portal::scan_storage_breakdown(tmp.string());
+  assert(sb.games.file_count >= 1);
+  assert(sb.games.bytes > 0);
+  assert(sb.music.file_count >= 2);
+  assert(sb.photos.file_count >= 1);
+  assert(sb.videos.file_count >= 1);
+  assert(portal::format_bytes_human(512) == "512 B");
+  assert(portal::format_bytes_human(2048) == "2.0 KB");
+  assert(portal::format_bytes_human(5ULL * 1024 * 1024) == "5.0 MB");
+  assert(portal::format_bytes_human(2ULL * 1024 * 1024 * 1024) == "2.00 GB");
+
+  const uint64_t freed = portal::clear_directory_contents((tmp / "cache").string());
+  assert(freed > 0);
+}
+
 }  // namespace
 
 int main() {
@@ -258,6 +275,7 @@ int main() {
   test_sfo_and_iso_scanner(tmp);
   test_media_and_themes(tmp);
   test_ota_helpers();
+  test_storage_breakdown(tmp);
 
   fs::remove_all(tmp, ec);
   std::cout << "[PortalOS] All core tests passed!\n";

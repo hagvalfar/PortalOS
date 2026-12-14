@@ -129,7 +129,7 @@ const std::array<const char*, 6> kCategoryKeys = {{
     "cat.store",
 }};
 
-const std::array<const char*, 12> kSettingsKeys = {{
+const std::array<const char*, 13> kSettingsKeys = {{
     "set.cfw",
     "set.rgb",
     "set.lang",
@@ -137,6 +137,7 @@ const std::array<const char*, 12> kSettingsKeys = {{
     "set.wifi",
     "set.bt",
     "set.update",
+    "set.storage",
     "set.setup",
     "set.rescan",
     "set.sysinfo",
@@ -144,7 +145,7 @@ const std::array<const char*, 12> kSettingsKeys = {{
     "set.shutdown",
 }};
 
-const std::array<const char*, 12> kSettingsSubKeys = {{
+const std::array<const char*, 13> kSettingsSubKeys = {{
     "set.cfw_sub",
     "set.rgb_sub",
     "set.lang_sub",
@@ -152,6 +153,7 @@ const std::array<const char*, 12> kSettingsSubKeys = {{
     "set.wifi_sub",
     "set.bt_sub",
     "set.update_sub",
+    "set.storage_sub",
     "set.setup_sub",
     "set.rescan_sub",
     "set.sysinfo_sub",
@@ -190,9 +192,29 @@ XmbApp::~XmbApp() {
   free_sfx(sfx_launch_);
   Mix_CloseAudio();
 #endif
+  if (storage_thread_.joinable()) {
+    storage_thread_.join();
+  }
   if (config_dirty_) {
     save_config(config_path_, cfg_);
   }
+}
+
+void XmbApp::start_storage_scan() {
+  if (storage_scanning_.load()) return;
+  if (storage_thread_.joinable()) {
+    storage_thread_.join();
+  }
+  storage_scanning_.store(true);
+  const std::string root = cfg_.data_root;
+  storage_thread_ = std::thread([this, root]() {
+    const StorageBreakdown sb = scan_storage_breakdown(root);
+    {
+      std::lock_guard<std::mutex> lock(storage_mutex_);
+      storage_stats_ = sb;
+    }
+    storage_scanning_.store(false);
+  });
 }
 
 void XmbApp::init() {
@@ -610,10 +632,11 @@ std::string XmbApp::item_icon_path(XmbCategory cat, int idx, bool& is_wide_thumb
       if (idx == 4) return icons + "status_wifi.png";
       if (idx == 5) return icons + "status_bt.png";
       if (idx == 6) return icons + "sub_app_store.png";
-      if (idx == 7) return icons + "sub_app.png";
-      if (idx == 8) return icons + "sub_refresh.png";
-      if (idx == 9) return icons + "sub_info.png";
-      if (idx == 10) return icons + "sub_refresh.png";
+      if (idx == 7) return icons + "sub_info.png";
+      if (idx == 8) return icons + "sub_app.png";
+      if (idx == 9) return icons + "sub_refresh.png";
+      if (idx == 10) return icons + "sub_info.png";
+      if (idx == 11) return icons + "sub_refresh.png";
       return icons + "cat_settings.png";
     case XmbCategory::Photo:
       if (!photos_.empty() && idx < static_cast<int>(photos_.size())) {
@@ -1320,6 +1343,37 @@ XmbUpdateResult XmbApp::update(float dt, const InputState& input) {
     return res;
   }
 
+  if (screen_ == AppScreen::StorageView) {
+    if (input.is_pressed(Action::Cancel)) {
+      play_sfx(sfx_back_);
+      screen_ = AppScreen::MainXmb;
+      return res;
+    }
+    if (input.is_pressed(Action::Left) || input.is_pressed(Action::Up)) {
+      storage_cursor_ = (storage_cursor_ + 2) % 3;
+      play_sfx(sfx_scroll_);
+    }
+    if (input.is_pressed(Action::Right) || input.is_pressed(Action::Down)) {
+      storage_cursor_ = (storage_cursor_ + 1) % 3;
+      play_sfx(sfx_scroll_);
+    }
+    if (input.is_pressed(Action::Confirm) && !storage_scanning_.load()) {
+      play_sfx(sfx_select_);
+      if (storage_cursor_ == 0) {
+        start_storage_scan();
+      } else if (storage_cursor_ == 1) {
+        const uint64_t freed = clear_directory_contents(cfg_.data_root + "/cache");
+        show_toast(std::string(tr(cfg_.language, "stor.freed")) + format_bytes_human(freed));
+        start_storage_scan();
+      } else {
+        const uint64_t freed = clear_directory_contents(cfg_.data_root + "/PortalOS/updates");
+        show_toast(std::string(tr(cfg_.language, "stor.freed")) + format_bytes_human(freed));
+        start_storage_scan();
+      }
+    }
+    return res;
+  }
+
   if (screen_ == AppScreen::SystemInfoView) {
     if (input.is_pressed(Action::Cancel) || input.is_pressed(Action::Confirm)) {
       play_sfx(sfx_back_);
@@ -1615,12 +1669,16 @@ XmbUpdateResult XmbApp::update(float dt, const InputState& input) {
           update_info_ = UpdateInfo{};
           screen_ = AppScreen::UpdateSettingsView;
         } else if (idx == 7) {
+          storage_cursor_ = 0;
+          screen_ = AppScreen::StorageView;
+          start_storage_scan();
+        } else if (idx == 8) {
           init_setup_wizard();
           screen_ = AppScreen::SetupWizard;
-        } else if (idx == 8) {
+        } else if (idx == 9) {
           reload_libraries();
           show_toast(tr(cfg_.language, "toast.refreshed"));
-        } else if (idx == 9) {
+        } else if (idx == 10) {
           sysinfo_ip_ = get_local_ip_address();
           sysinfo_mac_ = get_mac_address();
           wifi_status_ = get_wifi_status_text();
@@ -1636,7 +1694,7 @@ XmbUpdateResult XmbApp::update(float dt, const InputState& input) {
             sysinfo_storage_ = "Unknown";
           }
           screen_ = AppScreen::SystemInfoView;
-        } else if (idx == 10) {
+        } else if (idx == 11) {
           std::ofstream f("/tmp/portal_power_action", std::ios::trunc);
           f << "reboot";
           res.should_quit = true;
@@ -2443,6 +2501,134 @@ void XmbApp::render_active_screen(Renderer& r) {
                            : ""),
                   188.0f, ry + 4.0f, 20, {1.0f, 1.0f, 1.0f, 1.0f});
     }
+    draw_bottom_bar(r, tr(cfg_.language, "help.confirm"), tr(cfg_.language, "help.back"), "",
+                    tr(cfg_.language, "help.sub_right"));
+    return;
+  }
+
+  if (screen_ == AppScreen::StorageView) {
+    StorageBreakdown sb;
+    {
+      std::lock_guard<std::mutex> lock(storage_mutex_);
+      sb = storage_stats_;
+    }
+    const bool scanning = storage_scanning_.load();
+
+    r.draw_rounded_rect(100.0f, 84.0f, 1080.0f, 558.0f, 18.0f, {0.05f, 0.09f, 0.17f, 0.90f});
+    r.draw_rounded_rect_outline(100.0f, 84.0f, 1080.0f, 558.0f, 18.0f, 1.5f,
+                                {0.45f, 0.80f, 1.0f, 0.65f});
+
+    r.draw_text(tr(cfg_.language, "stor.title"), 140.0f, 110.0f, 24, {1.0f, 1.0f, 1.0f, 1.0f});
+
+    if (scanning) {
+      r.draw_text(tr(cfg_.language, "stor.scanning"), 1140.0f, 114.0f, 18,
+                  {0.55f, 0.90f, 1.0f, 0.95f}, false, true);
+    } else if (sb.total_bytes > 0) {
+      const int used_pct =
+          static_cast<int>((static_cast<double>(sb.used_bytes) * 100.0) / sb.total_bytes + 0.5);
+      const std::string summary = format_bytes_human(sb.used_bytes) + " " +
+                                  tr(cfg_.language, "stor.used_of") + " " +
+                                  format_bytes_human(sb.total_bytes) + " (" +
+                                  std::to_string(used_pct) + "%)";
+      r.draw_text(summary, 1140.0f, 114.0f, 18, {0.78f, 0.92f, 1.0f, 0.95f}, false, true);
+    }
+
+    struct Seg {
+      const char* label_key;
+      uint64_t bytes;
+      int files;
+      Color4 color;
+    };
+    const std::array<Seg, 8> segs = {{
+        {"stor.games", sb.games.bytes, sb.games.file_count, {0.18f, 0.86f, 1.00f, 0.96f}},
+        {"stor.music", sb.music.bytes, sb.music.file_count, {0.17f, 0.88f, 0.55f, 0.96f}},
+        {"stor.videos", sb.videos.bytes, sb.videos.file_count, {1.00f, 0.55f, 0.20f, 0.96f}},
+        {"stor.photos", sb.photos.bytes, sb.photos.file_count, {0.92f, 0.30f, 0.84f, 0.96f}},
+        {"stor.apps", sb.apps.bytes, sb.apps.file_count, {0.58f, 0.40f, 1.00f, 0.96f}},
+        {"stor.system", sb.system.bytes, sb.system.file_count, {1.00f, 0.82f, 0.28f, 0.96f}},
+        {"stor.cache", sb.cache.bytes, sb.cache.file_count, {0.98f, 0.36f, 0.44f, 0.96f}},
+        {"stor.other", sb.other.bytes, 0, {0.56f, 0.64f, 0.74f, 0.90f}},
+    }};
+
+    // Segmented Android/PSP-style horizontal storage bar
+    const float bar_x = 140.0f;
+    const float bar_y = 160.0f;
+    const float bar_w = 1000.0f;
+    const float bar_h = 34.0f;
+    r.draw_rounded_rect(bar_x, bar_y, bar_w, bar_h, 10.0f, {0.10f, 0.15f, 0.25f, 0.92f});
+
+    if (sb.total_bytes > 0) {
+      float cur_x = bar_x + 2.0f;
+      const float inner_w = bar_w - 4.0f;
+      const float max_x = bar_x + bar_w - 2.0f;
+      for (const auto& s : segs) {
+        if (s.bytes == 0 || cur_x >= max_x) continue;
+        float w = static_cast<float>((static_cast<double>(s.bytes) / sb.total_bytes) * inner_w);
+        if (w < 4.0f) w = 4.0f;  // Ensure non-empty categories remain visible
+        if (cur_x + w > max_x) w = max_x - cur_x;
+        if (w > 1.0f) {
+          r.draw_rounded_rect(cur_x, bar_y + 2.0f, w, bar_h - 4.0f, 4.0f, s.color);
+          cur_x += w + 2.0f;
+        }
+      }
+    }
+    r.draw_rounded_rect_outline(bar_x, bar_y, bar_w, bar_h, 10.0f, 1.5f,
+                                {0.55f, 0.84f, 1.0f, 0.60f});
+
+    // Free space sub-line right below bar
+    if (sb.total_bytes > 0) {
+      const std::string free_str =
+          std::string(tr(cfg_.language, "stor.free")) + ": " + format_bytes_human(sb.free_bytes);
+      r.draw_text(free_str, bar_x + bar_w, bar_y + 42.0f, 16, {0.68f, 0.86f, 1.0f, 0.85f}, false,
+                  true);
+    }
+
+    // 2-column category breakdown cards (4 left, 4 right)
+    const float grid_y = 232.0f;
+    const float col_w = 486.0f;
+    const float row_h = 74.0f;
+    for (int i = 0; i < static_cast<int>(segs.size()); ++i) {
+      const int col = i / 4;
+      const int row = i % 4;
+      const float cx = 140.0f + col * (col_w + 28.0f);
+      const float cy = grid_y + row * row_h;
+
+      r.draw_rounded_rect(cx, cy, col_w, 60.0f, 12.0f, {0.08f, 0.13f, 0.23f, 0.82f});
+      r.draw_rounded_rect_outline(cx, cy, col_w, 60.0f, 12.0f, 1.0f, {0.42f, 0.72f, 1.0f, 0.25f});
+
+      // Color swatch pill
+      r.draw_rounded_rect(cx + 16.0f, cy + 16.0f, 14.0f, 28.0f, 5.0f, segs[i].color);
+
+      // Category label + optional file count
+      r.draw_text(tr(cfg_.language, segs[i].label_key), cx + 44.0f, cy + 12.0f, 19,
+                  {0.96f, 0.98f, 1.0f, 0.98f});
+      if (segs[i].files > 0) {
+        const std::string ftxt =
+            std::to_string(segs[i].files) + " " + tr(cfg_.language, "stor.files");
+        r.draw_text(ftxt, cx + 44.0f, cy + 36.0f, 14, {0.66f, 0.80f, 0.96f, 0.78f});
+      }
+
+      // Right-aligned size + percentage
+      r.draw_text(format_bytes_human(segs[i].bytes), cx + col_w - 16.0f, cy + 12.0f, 19,
+                  {1.0f, 1.0f, 1.0f, 0.98f}, false, true);
+      if (sb.total_bytes > 0) {
+        char pbuf[16];
+        const double pct = (static_cast<double>(segs[i].bytes) * 100.0) / sb.total_bytes;
+        std::snprintf(pbuf, sizeof(pbuf), "%.1f%%", pct);
+        r.draw_text(pbuf, cx + col_w - 16.0f, cy + 36.0f, 14, {0.66f, 0.80f, 0.96f, 0.78f}, false,
+                    true);
+      }
+    }
+
+    // 3 interactive action buttons along the bottom of the panel
+    const Color4 glow = theme_glow_color(current_theme_, cfg_.monthly_colors, 0.52f);
+    draw_ui_button(r, 310.0f, 566.0f, 300.0f, 44.0f, tr(cfg_.language, "stor.rescan"),
+                   storage_cursor_ == 0, glow);
+    draw_ui_button(r, 640.0f, 566.0f, 300.0f, 44.0f, tr(cfg_.language, "stor.clear_cache"),
+                   storage_cursor_ == 1, glow);
+    draw_ui_button(r, 970.0f, 566.0f, 300.0f, 44.0f, tr(cfg_.language, "stor.clear_ota"),
+                   storage_cursor_ == 2, glow);
+
     draw_bottom_bar(r, tr(cfg_.language, "help.confirm"), tr(cfg_.language, "help.back"), "",
                     tr(cfg_.language, "help.sub_right"));
     return;
