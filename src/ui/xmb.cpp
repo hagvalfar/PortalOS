@@ -2653,9 +2653,18 @@ void XmbApp::render_active_screen(Renderer& r) {
     r.draw_text(tr(cfg_.language, "tstore.title"), 150.0f, 114.0f, 28, {1.0f, 1.0f, 1.0f, 1.0f});
     r.draw_text(tr(cfg_.language, "tstore.hint"), 150.0f, 152.0f, 17, {0.80f, 0.80f, 0.80f, 0.9f});
 
-    for (size_t i = 0; i < store_catalog_.size(); ++i) {
-      const float ry = 200.0f + static_cast<float>(i) * 94.0f;
-      const bool sel = (static_cast<int>(i) == store_cursor_);
+    // Four rows fit in the panel; scroll so the cursor stays visible.
+    const int total = static_cast<int>(store_catalog_.size());
+    constexpr int kMaxVisible = 4;
+    const int win_start = std::clamp(store_cursor_ - kMaxVisible + 1, 0, std::max(0, total - kMaxVisible));
+    const int win_end = std::min(total, win_start + kMaxVisible);
+    if (total > kMaxVisible) {
+      r.draw_text(std::to_string(store_cursor_ + 1) + " / " + std::to_string(total), 1130.0f, 114.0f,
+                  17, {0.80f, 0.80f, 0.80f, 0.9f}, false, true);
+    }
+    for (int i = win_start; i < win_end; ++i) {
+      const float ry = 200.0f + static_cast<float>(i - win_start) * 94.0f;
+      const bool sel = (i == store_cursor_);
       if (sel) {
         r.draw_rounded_rect(142.0f, ry - 6.0f, 996.0f, 82.0f, style::kRadius, style::kFocus);
       }

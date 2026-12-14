@@ -31,6 +31,7 @@ These were found by reading the stock rootfs and binaries. Check any new idea ag
 | MTP | `target/tg5050/usb_mtp.sh`, `target/tg5050/umtprd/`, `scripts/build-umtprd.sh`, `src/ui/xmb.cpp` (`toggle_usb_mtp` / `poll_usb_mtp`) | configfs gadget `g1` with `ffs.mtp`, MS OS descriptors and umtprd. The UI runs the script in the background and reads `/tmp/portal_mtp_result`. The script logs to `PortalOS/usb_mtp.log`. |
 | HTTPS / OTA | `target/tg5050/certs/cacert.pem`, `scripts/update-cacert.sh`, `src/core/network.cpp` | CA bundle, curl error classification and complete OTA package contents. |
 | Clock | `target/tg5050/time_sync.sh`, `runportal.sh` (`setup_time`), `src/ui/xmb.cpp` (`apply_timezone`), `config.timezone` | NTP loop with a watchdog. The zone is applied only once `/mnt/UDISK/portal_clock_utc` exists. |
+| Theme Store | `assets/theme_store/catalog.json`, `src/ui/theme_store.cpp`, `config.theme_store_url` | 12 themes from the PSP monthly colors (primary = 0.42 × color, as the renderer does for monthly mode). The bundled catalog is merged with the online one by id. The online catalog is this repository's `assets/theme_store/catalog.json` on `main`. The store list scrolls 4 rows at a time. |
 | UI | `src/ui/renderer.*`, `src/ui/style.hpp`, `src/ui/xmb.*`, `src/ui/vsh_menu.cpp`, `assets/` | xmb-menu-es-de style. Settings are table-driven (`kSettingsEntries`, `build_settings_rows`). New font M PLUS 1p (OFL). New icons, with sources in `assets-src/icons/`. |
 
 ## Conventions
@@ -53,4 +54,6 @@ These were found by reading the stock rootfs and binaries. Check any new idea ag
 - **The version is still `0.2.1`** (`src/core/network.hpp`). Bump it before the next release, otherwise the updater reports "up to date".
 - **Devices on v0.2.1 cannot fetch updates over the air.** They have no CA bundle, so the new image has to be flashed once.
 - **Why the old synchronous MTP script stalled is still unknown.** If it happens again, `PortalOS/usb_mtp.log` shows the last step reached.
+- **The App Store catalog URL** (`PortalOS-Handheld/PortalOS-Apps`) returns 404; it needs a real catalog or a URL in this repository.
+- **The firmware 6.00 extra XMB colors** are not in the Theme Store yet; no verified RGB values were available.
 - **The FN action "Mute"** is still a stub (`hardware.cpp`). It could use the powerd volume path, for example a command file that powerd reads.

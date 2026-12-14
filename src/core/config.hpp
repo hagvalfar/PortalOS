@@ -83,7 +83,7 @@ struct PortalConfig {
   std::string data_root = "./portal_data";
   std::string assets_root = "./assets";
   std::string theme_store_url =
-      "https://raw.githubusercontent.com/PortalOS-Handheld/PortalOS-Themes/main/catalog.json";
+      "https://raw.githubusercontent.com/hagvalfar/PortalOS/main/assets/theme_store/catalog.json";
   std::string app_store_url =
       "https://raw.githubusercontent.com/PortalOS-Handheld/PortalOS-Apps/main/catalog.json";
   std::string update_repo = "hagvalfar/PortalOS";

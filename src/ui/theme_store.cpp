@@ -353,12 +353,23 @@ std::vector<ThemeSpec> load_theme_store_catalog(const std::string& data_root,
     }
   }
 
+  // The bundled catalog is the base; the online catalog (cached) adds new
+  // themes and updates existing ones by id. Replacing the bundled list
+  // outright would hide themes shipped with a newer PortalOS.
   std::vector<ThemeSpec> catalog;
-  if (fs::exists(cached_catalog)) {
-    catalog = parse_catalog_json_file(cached_catalog.string());
-  }
-  if (catalog.empty() && fs::exists(local_catalog)) {
+  if (fs::exists(local_catalog)) {
     catalog = parse_catalog_json_file(local_catalog.string());
+  }
+  if (fs::exists(cached_catalog)) {
+    for (auto& remote : parse_catalog_json_file(cached_catalog.string())) {
+      auto it = std::find_if(catalog.begin(), catalog.end(),
+                             [&](const ThemeSpec& t) { return t.id == remote.id; });
+      if (it != catalog.end()) {
+        *it = std::move(remote);
+      } else {
+        catalog.push_back(std::move(remote));
+      }
+    }
   }
 
   const auto installed = discover_installed_themes(data_root, assets_root);

@@ -63,6 +63,12 @@ Also:
 - **New 128 px Wi-Fi and Bluetooth icons** in Settings, matching the other icons. Before, they were upscaled status bar icons, blurry and cut off.
 - The theme is now applied at startup.
 
+### Theme Store
+- **12 new themes based on the original PSP system colors**, one per month, from *PSP January Silver* to *PSP December Crimson*. Each keeps its month's color all year round. Background and wave are derived the same way the XMB does for the monthly colors. Only the colors are taken over; no Sony theme graphics.
+- **The store list scrolls.** Before, entries beyond the fourth ran off the panel and the selection was not visible. A position indicator shows how far down you are.
+- **Online catalog.** The catalog URL pointed to a repository that does not exist. It now points to `assets/theme_store/catalog.json` in this repository, so themes added there appear without an OTA update; existing configs are migrated. Online entries now add to the bundled catalog instead of replacing it.
+- Note: the App Store catalog URL (`PortalOS-Handheld/PortalOS-Apps`) also returns 404 and still needs a real catalog.
+
 ### For developers
 - `scripts/build-umtprd.sh` cross-builds uMTP-Responder at a pinned revision.
 - `scripts/update-cacert.sh` refreshes the CA bundle and checks its checksum.

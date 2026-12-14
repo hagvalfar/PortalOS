@@ -7,10 +7,26 @@
       "author": "PortalOS / xmb-menu-es-de",
       "version": "1.1.0",
       "description": "Iconic PSP deep blue wave (#0012BD -> #2FE0FE).",
-      "wave_primary": [0, 18, 189],
-      "wave_secondary": [47, 224, 254],
-      "accent_color": [120, 224, 255],
-      "text_color": [248, 250, 255],
+      "wave_primary": [
+        0,
+        18,
+        189
+      ],
+      "wave_secondary": [
+        47,
+        224,
+        254
+      ],
+      "accent_color": [
+        120,
+        224,
+        255
+      ],
+      "text_color": [
+        248,
+        250,
+        255
+      ],
       "wave_speed": 1.0,
       "url": ""
     },
@@ -20,10 +36,26 @@
       "author": "xmb-menu-es-de",
       "version": "1.0.0",
       "description": "Rich PSP emerald green wave (#083700 -> #0A8908).",
-      "wave_primary": [8, 55, 0],
-      "wave_secondary": [10, 137, 8],
-      "accent_color": [110, 240, 130],
-      "text_color": [242, 255, 244],
+      "wave_primary": [
+        8,
+        55,
+        0
+      ],
+      "wave_secondary": [
+        10,
+        137,
+        8
+      ],
+      "accent_color": [
+        110,
+        240,
+        130
+      ],
+      "text_color": [
+        242,
+        255,
+        244
+      ],
       "wave_speed": 0.95,
       "url": ""
     },
@@ -33,10 +65,26 @@
       "author": "xmb-menu-es-de",
       "version": "1.0.0",
       "description": "Warm copper & sunset orange wave (#B33000 -> #FE8022).",
-      "wave_primary": [179, 48, 0],
-      "wave_secondary": [254, 128, 34],
-      "accent_color": [255, 195, 125],
-      "text_color": [255, 248, 242],
+      "wave_primary": [
+        179,
+        48,
+        0
+      ],
+      "wave_secondary": [
+        254,
+        128,
+        34
+      ],
+      "accent_color": [
+        255,
+        195,
+        125
+      ],
+      "text_color": [
+        255,
+        248,
+        242
+      ],
       "wave_speed": 1.0,
       "url": ""
     },
@@ -46,11 +94,375 @@
       "author": "xmb-menu-es-de",
       "version": "1.0.0",
       "description": "Modern cyan-to-magenta duotone wave (#007096 -> #D800AD).",
-      "wave_primary": [0, 112, 150],
-      "wave_secondary": [216, 0, 173],
-      "accent_color": [255, 140, 235],
-      "text_color": [250, 246, 255],
+      "wave_primary": [
+        0,
+        112,
+        150
+      ],
+      "wave_secondary": [
+        216,
+        0,
+        173
+      ],
+      "accent_color": [
+        255,
+        140,
+        235
+      ],
+      "text_color": [
+        250,
+        246,
+        255
+      ],
       "wave_speed": 1.05,
+      "url": ""
+    },
+    {
+      "id": "psp-january",
+      "name": "PSP January Silver",
+      "author": "PortalOS",
+      "version": "1.0.0",
+      "description": "Original PSP January system color (#CDD7E1), all year round.",
+      "wave_primary": [
+        86,
+        90,
+        94
+      ],
+      "wave_secondary": [
+        205,
+        215,
+        225
+      ],
+      "accent_color": [
+        232,
+        237,
+        242
+      ],
+      "text_color": [
+        248,
+        250,
+        255
+      ],
+      "wave_speed": 1.0,
+      "url": ""
+    },
+    {
+      "id": "psp-february",
+      "name": "PSP February Gold",
+      "author": "PortalOS",
+      "version": "1.0.0",
+      "description": "Original PSP February system color (#E1C341), all year round.",
+      "wave_primary": [
+        94,
+        82,
+        27
+      ],
+      "wave_secondary": [
+        225,
+        195,
+        65
+      ],
+      "accent_color": [
+        242,
+        228,
+        170
+      ],
+      "text_color": [
+        248,
+        250,
+        255
+      ],
+      "wave_speed": 1.0,
+      "url": ""
+    },
+    {
+      "id": "psp-march",
+      "name": "PSP March Spring Green",
+      "author": "PortalOS",
+      "version": "1.0.0",
+      "description": "Original PSP March system color (#73C34B), all year round.",
+      "wave_primary": [
+        48,
+        82,
+        32
+      ],
+      "wave_secondary": [
+        115,
+        195,
+        75
+      ],
+      "accent_color": [
+        192,
+        228,
+        174
+      ],
+      "text_color": [
+        248,
+        250,
+        255
+      ],
+      "wave_speed": 1.0,
+      "url": ""
+    },
+    {
+      "id": "psp-april",
+      "name": "PSP April Blossom Pink",
+      "author": "PortalOS",
+      "version": "1.0.0",
+      "description": "Original PSP April system color (#E182AF), all year round.",
+      "wave_primary": [
+        94,
+        55,
+        74
+      ],
+      "wave_secondary": [
+        225,
+        130,
+        175
+      ],
+      "accent_color": [
+        242,
+        199,
+        219
+      ],
+      "text_color": [
+        248,
+        250,
+        255
+      ],
+      "wave_speed": 1.0,
+      "url": ""
+    },
+    {
+      "id": "psp-may",
+      "name": "PSP May Leaf Green",
+      "author": "PortalOS",
+      "version": "1.0.0",
+      "description": "Original PSP May system color (#2D9146), all year round.",
+      "wave_primary": [
+        19,
+        61,
+        29
+      ],
+      "wave_secondary": [
+        45,
+        145,
+        70
+      ],
+      "accent_color": [
+        160,
+        206,
+        172
+      ],
+      "text_color": [
+        248,
+        250,
+        255
+      ],
+      "wave_speed": 1.0,
+      "url": ""
+    },
+    {
+      "id": "psp-june",
+      "name": "PSP June Lavender",
+      "author": "PortalOS",
+      "version": "1.0.0",
+      "description": "Original PSP June system color (#876EC3), all year round.",
+      "wave_primary": [
+        57,
+        46,
+        82
+      ],
+      "wave_secondary": [
+        135,
+        110,
+        195
+      ],
+      "accent_color": [
+        201,
+        190,
+        228
+      ],
+      "text_color": [
+        248,
+        250,
+        255
+      ],
+      "wave_speed": 1.0,
+      "url": ""
+    },
+    {
+      "id": "psp-july",
+      "name": "PSP July Sky Cyan",
+      "author": "PortalOS",
+      "version": "1.0.0",
+      "description": "Original PSP July system color (#28AAD2), all year round.",
+      "wave_primary": [
+        17,
+        71,
+        88
+      ],
+      "wave_secondary": [
+        40,
+        170,
+        210
+      ],
+      "accent_color": [
+        158,
+        217,
+        235
+      ],
+      "text_color": [
+        248,
+        250,
+        255
+      ],
+      "wave_speed": 1.0,
+      "url": ""
+    },
+    {
+      "id": "psp-august",
+      "name": "PSP August Ocean Blue",
+      "author": "PortalOS",
+      "version": "1.0.0",
+      "description": "Original PSP August system color (#1955C3), all year round.",
+      "wave_primary": [
+        10,
+        36,
+        82
+      ],
+      "wave_secondary": [
+        25,
+        85,
+        195
+      ],
+      "accent_color": [
+        152,
+        178,
+        228
+      ],
+      "text_color": [
+        248,
+        250,
+        255
+      ],
+      "wave_speed": 1.0,
+      "url": ""
+    },
+    {
+      "id": "psp-september",
+      "name": "PSP September Violet",
+      "author": "PortalOS",
+      "version": "1.0.0",
+      "description": "Original PSP September system color (#8737AF), all year round.",
+      "wave_primary": [
+        57,
+        23,
+        74
+      ],
+      "wave_secondary": [
+        135,
+        55,
+        175
+      ],
+      "accent_color": [
+        201,
+        165,
+        219
+      ],
+      "text_color": [
+        248,
+        250,
+        255
+      ],
+      "wave_speed": 1.0,
+      "url": ""
+    },
+    {
+      "id": "psp-october",
+      "name": "PSP October Amber",
+      "author": "PortalOS",
+      "version": "1.0.0",
+      "description": "Original PSP October system color (#DC872D), all year round.",
+      "wave_primary": [
+        92,
+        57,
+        19
+      ],
+      "wave_secondary": [
+        220,
+        135,
+        45
+      ],
+      "accent_color": [
+        239,
+        201,
+        160
+      ],
+      "text_color": [
+        248,
+        250,
+        255
+      ],
+      "wave_speed": 1.0,
+      "url": ""
+    },
+    {
+      "id": "psp-november",
+      "name": "PSP November Chestnut",
+      "author": "PortalOS",
+      "version": "1.0.0",
+      "description": "Original PSP November system color (#8C5F37), all year round.",
+      "wave_primary": [
+        59,
+        40,
+        23
+      ],
+      "wave_secondary": [
+        140,
+        95,
+        55
+      ],
+      "accent_color": [
+        203,
+        183,
+        165
+      ],
+      "text_color": [
+        248,
+        250,
+        255
+      ],
+      "wave_speed": 1.0,
+      "url": ""
+    },
+    {
+      "id": "psp-december",
+      "name": "PSP December Crimson",
+      "author": "PortalOS",
+      "version": "1.0.0",
+      "description": "Original PSP December system color (#CD2D2D), all year round.",
+      "wave_primary": [
+        86,
+        19,
+        19
+      ],
+      "wave_secondary": [
+        205,
+        45,
+        45
+      ],
+      "accent_color": [
+        232,
+        160,
+        160
+      ],
+      "text_color": [
+        248,
+        250,
+        255
+      ],
+      "wave_speed": 1.0,
       "url": ""
     }
   ]
