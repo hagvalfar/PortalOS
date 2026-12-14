@@ -114,15 +114,17 @@ PORTAL_PPSSPP_DIR=build/tg5050-ppsspp2 ./scripts/build-sd-image.sh
 
 ## Roadmap
 
-Many early milestones (in-place GitHub OTA updates with CA bundle, working SD auto-resize, audio/volume/in-game OSD, USB MTP, NTP clock, Storage Management, and 12 PSP themes) have shipped in `v0.42`–`v0.42.1`. Upcoming goals (see the full [Roadmap in the Wiki](https://github.com/hagvalfar/PortalOS/wiki/Roadmap)):
+PortalOS focuses on **Trimui handhelds**: the Smart Pro S (`TG5050`) now, the Smart Pro (`TG5040`) next. See the full [Roadmap in the Wiki](https://github.com/hagvalfar/PortalOS/wiki/Roadmap).
 
-- **Bug Fixes & Hardware Verification (`TG5050`):** Confirming all `v0.42.1` hardware features on device (in-game OSD, volume/headphones, background MTP, NTP sync, live OTA) and tuning PPSSPP 2.0 (SDL3).
-- **More Languages (i18n):** Expanding beyond English and German (Spanish, French, Italian, Portuguese, Polish, Japanese, Chinese, etc.).
-- **Quality of Life & CFW Features:** Quick-brightness hotkeys (`START + Vol+/-`), Favorites / Recently Played & playtime tracking, Auto-Sleep/Deep-Sleep timers, In-Game Screenshots, Quick Resume, PSP Saved Data Utility, Per-Game Options (`X`), RetroAchievements sync into `ppsspp.ini`, external Bluetooth controllers, ambient XMB BGM themes, and `.cso`/`.chd` metadata extraction.
-- **New 16:9 ARM Linux Handheld Ports:**
-  - **Flagship `v1.0` Milestone:** **Anbernic RG Vita Pro (`RK3576`, 5.5" 1080p 16:9, official 64-bit Linux SD boot, 3×–4× PSP)**.
-  - **Tier 1 (Primary):** **Trimui Smart Pro (`TG5040`)**, **Powkiddy X55** & **RGB10 Max 3 (`RK3566`)**, and **Powkiddy RGB10 Max 3 Pro (`A311D`)**.
-  - **Tier 2 (Long-Term Linux Dual-Boot):** **Retroid Pocket 5 (`SD865`)** and **AYN Odin 2 / Odin 2 Mini (`SD8 Gen 2`)** via ROCKNIX Linux SD boot.
+**`v1.0` goal: a reliable everyday system on both Trimui Smart Pro models.** Both devices fully supported and verified, automatically built and tested releases with full rollback, everyday comfort features, community-ready translations.
+
+- **`v0.43.x` — Fixes:** OTA gzip fix (one manual install from `v0.42`–`v0.43`), speaker/headphone switching.
+- **`v0.44` — Release pipeline:** CI builds and tests every OTA package and SD image, device ID in packages, full rollback.
+- **`v0.5` — Everyday comfort:** recently played, favorites, playtime, auto-sleep, brightness hotkeys, `.cso` metadata, translations in files.
+- **`v0.6` — `TG5040` port:** shared device layer, own images and OTA packages, PPSSPP tuning.
+- **`v0.7`–`v0.9` — Polish and beta:** quick resume, per-game options, saved data utility, more languages, public beta.
+
+Devices other than Trimui (Anbernic, Powkiddy, Retroid, AYN) are optional ideas for after `v1.0`.
 
 ---
 
