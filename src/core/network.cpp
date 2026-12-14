@@ -576,13 +576,16 @@ bool download_and_stage_update(const UpdateInfo& info,
     }
   }
 
-  // Verify tar.gz archive integrity and confirm it contains the PortalOS binary
-  const std::string verify_cmd = "tar -tzf " + shell_quote(tmp_pkg.string()) +
-                                 " 2>/dev/null | grep -q 'PortalOS/bin/portal-xmb'";
+  // Verify tar.gz archive integrity and confirm it contains the PortalOS binary.
+  // The stock busybox tar has no -z option, so decompress with gzip and pipe.
+  const std::string q = shell_quote(tmp_pkg.string());
+  const std::string verify_cmd = "gzip -t " + q + " 2>" + kCurlErr + " && gzip -dc " + q +
+                                 " 2>/dev/null | tar -tf - 2>/dev/null | grep -q 'PortalOS/bin/portal-xmb'";
   if (std::system(verify_cmd.c_str()) != 0) {
+    ota_log("  gzip: " + read_curl_err());
     fs::remove(tmp_pkg, ec);
     out_msg = "Invalid OTA package archive";
-    ota_log("  -> Invalid OTA package archive");
+    ota_log("  -> Invalid OTA package archive (gzip test or listing failed, or no PortalOS/bin/portal-xmb)");
     return false;
   }
 

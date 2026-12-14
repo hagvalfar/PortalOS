@@ -160,7 +160,9 @@ apply_pending_ota() {
   cp "${PORTAL_DIR}/runportal.sh" "${PORTAL_DIR}/runportal.sh.bak" 2>/dev/null || true
   killall -9 portal-powerd 2>/dev/null || true
 
-  if tar -xzf "${OTA_PKG}" -C "${SDCARD}"; then
+  # The stock busybox tar has no -z option: decompress with gzip and pipe.
+  if gzip -t "${OTA_PKG}" 2>>"${PORTAL_DIR}/ota.log" && \
+     gzip -dc "${OTA_PKG}" | tar -xf - -C "${SDCARD}" 2>>"${PORTAL_DIR}/ota.log"; then
     chmod +x "${PORTAL_DIR}/bin/portal-xmb" "${PORTAL_DIR}/bin/portal-powerd" \
              "${PORTAL_DIR}/runportal.sh" "${PORTAL_DIR}/launch_ppsspp.sh" \
              "${PORTAL_DIR}/expand_sdcard.sh" "${PORTAL_DIR}/install_bootlogo.sh" \
