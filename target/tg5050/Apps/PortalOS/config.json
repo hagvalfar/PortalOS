@@ -1,5 +1,6 @@
 {
   "label": "PortalOS",
   "icon": "../../PortalOS/assets/icons/cat_game.png",
+  "launch": "launch.sh",
   "description": "Launch PortalOS PSP XMB Frontend"
 }
