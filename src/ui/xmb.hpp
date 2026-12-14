@@ -65,6 +65,7 @@ class XmbApp {
 
   void init();
   void set_input_manager(InputManager* mgr) { input_mgr_ = mgr; }
+  void set_resize_ui_mode(bool enabled) { resize_ui_mode_ = enabled; }
   XmbUpdateResult update(float dt, const InputState& input);
   void render(Renderer& r);
 
@@ -167,6 +168,13 @@ class XmbApp {
 
   bool home_confirm_open_ = false;
   int home_confirm_cursor_ = 0;
+
+  bool resize_ui_mode_ = false;
+  float resize_progress_ = 0.05f;
+  float resize_target_progress_ = 0.05f;
+  float resize_poll_timer_ = 0.0f;
+  float resize_done_timer_ = -1.0f;
+  std::string resize_status_text_;
 
   void reload_libraries();
   void start_background_scraper();

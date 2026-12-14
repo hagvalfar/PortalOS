@@ -196,6 +196,18 @@ XmbApp::~XmbApp() {
 }
 
 void XmbApp::init() {
+  if (resize_ui_mode_) {
+    installed_themes_ = discover_installed_themes(cfg_.data_root, cfg_.assets_root);
+    apply_active_theme();
+    screen_ = AppScreen::ExpandingSdView;
+    state_timer_ = 0.0f;
+    resize_progress_ = 0.05f;
+    resize_target_progress_ = 0.05f;
+    resize_poll_timer_ = 0.0f;
+    resize_done_timer_ = -1.0f;
+    resize_status_text_ = tr(cfg_.language, "sd.preparing");
+    return;
+  }
 #ifdef PORTAL_HAS_SDL_MIXER
   Mix_OpenAudio(44100, MIX_DEFAULT_FORMAT, 2, 2048);
   sfx_scroll_ = Mix_LoadWAV((cfg_.assets_root + "/sounds/scroll.wav").c_str());
@@ -855,9 +867,58 @@ XmbUpdateResult XmbApp::update(float dt, const InputState& input) {
 
   if (screen_ == AppScreen::ExpandingSdView) {
     state_timer_ += dt;
-    if (state_timer_ >= 0.45f) {
-      std::ofstream f("/tmp/portal_power_action", std::ios::trunc);
-      f << "expand_sd";
+    if (!resize_ui_mode_) {
+      if (state_timer_ >= 0.35f) {
+        std::ofstream f("/tmp/portal_power_action", std::ios::trunc);
+        f << "expand_sd";
+        res.should_quit = true;
+      }
+      return res;
+    }
+
+    resize_poll_timer_ += dt;
+    if (resize_poll_timer_ >= 0.15f) {
+      resize_poll_timer_ = 0.0f;
+      std::ifstream pf("/tmp/portal_sd_progress");
+      std::string line;
+      if (std::getline(pf, line) && !line.empty()) {
+        const auto sep = line.find('|');
+        if (sep != std::string::npos) {
+          try {
+            const int pct = std::stoi(line.substr(0, sep));
+            resize_target_progress_ = std::max(
+                resize_target_progress_, std::clamp(static_cast<float>(pct) / 100.0f, 0.05f, 1.0f));
+          } catch (...) {
+          }
+          const std::string msg = line.substr(sep + 1);
+          if (!msg.empty()) resize_status_text_ = msg;
+        }
+      }
+      if (resize_done_timer_ < 0.0f && std::filesystem::exists("/tmp/portal_sd_done")) {
+        resize_target_progress_ = 1.0f;
+        resize_done_timer_ = 0.0f;
+        if (resize_status_text_.empty()) {
+          resize_status_text_ = tr(cfg_.language, "sd.complete");
+        }
+      }
+    }
+
+    if (resize_done_timer_ < 0.0f) {
+      // Gently creep forward while waiting between milestones so bar visibly moves
+      if (resize_progress_ < resize_target_progress_) {
+        resize_progress_ = std::min(resize_target_progress_, resize_progress_ + dt * 0.35f);
+      } else if (resize_progress_ < 0.88f) {
+        resize_progress_ = std::min(0.88f, resize_progress_ + dt * 0.008f);
+      }
+    } else {
+      resize_done_timer_ += dt;
+      resize_progress_ = std::min(1.0f, resize_progress_ + dt * 1.2f);
+      if (resize_done_timer_ >= 2.5f && state_timer_ >= 10.0f) {
+        res.should_quit = true;
+      }
+    }
+
+    if (state_timer_ >= 260.0f) {
       res.should_quit = true;
     }
     return res;
@@ -2046,13 +2107,47 @@ void XmbApp::render_active_screen(Renderer& r) {
   }
 
   if (screen_ == AppScreen::ExpandingSdView) {
-    r.draw_rounded_rect(220.0f, 240.0f, 840.0f, 200.0f, 18.0f, {0.05f, 0.09f, 0.18f, 0.92f});
-    r.draw_rounded_rect_outline(220.0f, 240.0f, 840.0f, 200.0f, 18.0f, 1.8f,
+    r.draw_rounded_rect(180.0f, 180.0f, 920.0f, 340.0f, 18.0f, {0.05f, 0.09f, 0.18f, 0.92f});
+    r.draw_rounded_rect_outline(180.0f, 180.0f, 920.0f, 340.0f, 18.0f, 1.8f,
                                 {0.45f, 0.82f, 1.0f, 0.80f});
-    r.draw_text(tr(cfg_.language, "sd.expanding_title"), Renderer::kWidth * 0.5f, 292.0f, 26,
+    r.draw_text(tr(cfg_.language, "sd.expanding_title"), Renderer::kWidth * 0.5f, 214.0f, 28,
                 {1.0f, 1.0f, 1.0f, 1.0f}, true);
-    r.draw_text(fit_text(r, tr(cfg_.language, "sd.expanding_desc"), 18, 760.0f),
-                Renderer::kWidth * 0.5f, 352.0f, 18, {0.75f, 0.90f, 1.0f, 0.92f}, true);
+    r.draw_text(fit_text(r, tr(cfg_.language, "sd.expanding_desc"), 17, 840.0f),
+                Renderer::kWidth * 0.5f, 256.0f, 17, {0.75f, 0.90f, 1.0f, 0.92f}, true);
+
+    const float bar_x = 240.0f;
+    const float bar_y = 328.0f;
+    const float bar_w = 800.0f;
+    const float bar_h = 28.0f;
+    const float pct = std::clamp(resize_progress_, 0.02f, 1.0f);
+    const std::string status_lbl =
+        resize_status_text_.empty() ? tr(cfg_.language, "sd.preparing") : resize_status_text_;
+    r.draw_text(fit_text(r, status_lbl, 18, 680.0f), bar_x, bar_y - 32.0f, 18,
+                {0.92f, 0.96f, 1.0f, 0.95f});
+    r.draw_text(std::to_string(static_cast<int>(pct * 100.0f + 0.5f)) + "%", bar_x + bar_w,
+                bar_y - 32.0f, 18, {0.70f, 0.92f, 1.0f, 0.98f}, false, true);
+
+    r.draw_rounded_rect(bar_x, bar_y, bar_w, bar_h, 14.0f, {0.03f, 0.06f, 0.12f, 0.95f});
+    r.draw_rounded_rect_outline(bar_x, bar_y, bar_w, bar_h, 14.0f, 1.5f,
+                                {0.42f, 0.78f, 1.0f, 0.68f});
+    const float fill_w = std::max(28.0f, bar_w * pct);
+    const Color4 fill_col = theme_glow_color(current_theme_, cfg_.monthly_colors, 0.92f);
+    r.draw_rounded_rect(bar_x, bar_y, fill_w, bar_h, 14.0f, fill_col);
+
+    if (resize_done_timer_ < 0.0f && fill_w > 60.0f) {
+      const float phase = std::fmod(time_sec_ * 0.65f, 1.0f);
+      const float shim_x = bar_x + phase * std::max(0.0f, fill_w - 60.0f);
+      r.draw_rounded_rect(shim_x, bar_y + 3.0f, 56.0f, bar_h - 6.0f, 11.0f,
+                          {1.0f, 1.0f, 1.0f, 0.35f});
+    }
+
+    const int secs = static_cast<int>(state_timer_);
+    char tbuf[32];
+    std::snprintf(tbuf, sizeof(tbuf), "%02d:%02d", secs / 60, secs % 60);
+    r.draw_text(std::string(tr(cfg_.language, "sd.elapsed")) + tbuf, bar_x, bar_y + 46.0f, 17,
+                {0.72f, 0.88f, 1.0f, 0.90f});
+    r.draw_text(tr(cfg_.language, "sd.wait"), bar_x + bar_w, bar_y + 46.0f, 17,
+                {1.0f, 0.85f, 0.55f, 0.95f}, false, true);
     return;
   }
 

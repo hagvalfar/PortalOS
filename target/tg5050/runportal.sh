@@ -97,11 +97,36 @@ while true; do
     ACTION="$(cat "${POWER_FLAG}")"
     rm -f "${POWER_FLAG}"
     if [ "${ACTION}" = "expand_sd" ]; then
+      rm -rf /tmp/portal_resize_ui /tmp/portal_sd_progress /tmp/portal_sd_done
+      mkdir -p /tmp/portal_resize_ui/assets/fonts /tmp/portal_resize_ui/PortalOS
+      cp "${BIN}" /tmp/portal_resize_ui/portal-xmb
+      chmod +x /tmp/portal_resize_ui/portal-xmb
+      cp "${ASSETS}/fonts/PortalSans.otf" /tmp/portal_resize_ui/assets/fonts/ 2>/dev/null || true
+      cp "${PORTAL_DIR}/portal.conf" /tmp/portal_resize_ui/PortalOS/portal.conf 2>/dev/null || true
+      cp "${PORTAL_DIR}/expand_sdcard.sh" /tmp/portal_expand_sdcard.sh 2>/dev/null || true
+      chmod +x /tmp/portal_expand_sdcard.sh 2>/dev/null || true
+      if [ -f "${PORTAL_DIR}/bin/fatresize" ]; then
+        cp "${PORTAL_DIR}/bin/fatresize" /tmp/fatresize
+        chmod +x /tmp/fatresize
+      fi
+
       exec >/tmp/portal_boot.log 2>&1
       cd /tmp
-      if [ -f "${PORTAL_DIR}/expand_sdcard.sh" ]; then
-        sh "${PORTAL_DIR}/expand_sdcard.sh" || true
+      printf '5|Preparing SD card resize...\n' > /tmp/portal_sd_progress
+      LD_LIBRARY_PATH="/usr/trimui/lib:/lib:/usr/lib" \
+        /tmp/portal_resize_ui/portal-xmb \
+        --data-root /tmp/portal_resize_ui \
+        --assets /tmp/portal_resize_ui/assets \
+        --fullscreen --resize-ui >/tmp/portal_resize_ui.log 2>&1 &
+      UI_PID=$!
+
+      if [ -f /tmp/portal_expand_sdcard.sh ]; then
+        PORTAL_EXPAND_IN_TMP=1 sh /tmp/portal_expand_sdcard.sh || true
       fi
+      touch /tmp/portal_sd_done
+      wait "${UI_PID}" 2>/dev/null || true
+      rm -rf /tmp/portal_resize_ui /tmp/portal_sd_progress /tmp/portal_sd_done
+
       exec >> "${PORTAL_DIR}/portal.log" 2>&1
       EXTRA_ARGS="--skip-coldboot"
       continue

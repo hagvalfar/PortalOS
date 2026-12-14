@@ -12,6 +12,7 @@ int main(int argc, char* argv[]) {
   portal::PortalConfig cfg;
   bool fullscreen = false;
   bool skip_coldboot_override = false;
+  bool resize_ui = false;
 #ifdef PORTAL_TARGET_TG5050
   fullscreen = true;
   cfg.data_root = "/mnt/SDCARD";
@@ -25,6 +26,7 @@ int main(int argc, char* argv[]) {
     else if (arg == "--fullscreen") fullscreen = true;
     else if (arg == "--windowed") fullscreen = false;
     else if (arg == "--skip-coldboot") skip_coldboot_override = true;
+    else if (arg == "--resize-ui") resize_ui = true;
   }
 
   const std::string config_path = cfg.data_root + "/PortalOS/portal.conf";
@@ -80,6 +82,7 @@ int main(int argc, char* argv[]) {
 
   portal::XmbApp app(cfg, config_path);
   app.set_input_manager(&input_mgr);
+  if (resize_ui) app.set_resize_ui_mode(true);
   app.init();
 
   Uint64 prev_ticks = SDL_GetPerformanceCounter();
