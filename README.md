@@ -21,13 +21,15 @@ Designed to turn the Trimui Smart Pro S into a sleek, dedicated modern PSP & med
   - Smooth anti-aliased icons, `FOT-NewRodin` typography, procedural GLSL flowing ribbon waves, and classic XMB navigation sounds.
   - PSP-inspired **Coldboot** and **Gameboot** animations plus a custom `1280×720` `bootlogo.bmp`.
   - Clean 6-category layout: **Settings**, **Photo**, **Music**, **Video**, **Game**, and **Store** (with zero legacy PSN/UMD clutter).
-- **Dedicated PSP Gaming (Standalone PPSSPP + Vulkan):**
+- **Dedicated PSP Gaming — Two Official Editions (`PPSSPP 1.19.3` & `PPSSPP 2.0`):**
+  - **PPSSPP 1.19.3 Edition:** Uses Trimui's stock Vulkan/OpenGL ES build (`SDL2`).
+  - **PPSSPP 2.0 Edition:** Uses a custom cross-compiled **PPSSPP v2.0** binary with static **SDL3 + SDL3_ttf** (KMSDRM/Mali-G57 Vulkan & OpenGL ES).
   - Scans `/ISO` (`.iso`, `.cso`, `.chd`) and `/PSP/GAME` (`EBOOT.PBP`).
   - Reads `PARAM.SFO`, `ICON0.PNG`, and `PIC1.PNG` (fullscreen game backgrounds) directly from ISO9660 images.
-  - **Automatic Background Boxart Scraper:** Fetches missing covers from Libretro Thumbnails in the background without blocking the UI.
-  - **In-Game Home & Menu Buttons:** Mapped in PPSSPP (`controls.ini`) to open the Pause / Exit menu so you can cleanly quit back to the XMB.
-  - **Bottom Navigation Bar & Home Confirmation:** Consistent button-hint bar across every screen (adapting to `swap_xo`), plus a `HOME` button confirmation popup (`OK` / `Cancel`) and `MENU` / `SELECT` VSH Menu shortcut.
-  - **Built-in Input Tester & Button Remapper:** Located under **Game → Apps** (`Input Tester` for live testing all buttons, sticks, triggers, and raw SDL IDs; `Button Remapper` for persistent custom button mapping in `/PortalOS/keyremap.conf`).
+  - **Automatic Language Sync & Background Boxart Scraper:** Syncs PortalOS's language (`English` / `German`) into `ppsspp.ini` on launch and fetches missing covers from Libretro Thumbnails in the background without blocking the UI.
+  - **In-Game Home & Menu Buttons:** Mapped in PPSSPP (`controls.ini`) to open the Pause / Exit menu (`--pause-menu-exit`) with fast return back to the XMB.
+  - **Bottom Navigation Bar & Home Confirmation:** Consistent button-hint bar across every screen (matching the Trimui Smart Pro S `A / B / X / Y` layout or optional PlayStation icons `✕ / ○ / △ / □`), plus a `HOME` confirmation popup (`OK` / `Cancel`) and `MENU` / `SELECT` VSH Menu shortcut.
+  - **Built-in Input Tester & Button Remapper:** Located under **Game → Apps** (`Input Tester` for live testing all buttons, dual analog sticks, triggers, and raw SDL IDs; `Button Remapper` for persistent custom button mapping in `/PortalOS/keyremap.conf`).
 - **Direct Boot, Standby & Power Management:**
   - Boots directly into PortalOS via `.tmp_update/updater` (and can also be launched from Stock OS → Apps → PortalOS).
   - **Power-Button Standby (`portal-powerd`):** Short press blanks the display and enters `/sys/power/state` suspend (works in both XMB and PPSSPP); long press (≥ 2.5s) powers off cleanly.
@@ -61,12 +63,24 @@ Designed to turn the Trimui Smart Pro S into a sleek, dedicated modern PSP & med
 - **Device & SD Image Setup:** [docs/TSPS_SETUP.md](docs/TSPS_SETUP.md)
 - **Creating Themes & App Store Packages:** [docs/THEMES_AND_APPS.md](docs/THEMES_AND_APPS.md)
 
-To cross-compile and build a flashable FAT32 SD image (`dist/PortalOS-TG5050-SD.img`):
+### Pre-Built Releases (Recommended)
+
+Download either edition from [GitHub Releases](https://github.com/hagvalfar/PortalOS/releases):
+- **`PortalOS-v0.2.0-TG5050-PPSSPP-1.19.3.img.xz`** — Stable Stock PPSSPP 1.19.3 edition
+- **`PortalOS-v0.2.0-TG5050-PPSSPP-2.0.img.xz`** — Modern PPSSPP 2.0 (SDL3) edition
+
+Flash the `.img.xz` file directly with **balenaEtcher** (no manual decompression required). On Linux, unplug and re-plug the SD card after flashing so your desktop automounter mounts the FAT32 partition with user write access without `sudo`. On first boot, complete the Setup Wizard and PortalOS will automatically expand the FAT32 partition to 100% of your SD card.
+
+### Building SD Images from Source
 
 ```bash
 ./scripts/setup-cross-ubuntu.sh
 newgrp docker
-./scripts/build-sd-image.sh
-```
 
-Flash `dist/PortalOS-TG5050-SD.img` with **balenaEtcher** (on Linux, unplug and re-plug the SD card after flashing so your desktop automounter mounts the FAT32 partition with user write access without `sudo`).
+# 1) Build PPSSPP 1.19.3 SD image -> dist/PortalOS-TG5050-PPSSPP-1.19.3-SD.img
+./scripts/build-sd-image.sh
+
+# 2) Cross-compile PPSSPP v2.0 (SDL3) and build PPSSPP 2.0 SD image -> dist/PortalOS-TG5050-PPSSPP-2.0-SD.img
+./scripts/build-ppsspp2-tg5050.sh
+PORTAL_PPSSPP_DIR=build/tg5050-ppsspp2 ./scripts/build-sd-image.sh
+```

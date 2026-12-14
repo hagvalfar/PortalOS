@@ -3,7 +3,12 @@ set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 SD_STAGE="${ROOT_DIR}/dist/PortalOS-SD"
-OUT_IMG="${PORTAL_OUT_IMG:-${ROOT_DIR}/dist/PortalOS-TG5050-SD.img}"
+if [[ -n "${PORTAL_PPSSPP_DIR:-}" ]]; then
+  DEFAULT_IMG="${ROOT_DIR}/dist/PortalOS-TG5050-PPSSPP-2.0-SD.img"
+else
+  DEFAULT_IMG="${ROOT_DIR}/dist/PortalOS-TG5050-PPSSPP-1.19.3-SD.img"
+fi
+OUT_IMG="${PORTAL_OUT_IMG:-${DEFAULT_IMG}}"
 STOCK_BASE="${ROOT_DIR}/vendor/tsps-stock/trimui_smartpro_S_tg5050_sd_base_20251222.7z"
 TG_BIN="${ROOT_DIR}/build/tg5050/portal-xmb"
 

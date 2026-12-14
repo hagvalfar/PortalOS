@@ -1724,7 +1724,7 @@ void XmbApp::draw_bottom_bar(Renderer& r, const std::string& ok_label, const std
   }
 
   if (!tri_label.empty()) {
-    draw_btn_glyph(x, "Y", "btn_triangle.png", {0.72f, 0.54f, 0.16f, 0.92f});
+    draw_btn_glyph(x, "X", "btn_triangle.png", {0.72f, 0.54f, 0.16f, 0.92f});
     r.draw_text(tri_label, x + 28.0f, Renderer::kHeight - 34.0f, 17,
                 {0.92f, 0.96f, 1.0f, 0.88f});
   }
@@ -2001,17 +2001,11 @@ void XmbApp::render_active_screen(Renderer& r) {
     draw_pad_box(264.0f, 252.0f, 54.0f, 48.0f, "RT", last_input_.is_held(Action::Right));
 
     // Right Face Buttons (TSPS Nintendo-style diamond: North=X, West=Y, East=A, South=B)
-#ifdef PORTAL_TARGET_TG5050
-    const bool north_held = last_input_.is_held(Action::Options) ||
-                            last_input_.raw_btn_held[SDL_CONTROLLER_BUTTON_X];
-    const bool west_held = last_input_.is_held(Action::Square) ||
-                           last_input_.raw_btn_held[SDL_CONTROLLER_BUTTON_Y];
-#else
+    // SDL uses Xbox positional IDs: North=Y(3), West=X(2), East=B(1), South=A(0)
     const bool north_held = last_input_.is_held(Action::Options) ||
                             last_input_.raw_btn_held[SDL_CONTROLLER_BUTTON_Y];
     const bool west_held = last_input_.is_held(Action::Square) ||
                            last_input_.raw_btn_held[SDL_CONTROLLER_BUTTON_X];
-#endif
     const bool east_held = last_input_.raw_btn_held[SDL_CONTROLLER_BUTTON_B] ||
                            (!cfg_.swap_xo && last_input_.is_held(Action::Confirm));
     const bool south_held = last_input_.raw_btn_held[SDL_CONTROLLER_BUTTON_A] ||
@@ -2083,8 +2077,8 @@ void XmbApp::render_active_screen(Renderer& r) {
     static constexpr std::array<RemapRow, 10> kRows = {{
         {"Confirm (OK)", Action::Confirm},
         {"Cancel (Back)", Action::Cancel},
-        {"Options (Triangle / Y)", Action::Options},
-        {"Square (X)", Action::Square},
+        {"Options (X / Triangle)", Action::Options},
+        {"Square (Y)", Action::Square},
         {"L1 Shoulder", Action::L1},
         {"R1 Shoulder", Action::R1},
         {"VSH Menu (Select)", Action::VshMenu},
