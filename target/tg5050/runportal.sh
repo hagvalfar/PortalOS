@@ -97,23 +97,25 @@ while true; do
   if [ -f "${POWER_FLAG}" ]; then
     ACTION="$(cat "${POWER_FLAG}")"
     rm -f "${POWER_FLAG}"
+    cd /tmp
+    killall -9 portal-powerd trimui_inputd wpa_supplicant udhcpc 2>/dev/null || true
+    swapoff /dev/zram0 2>/dev/null || true
+    sync
+    umount -r "${SDCARD}" 2>/dev/null || true
     case "${ACTION}" in
       reboot)
-        cd /tmp
-        killall -9 portal-powerd trimui_inputd wpa_supplicant udhcpc 2>/dev/null || true
-        swapoff /dev/zram0 2>/dev/null || true
-        sync
-        umount -r "${SDCARD}" 2>/dev/null || true
-        reboot -f 2>/dev/null || reboot
+        reboot 2>/dev/null || true
+        sleep 5
+        reboot -f 2>/dev/null || true
         exit 0
         ;;
       shutdown)
-        cd /tmp
-        killall -9 portal-powerd trimui_inputd wpa_supplicant udhcpc 2>/dev/null || true
-        swapoff /dev/zram0 2>/dev/null || true
-        sync
-        umount -r "${SDCARD}" 2>/dev/null || true
-        poweroff -f 2>/dev/null || poweroff
+        for led in /sys/class/led_anim/max_scale /sys/class/leds/*/brightness /sys/class/backlight/*/brightness; do
+          [ -w "${led}" ] && echo 0 > "${led}" 2>/dev/null || true
+        done
+        poweroff 2>/dev/null || true
+        sleep 6
+        poweroff -f 2>/dev/null || echo o > /proc/sysrq-trigger 2>/dev/null || true
         exit 0
         ;;
     esac

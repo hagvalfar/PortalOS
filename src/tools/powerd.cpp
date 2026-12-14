@@ -126,8 +126,10 @@ void enter_standby(const std::vector<int>& fds) {
 }
 
 void trigger_poweroff() {
+  blank_backlights();
+  write_str("/sys/class/led_anim/max_scale", "0");
   sync();
-  const int rc = std::system("poweroff -f >/dev/null 2>&1 || poweroff >/dev/null 2>&1");
+  const int rc = std::system("poweroff >/dev/null 2>&1 || poweroff -f >/dev/null 2>&1");
   (void)rc;
 }
 
