@@ -1,6 +1,6 @@
 # Theme Creation Guide
 
-PortalOS features a procedural GLSL XMB wave engine and theme-aware icon glow & RGB joystick ring sync. You can install themes locally on your SD card or distribute them online as `.ptheme` packages via the **Theme Store**.
+PortalOS features a procedural GLSL XMB wave engine and theme colors for the XMB background and RGB joystick ring sync. You can install themes locally on your SD card or distribute them online as `.ptheme` packages via the **Theme Store**.
 
 ---
 
@@ -58,7 +58,7 @@ my-theme.ptheme  (standard .zip archive)
 1. Create a folder on your SD card at `/mnt/SDCARD/Themes/<id>/` (or `portal_data/Themes/<id>/` on the PC preview).
 2. Place your `theme.json` inside that folder.
 3. Open **Store → Theme Store** in PortalOS to preview and activate your theme.
-4. *(Optional)* Enable **Settings → RGB Joystick Rings → ThemeSync** so the Trimui Smart Pro S joystick LEDs automatically match your theme's accent color!
+4. *(Optional)* Enable **Settings → RGB Lighting → RGB Ring Mode → ThemeSync** so the Trimui Smart Pro S joystick LEDs automatically match your theme's accent color!
 
 ---
 

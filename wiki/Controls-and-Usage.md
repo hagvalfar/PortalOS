@@ -19,10 +19,10 @@ PortalOS is designed around the physical Nintendo-style diamond layout of the **
 | **MENU** | Open **VSH Menu** | Open PPSSPP Pause / Settings Menu |
 | **HOME** | Return to Home Screen (`OK` / `Cancel` popup) | Open PPSSPP Pause / Exit Menu (`--pause-menu-exit`) |
 | **FN Switch** | Configurable quick action (Mute, Performance, RGB Off, etc.) | Configurable quick action |
-| **Power (Short Press)** | **Standby / Suspend** (blanks screen, suspends SoC) | **Standby / Suspend** |
+| **Power (Short Press)** | **Standby / Suspend** (blanks screen, turns off RGB rings and Wi-Fi, suspends SoC; press again to wake) | **Standby / Suspend** |
 | **Power (Hold ≥ 2.5s)** | **Clean Shutdown** | **Clean Shutdown** |
 
-> **Tip:** You can switch the bottom navigation bar symbols between **Trimui (`A / B / X / Y`)** and **PlayStation (`✕ / ○ / △ / □`)** under **Settings → Display & Status Bar**.
+> **Tip:** You can switch the bottom navigation bar symbols between **Trimui (`A / B / X / Y`)** and **PlayStation (`✕ / ○ / △ / □`)** under **Settings → Controls → Button Prompt Icons**.
 
 ---
 
@@ -30,7 +30,14 @@ PortalOS is designed around the physical Nintendo-style diamond layout of the **
 
 PortalOS uses a streamlined 6-category PSP XMB layout with zero legacy PSN/UMD clutter:
 
-1. **Settings** — Wi-Fi (with On-Screen Keyboard), Bluetooth audio pairing, Language (`English` / `German`), Display & Status Bar (12h/24h clock, battery percentage toggle, button icon style), RGB Joystick Rings, FN Switch action, PPSSPP backend & resolution, System Information (version, IP, MAC, storage), OTA System Update, **Restart System**, and **Shut Down**.
+1. **Settings** — grouped like the PS3/PSP settings column. Entries marked *(page)* open a list where **Left/Right** (or **Confirm**) changes the focused value:
+   - **Theme & Display** *(page)* — monthly XMB colors, game background (`PIC1.PNG`), skip coldboot / gameboot, 12h/24h clock, battery percentage, CPU profile in the status bar
+   - **Controls** *(page)* — swap Confirm/Back, button prompt icons (Trimui `A / B / X / Y` or PlayStation `✕ / ○ / △ / □`), FN switch action
+   - **Performance & PPSSPP** *(page)* — CPU profile, fan mode, PPSSPP graphics backend & render resolution, automatic cover scraper
+   - **RGB Lighting** *(page)* — joystick ring mode, color preset and brightness
+   - **Wi-Fi** (with On-Screen Keyboard), **Bluetooth**, **System Update**, **Storage**
+   - **System** *(page)* — language (`English` / `Deutsch`), System Information (version, IP, MAC, storage), rescan media & games, run the first-time setup again
+   - **Restart** and **Shut Down**
 2. **Photo** — Browse `/Pictures/` with thumbnails, fullscreen viewer with zoom/pan, and press **`X`** to **Set as Wallpaper**.
 3. **Music** — Browse `/Music/` with folder/ID3 `APIC` album art, live spectrum visualizer, and background playback while navigating the XMB.
 4. **Video** — Fullscreen hardware-accelerated video playback via `mpv` from `/Videos/`.
@@ -63,7 +70,7 @@ Both utilities are located under **Game → Apps**:
 
 ## 5. Wi-Fi, Bluetooth, Storage Management & OTA Updates
 
-- **Wi-Fi:** Open **Settings → Network / Wi-Fi**, scan for networks, and enter the password using the built-in On-Screen Keyboard. Your IP and MAC address are displayed under **Settings → System Information**.
+- **Wi-Fi:** Open **Settings → Wi-Fi**, scan for networks, and enter the password using the built-in On-Screen Keyboard. Your IP and MAC address are displayed under **Settings → System → System Information**.
 - **Bluetooth:** Pair Bluetooth headphones or controllers under **Settings → Bluetooth**.
-- **Storage Management:** Open **Settings → Storage Management** for a color-coded breakdown of your SD card (PSP Games, Music, Videos, Photos, Apps & Emulators, System & Themes, Cover Cache, Other, and Free Space) with one-click **Rescan**, **Clear Cover Cache**, and **Clear OTA Cache** actions.
+- **Storage Management:** Open **Settings → Storage** for a color-coded breakdown of your SD card (PSP Games, Music, Videos, Photos, Apps & Emulators, System & Themes, Cover Cache, Other, and Free Space) with one-click **Rescan**, **Clear Cover Cache**, and **Clear OTA Cache** actions.
 - **In-Place OTA Updates:** Open **Settings → System Update**, check for updates, and select **Download & Install**. PortalOS downloads `PortalOS-TG5050-OTA.tar.gz` (~4 MB), verifies its SHA-256 checksum and archive integrity, applies the update safely with automatic rollback protection, and restarts straight into the new version — preserving all your ROMs, saves, settings, and PPSSPP edition (`1.19.3` or `2.0`).

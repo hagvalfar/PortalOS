@@ -20,7 +20,7 @@ Designed to turn the Trimui Smart Pro S into a sleek, dedicated modern PSP & med
 ## Key Features & Highlights
 
 - **Authentic PSP XMB Experience:**
-  - Smooth anti-aliased icons, `FOT-NewRodin` typography, procedural GLSL flowing ribbon waves, and classic XMB navigation sounds.
+  - Smooth anti-aliased icons, [M PLUS 1p](https://github.com/coz-m/MPLUS_FONTS) typography (SIL OFL), procedural GLSL flowing ribbon waves, and classic XMB navigation sounds.
   - PSP-inspired **Coldboot** and **Gameboot** animations plus a custom `1280×720` `bootlogo.bmp`.
   - Clean 6-category layout: **Settings**, **Photo**, **Music**, **Video**, **Game**, and **Store** (with zero legacy PSN/UMD clutter).
 - **Dedicated PSP Gaming — Two Official Editions (`PPSSPP 1.19.3` & `PPSSPP 2.0`):**
@@ -34,7 +34,7 @@ Designed to turn the Trimui Smart Pro S into a sleek, dedicated modern PSP & med
   - **Built-in Input Tester & Button Remapper:** Located under **Game → Apps** (`Input Tester` for live testing all buttons, dual analog sticks, triggers, and raw SDL IDs; `Button Remapper` for persistent custom button mapping in `/PortalOS/keyremap.conf`).
 - **Direct Boot, Standby & Power Management:**
   - Boots directly into PortalOS via `.tmp_update/updater` (and can also be launched from Stock OS → Apps → PortalOS).
-  - **Power-Button Standby (`portal-powerd`):** Short press blanks the display and enters `/sys/power/state` suspend (works in both XMB and PPSSPP); long press (≥ 2.5s) powers off cleanly.
+  - **Power-Button Standby (`portal-powerd`):** Short press blanks the display, turns off the RGB rings and Wi-Fi, and suspends to RAM (works in both XMB and PPSSPP); the next press wakes the device. Long press (≥ 2.5s) powers off cleanly.
   - **Settings & VSH Power Actions:** Clean **Restart System** and **Shut Down** entries directly under **Settings** (plus `SELECT` VSH Menu).
   - **Post-Setup Auto-Resize:** Automatically expands the FAT32 SD partition to 100% of your SD card right after completing the Setup Wizard using a bundled static `aarch64` `fatresize`.
 - **CFW-Inspired VSH Menu & Hardware Control:**
@@ -112,7 +112,8 @@ For full transparency: **PortalOS was developed collaboratively with AI** — co
 PortalOS builds on top of and draws inspiration or packages from these awesome open-source projects:
 
 - **UI Design, Icons & Inspiration:**
-  - [xmb-menu-es-de](https://github.com/anthonycaccese/xmb-menu-es-de) — XMB icon design, status bar iconography, and classic/emerald/sunset/duotone color themes
+  - [xmb-menu-es-de](https://github.com/anthonycaccese/xmb-menu-es-de) — XMB layout proportions, menu look, status bar iconography, and classic/emerald/sunset/duotone color themes
+  - [M PLUS 1p](https://github.com/coz-m/MPLUS_FONTS) — UI typeface, SIL Open Font License 1.1
   - [ARK-4 (PSP CFW)](https://github.com/PSP-Archive/ARK-4) — Inspiration for the CFW VSH Menu design and controls
 - **Trimui Smart Pro S (`TG5050`) Base & Toolchain:**
   - [trimui/firmware_smartpro_s](https://github.com/trimui/firmware_smartpro_s) & [trimui/assets_smartpro_s](https://github.com/trimui/assets_smartpro_s) — Official `TG5050` base OS, kernel/drivers, and stock SD assets

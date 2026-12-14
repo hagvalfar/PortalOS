@@ -11,7 +11,8 @@ For full transparency: **PortalOS was developed collaboratively with AI** — co
 PortalOS builds on top of, integrates, or takes inspiration from the following open-source projects and repositories:
 
 ### UI Design, Icons & CFW Inspiration
-- **[anthonycaccese/xmb-menu-es-de](https://github.com/anthonycaccese/xmb-menu-es-de)** — XMB icon design, status bar iconography, and classic/emerald/sunset/duotone color themes
+- **[anthonycaccese/xmb-menu-es-de](https://github.com/anthonycaccese/xmb-menu-es-de)** — XMB layout proportions, menu look, status bar iconography, and classic/emerald/sunset/duotone color themes
+- **[M PLUS 1p](https://github.com/coz-m/MPLUS_FONTS)** — UI typeface (Medium & Bold), © The M+ Project Authors, SIL Open Font License 1.1 (`assets/fonts/OFL.txt`)
 - **[PSP-Archive/ARK-4](https://github.com/PSP-Archive/ARK-4)** — Inspiration for the CFW-style VSH Menu layout and controls
 
 ### Trimui Smart Pro S (`TG5050`) Base OS & Toolchain
