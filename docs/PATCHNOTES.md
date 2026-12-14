@@ -1,6 +1,6 @@
 # PortalOS Patch Notes
 
-## Unreleased (after v0.42)
+## v0.42.1 (OTA Update)
 
 ### Volume bar in games
 - Changing the volume in PPSSPP or another app now shows the volume bar. Before, the keys changed the volume but nothing appeared, because the bar was drawn only by the XMB.
@@ -15,7 +15,10 @@
 - **12 new themes based on the original PSP system colors**, one per month, from *PSP January Silver* to *PSP December Crimson*. Each keeps its month's color all year round. Background and wave are derived the same way the XMB does for the monthly colors. Only the colors are taken over; no Sony theme graphics.
 - **The store list scrolls.** Before, entries beyond the fourth ran off the panel and the selection was not visible. A position indicator shows how far down you are.
 - **Online catalog.** The catalog URL pointed to a repository that does not exist. It now points to `assets/theme_store/catalog.json` in this repository, so themes added there appear without an OTA update; existing configs are migrated. Online entries now add to the bundled catalog instead of replacing it.
-- Note: the App Store catalog URL (`PortalOS-Handheld/PortalOS-Apps`) also returns 404 and still needs a real catalog.
+- **Online App Store catalog:** The App Store catalog URL now also points to `assets/app_store/catalog.json` in this repository (migrating existing `portal.conf` entries automatically).
+
+### FN Mute action
+- The **Mute Audio** FN switch action is now wired to `portal-powerd` via `/tmp/portal_volume_cmd`, toggling hardware volume mute/restore cleanly with the on-screen volume bar.
 
 ## v0.42 (Release after v0.2.1)
 
