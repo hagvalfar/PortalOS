@@ -1,6 +1,6 @@
 # PortalOS Patch Notes
 
-## Unreleased: next release after v0.2.1
+## v0.42 (Release after v0.2.1)
 
 All changes below were tested on a Trimui Smart Pro S (TG5050) unless marked *not yet tested on device*.
 

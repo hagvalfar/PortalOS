@@ -4,7 +4,7 @@
 
 Designed to turn the Trimui Smart Pro S into a sleek, dedicated modern PSP & media handheld, PortalOS replaces the stock interface while keeping the official `TG5050` Linux kernel and hardware drivers (Mali-G57 Vulkan, Wi-Fi 6, Bluetooth 5.4, active cooling fan, and RGB joystick rings).
 
-📖 **[Full Documentation & Guides in the PortalOS Wiki](https://github.com/hagvalfar/PortalOS/wiki)** · 📦 **[Download Latest Release (`v0.2.1`)](https://github.com/hagvalfar/PortalOS/releases)**
+📖 **[Full Documentation & Guides in the PortalOS Wiki](https://github.com/hagvalfar/PortalOS/wiki)** · 📦 **[Download Latest Release (`v0.42`)](https://github.com/hagvalfar/PortalOS/releases)** · 📝 **[Patch Notes](docs/PATCHNOTES.md)**
 
 ---
 
@@ -70,9 +70,9 @@ Designed to turn the Trimui Smart Pro S into a sleek, dedicated modern PSP & med
 ### Pre-Built Releases (Recommended)
 
 Download either edition from [GitHub Releases](https://github.com/hagvalfar/PortalOS/releases):
-- **`PortalOS-v0.2.1-TG5050-PPSSPP-1.19.3.img.xz`** — Stable Stock PPSSPP 1.19.3 edition
-- **`PortalOS-v0.2.1-TG5050-PPSSPP-2.0.img.xz`** — Modern PPSSPP 2.0 (SDL3) edition
-- **`PortalOS-TG5050-OTA.tar.gz`** — Lightweight (~4 MB) in-place OTA update package (installed automatically via **Settings → System Update** without touching your ROMs, saves, configs, or PPSSPP edition)
+- **`PortalOS-v0.42-TG5050-PPSSPP-1.19.3.img.xz`** — Stable Stock PPSSPP 1.19.3 edition
+- **`PortalOS-v0.42-TG5050-PPSSPP-2.0.img.xz`** — Modern PPSSPP 2.0 (SDL3) edition
+- **`PortalOS-TG5050-OTA.tar.gz`** — Lightweight in-place OTA update package (installed automatically via **Settings → System Update** without touching your ROMs, saves, configs, or PPSSPP edition; includes Mozilla CA bundle `cacert.pem` so HTTPS/OTA works out of the box from `v0.42` onward)
 
 Flash the `.img.xz` file directly with **balenaEtcher** (no manual decompression required). On Linux, unplug and re-plug the SD card after flashing so your desktop automounter mounts the FAT32 partition with user write access without `sudo`. On first boot, complete the Setup Wizard and PortalOS will automatically expand the FAT32 partition to 100% of your SD card.
 

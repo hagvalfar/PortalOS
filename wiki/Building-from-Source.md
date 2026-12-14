@@ -48,17 +48,30 @@ PORTAL_PPSSPP_DIR=build/tg5050-ppsspp2 ./scripts/build-sd-image.sh
 # Output: dist/PortalOS-TG5050-PPSSPP-2.0-SD.img
 ```
 
+### Building the OTA Update Package & Helper Assets
+```bash
+# Build the lightweight in-place OTA bundle + SHA-256 checksum
+./scripts/build-ota-package.sh
+# Output: dist/PortalOS-TG5050-OTA.tar.gz & .sha256
+
+# Optional: rebuild uMTP-Responder or refresh Mozilla CA bundle
+./scripts/build-umtprd.sh
+./scripts/update-cacert.sh
+```
+
 ### Compressing for Distribution (`.img.xz`)
 ```bash
-xz -T0 -3 -c dist/PortalOS-TG5050-PPSSPP-1.19.3-SD.img > dist/PortalOS-v0.2.0-TG5050-PPSSPP-1.19.3.img.xz
-xz -T0 -3 -c dist/PortalOS-TG5050-PPSSPP-2.0-SD.img > dist/PortalOS-v0.2.0-TG5050-PPSSPP-2.0.img.xz
+xz -T0 -3 -c dist/PortalOS-TG5050-PPSSPP-1.19.3-SD.img > dist/PortalOS-v0.42-TG5050-PPSSPP-1.19.3.img.xz
+xz -T0 -3 -c dist/PortalOS-TG5050-PPSSPP-2.0-SD.img > dist/PortalOS-v0.42-TG5050-PPSSPP-2.0.img.xz
 ```
 
 ---
 
 ## 4. Troubleshooting & Logs
 
-- **Main runtime log:** `/mnt/SDCARD/PortalOS/portal.log` — records boot flow, SDL/GLES initialization, Wi-Fi/Bluetooth calls, `fatresize` status, and PPSSPP launch exit codes.
+- **Main runtime log:** `/mnt/SDCARD/PortalOS/portal.log` — records boot flow, audio setup, SDL/GLES initialization, Wi-Fi/Bluetooth calls, NTP time sync, and PPSSPP launch exit codes.
+- **SD auto-resize log:** `/mnt/UDISK/portal_sd_expand.log` (internal storage, survives unmount/power-off) — automatically copied to `/mnt/SDCARD/PortalOS/sd_expand.log` on the next boot.
+- **USB MTP log:** `/mnt/SDCARD/PortalOS/usb_mtp.log` — records configfs gadget setup and `umtprd` startup steps.
 - **Returning to Stock OS:** Simply power off and remove the MicroSD card — PortalOS never modifies the internal eMMC rootfs.
 - **Game fails to start with Vulkan:** PortalOS automatically retries with **OpenGL ES** if Vulkan exits within 3 seconds, or you can switch the default backend in **VSH Menu (`SELECT`) → PPSSPP Backend**.
 - **Linux SD card permissions after flashing:** Unplug and re-plug the SD card after flashing with balenaEtcher so your desktop automounter mounts the FAT32 partition with normal user write permissions.

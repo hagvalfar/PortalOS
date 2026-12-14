@@ -22,8 +22,8 @@ PortalOS boots directly from your MicroSD card on top of Trimui's official `TG50
 ## 2. Flashing PortalOS to Your Main MicroSD Card
 
 1. Download your preferred edition from **[GitHub Releases](https://github.com/hagvalfar/PortalOS/releases)**:
-   - `PortalOS-v0.2.0-TG5050-PPSSPP-1.19.3.img.xz`
-   - `PortalOS-v0.2.0-TG5050-PPSSPP-2.0.img.xz`
+   - `PortalOS-v0.42-TG5050-PPSSPP-1.19.3.img.xz`
+   - `PortalOS-v0.42-TG5050-PPSSPP-2.0.img.xz`
 2. Open **[balenaEtcher](https://etcher.balena.io/)**, select the `.img.xz` file directly (no need to extract it first), select your MicroSD card, and click **Flash**.
 3. **Linux Users:** Unplug and re-plug the SD card after flashing so your desktop automounter mounts the FAT32 partition with normal user write permissions (no `sudo` required to copy ROMs/media).
 4. Insert the SD card into your Trimui Smart Pro S and power it on — PortalOS boots automatically via `.tmp_update/updater` (removing the SD card returns cleanly to Stock OS with zero brick risk).
@@ -42,8 +42,24 @@ On the very first boot, PortalOS guides you through a 7-step Setup Wizard:
 6. **Optional Apps:** Optionally pre-install **PortMaster** and **RetroArch** (can also be installed later in **Store → App Store**)
 7. **Controls Overview:** Quick summary of all Trimui Smart Pro S buttons
 
-### Automatic FAT32 Partition Expansion
-Immediately after finishing the Setup Wizard, PortalOS displays a visual progress overlay and runs a bundled static `aarch64` `fatresize` to expand the FAT32 partition from 2.2 GB to **100% of your SD card** (e.g., 64 GB, 128 GB, 256 GB), then launches straight into the XMB.
+### Automatic FAT32 Partition Expansion (SD Card Resize)
+Immediately after finishing the Setup Wizard, PortalOS displays a visual progress overlay and runs a bundled static `aarch64` `fatresize` to expand the FAT32 partition from 2.2 GB to **100% of your SD card** (e.g., 32 GB, 64 GB, 128 GB, 256 GB):
+
+- **Safe RAM execution:** Boot scripts re-exec from `/tmp` and stop input, power, and Wi-Fi daemons before unmounting the card, ensuring the card is never busy during resize.
+- **Symlink & libparted-safe sizing:** Automatically resolves `/mnt/SDCARD` → `/mnt/sdcard/mmcblkXp1` and aligns the partition end to the last full MiB strictly below the last sector of the card.
+- **No timeout on large cards:** The progress overlay stays visible until `fatresize` finishes (even on 256 GB cards where writing the new FAT takes longer). Do **not** power off during resize!
+- **Robust remount & persistent log:** After resizing, PortalOS recreates the device node (`mdev -s`), retries mounting up to 10 times, and reboots cleanly if the kernel needs a fresh partition table read. During unmount, the log is written to internal storage (`/mnt/UDISK/portal_sd_expand.log`) and copied to `/mnt/SDCARD/PortalOS/sd_expand.log` on the next boot.
+
+---
+
+## 3b. Copying Games & Media via USB File Transfer (MTP)
+
+Starting with **`v0.42`**, you don't even have to remove the SD card to copy games, music, videos, or themes:
+
+1. Plug your Trimui Smart Pro S into your PC/laptop via USB-C.
+2. Enable **Settings → System → USB File Transfer (MTP)** (or toggle it in the **VSH Menu**).
+3. Browse the SD card directly in **Windows Explorer** or **Linux File Managers** (on macOS, use *Android File Transfer* or *OpenMTP*) while PortalOS keeps running!
+4. Standby is automatically paused while MTP is active. If anything fails, check `/mnt/SDCARD/PortalOS/usb_mtp.log`.
 
 ---
 
