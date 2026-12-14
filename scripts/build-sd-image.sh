@@ -3,7 +3,7 @@ set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 SD_STAGE="${ROOT_DIR}/dist/PortalOS-SD"
-OUT_IMG="${ROOT_DIR}/dist/PortalOS-TG5050-SD.img"
+OUT_IMG="${PORTAL_OUT_IMG:-${ROOT_DIR}/dist/PortalOS-TG5050-SD.img}"
 STOCK_BASE="${ROOT_DIR}/vendor/tsps-stock/trimui_smartpro_S_tg5050_sd_base_20251222.7z"
 TG_BIN="${ROOT_DIR}/build/tg5050/portal-xmb"
 
@@ -25,6 +25,20 @@ rm -rf "${SD_STAGE}/Apps/user_guide" "${SD_STAGE}/Apps/BootRetroArch"
 chmod +x "${SD_STAGE}/Emus/PPSSPP/PPSSPPSDL" "${SD_STAGE}/Emus/PPSSPP/"*.sh 2>/dev/null || true
 if [[ -f "${SD_STAGE}/.config/ppsspp/PSP/SYSTEM/ppsspp.ini" ]]; then
   sed -i 's/^Language = zh_CN/Language = en_US/' "${SD_STAGE}/.config/ppsspp/PSP/SYSTEM/ppsspp.ini"
+fi
+if [[ -n "${PORTAL_PPSSPP_DIR:-}" && -x "${PORTAL_PPSSPP_DIR}/PPSSPPSDL" ]]; then
+  echo "[PortalOS] Overriding Emus/PPSSPP with custom build from ${PORTAL_PPSSPP_DIR}..."
+  cp "${PORTAL_PPSSPP_DIR}/PPSSPPSDL" "${SD_STAGE}/Emus/PPSSPP/PPSSPPSDL"
+  chmod +x "${SD_STAGE}/Emus/PPSSPP/PPSSPPSDL"
+  if [[ -d "${PORTAL_PPSSPP_DIR}/assets" ]]; then
+    cp "${SD_STAGE}/Emus/PPSSPP/assets/gamecontrollerdb.txt" /tmp/portal_gcdb.txt 2>/dev/null || true
+    rm -rf "${SD_STAGE}/Emus/PPSSPP/assets"
+    cp -r "${PORTAL_PPSSPP_DIR}/assets" "${SD_STAGE}/Emus/PPSSPP/assets"
+    if [[ -f /tmp/portal_gcdb.txt && ! -f "${SD_STAGE}/Emus/PPSSPP/assets/gamecontrollerdb.txt" ]]; then
+      cp /tmp/portal_gcdb.txt "${SD_STAGE}/Emus/PPSSPP/assets/gamecontrollerdb.txt"
+    fi
+    rm -f /tmp/portal_gcdb.txt
+  fi
 fi
 
 mkdir -p "${SD_STAGE}/PortalOS/bin" \
