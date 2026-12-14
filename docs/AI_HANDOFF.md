@@ -17,6 +17,9 @@ These were found by reading the stock rootfs and binaries. Check any new idea ag
 - **The system clock holds local time.** The stock firmware keeps local time in the system clock and labels it UTC. `/etc/localtime` links to `/tmp/localtime`, which does not exist.
 - **Tools available:** ISC `ntpd` 4.2.8, busybox (`hwclock`, `nslookup`, `ip`, `killall`, and `sleep` with fractions), `tinymix`, `fuser`, `lsof` and `mountpoint`.
 - **Tools missing:** there is **no `timeout` binary**.
+- **busybox `tar` has no gzip support** (usage `c|x|t [-ahvokO]`): never use `tar -z`; use `gzip -dc file | tar -xf -`. This broke OTA verify/apply up to v0.43.
+- **No DHCP client runs unless PortalOS starts one** (`udhcpc`, started in `runportal.sh` `setup_wifi`).
+- **Confirmed on device (Dec 2026):** in-game volume bar, MTP toggle, NTP clock, 256 GB resize, power-on logo, DHCP/OTA check, OTA install (with the gzip fix). **Not working:** speaker/headphone switching.
 - **`/bin/sh` is bash.**
 - **Stock on-screen display:** `/usr/trimui/osd/trimui_osdd` draws a volume bar over any running app. `/usr/trimui/osd/show_volume_msg.sh <level>` writes `/tmp/trimui_osd/osd_toast_msg`, which osdd displays. Its quick menu opens only when `keymon` touches `/tmp/show_osdd`, so with keymon not running it never appears.
 - **Persistent internal storage:** `/mnt/UDISK` (ext4) stays mounted while the SD card is not.

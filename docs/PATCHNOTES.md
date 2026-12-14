@@ -1,14 +1,24 @@
 # PortalOS Patch Notes
 
+## Unreleased (after v0.43)
+
+> **Devices on v0.42 to v0.43 cannot install this version over the air** (see below). Install it once from the release archive or the SD image; later updates then work over the air again.
+
+### OTA updates
+- **Fix: "Invalid OTA package archive".** The stock busybox `tar` cannot unpack gzip archives (it has no `-z`), so every downloaded package failed the check, and unpacking would have failed as well. PortalOS now decompresses with `gzip` first; gzip errors go to `ota.log`. Tested on device: update from a build with this fix to v0.43 worked.
+
+### Known issues
+- Switching audio between speaker and headphones does not work yet.
+
 ## v0.43 (Full SD Images + OTA Update)
 
 ### SD card resize on large cards
 - **The resize was skipped on a 256 GB card** with "card busy". Two shell processes, the clock sync loop and its ntpd watchdog, had inherited open files on the SD card from the boot scripts, so the card could not be unmounted. The 32 GB test passed because it ran before the clock sync existed.
 - Background services started at boot no longer inherit open SD card files.
-- Before unmounting, the resize also stops the clock sync, the on-screen display service and ntpd. If the card is still busy, it ends the remaining processes that hold it and tries again. *Not yet tested on device.*
+- Before unmounting, the resize also stops the clock sync, the on-screen display service and ntpd. If the card is still busy, it ends the remaining processes that hold it and tries again. Tested on device with a 256 GB card.
 
 ### OTA updates and Wi-Fi
-- **Fix: OTA updates failed with "could not resolve host".** PortalOS never started a DHCP client at boot (the stock Wi-Fi service did that), so Wi-Fi connected without an IP address or DNS server. This also affected the App/Theme Store and the clock sync. PortalOS now starts a background DHCP client at boot that retries until the network is up and renews the lease; connecting in the Wi-Fi menu asks it to renew. *Not yet tested on device.*
+- **Fix: OTA updates failed with "could not resolve host".** PortalOS never started a DHCP client at boot (the stock Wi-Fi service did that), so Wi-Fi connected without an IP address or DNS server. This also affected the App/Theme Store and the clock sync. PortalOS now starts a background DHCP client at boot that retries until the network is up and renews the lease; connecting in the Wi-Fi menu asks it to renew. Tested on device.
 - Every update step is now logged to `PortalOS/ota.log`: check, download, checksum, staging and apply, with curl's exit code, HTTP status and error text. A failed update can now be read over USB file transfer.
 
 ### New logo and bootscreens
@@ -19,7 +29,7 @@
 - **Fix:** *Skip Coldboot* turned itself on. After every game PortalOS restarts the XMB with a skip flag, and that flag was saved into `portal.conf`. It now only applies to that one restart. Turn *Skip Coldboot* off again in *Settings → Theme & Display* if you want the full animation.
 
 ### Power-on logo
-- **Settings → System → Power-On Logo** replaces the TRIMUI logo shown right after switching on with the PortalOS logo, and back (press A twice). *Not yet tested on device.*
+- **Settings → System → Power-On Logo** replaces the TRIMUI logo shown right after switching on with the PortalOS logo, and back (press A twice). Tested on device.
 - **Fix:** in the first test build pressing A on this row did nothing.
 - A read-only check on the device showed where it lives: `bootlogo.bmp` on the internal boot-resource partition, a 396×66 24-bit image. The PortalOS logo uses the same format (448×252).
 - The stock logo is backed up to `PortalOS/backup/bootlogo.stock.bmp` first; the new file is verified before it replaces the old one. The old install script, which expected a 1280×720 image and never ran, is replaced.
@@ -35,7 +45,7 @@
 ### Volume bar in games
 - Changing the volume in PPSSPP or another app now shows the volume bar. Before, the keys changed the volume but nothing appeared, because the bar was drawn only by the XMB.
 - PortalOS now starts the stock on-screen display service (`trimui_osdd`) at boot. `portal-powerd` sends it the new level whenever the XMB is not running.
-- In games it shows the PortalOS volume bar, the same one as in the XMB. *Not yet tested on device;* the first test version showed the stock Trimui bar instead.
+- In games it shows the PortalOS volume bar, the same one as in the XMB. Tested on device.
 
 ### VSH menu on SELECT
 - SELECT opens and closes the VSH menu from every screen, like MENU. Before, it only worked on the main menu.
@@ -59,7 +69,7 @@ All changes below were tested on a Trimui Smart Pro S (TG5050) unless marked *no
 - **Sound and volume keys.** The device was silent under PortalOS and the volume keys did nothing. Sound works now; volume keys and headphone switching are *not yet confirmed on device*.
 - **USB file transfer (MTP).** Connect the device to a PC or laptop and browse the SD card while PortalOS keeps running.
 - **OTA updates and online stores work on the device.** HTTPS failed on every request before.
-- **Automatic date and time sync** over the internet, with a time zone setting. *Not yet tested on device.*
+- **Automatic date and time sync** over the internet, with a time zone setting. Tested on device.
 - **Clean wake from standby.**
 - **Restyled XMB** closer to the xmb-menu-es-de reference, with a reorganised Settings menu.
 
@@ -85,7 +95,7 @@ Also:
 - Works with Windows Explorer and Linux file managers; on macOS use Android File Transfer or OpenMTP.
 - Powered by uMTP-Responder (GPL-3.0). It is shipped unmodified as `PortalOS/bin/umtprd`, with its license and source revision in `PortalOS/licenses/`.
 - Standby is skipped while MTP is on.
-- The setting runs in the background and shows "Please wait…". Before, the UI could freeze while MTP was starting. *Not yet tested on device.*
+- The setting runs in the background and shows "Please wait…". Before, the UI could freeze while MTP was starting. Tested on device.
 
 ### OTA updates, stores, cover art
 - **HTTPS fix.** The stock firmware ships no CA certificates (`/etc/ssl/certs` is empty), so every HTTPS request failed and the updater reported the repository as unreachable. PortalOS now ships Mozilla's CA bundle (`PortalOS/certs/cacert.pem`).
