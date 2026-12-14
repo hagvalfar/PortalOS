@@ -137,8 +137,8 @@ const std::array<SettingsEntryInfo, 11> kSettingsEntries = {{
     {SettingsEntry::Controls, "set.controls", "set.controls_sub", "cat_game.png"},
     {SettingsEntry::Performance, "set.perf", "set.perf_sub", "sub_cfw.png"},
     {SettingsEntry::Lighting, "set.rgb", "set.rgb_sub", "cat_settings.png"},
-    {SettingsEntry::Wifi, "set.wifi", "set.wifi_sub", "status_wifi.png"},
-    {SettingsEntry::Bluetooth, "set.bt", "set.bt_sub", "status_bt.png"},
+    {SettingsEntry::Wifi, "set.wifi", "set.wifi_sub", "sub_wifi.png"},
+    {SettingsEntry::Bluetooth, "set.bt", "set.bt_sub", "sub_bluetooth.png"},
     {SettingsEntry::Update, "set.update", "set.update_sub", "sub_refresh.png"},
     {SettingsEntry::Storage, "set.storage", "set.storage_sub", "sub_app.png"},
     {SettingsEntry::System, "set.system", "set.system_sub", "sub_info.png"},
@@ -1004,9 +1004,10 @@ XmbUpdateResult XmbApp::update(float dt, const InputState& input) {
       }
     }
 
-    if (state_timer_ >= 260.0f) {
-      res.should_quit = true;
-    }
+    // No time limit: the screen stays until the resize script reports
+    // completion (/tmp/portal_sd_done, also written by runportal.sh if the
+    // script fails). fatresize can take many minutes on large cards, and a
+    // blank screen would invite a power-off that corrupts the card.
     return res;
   }
 
@@ -2394,6 +2395,10 @@ void XmbApp::render_active_screen(Renderer& r) {
                 {1.0f, 1.0f, 1.0f, 1.0f}, true);
     r.draw_text(fit_text(r, tr(cfg_.language, "sd.expanding_desc"), 17, 840.0f),
                 Renderer::kWidth * 0.5f, 256.0f, 17, {0.80f, 0.80f, 0.80f, 0.92f}, true);
+    if (resize_done_timer_ < 0.0f && state_timer_ >= 60.0f) {
+      r.draw_text(fit_text(r, tr(cfg_.language, "sd.long"), 17, 840.0f), Renderer::kWidth * 0.5f,
+                  440.0f, 17, {1.0f, 0.85f, 0.55f, 0.95f}, true);
+    }
 
     const float bar_x = 240.0f;
     const float bar_y = 328.0f;

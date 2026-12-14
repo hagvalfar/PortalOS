@@ -125,6 +125,8 @@ constexpr Entry kStrings[] = {
      "FAT32-Partition wird auf volle Größe vergrößert. Bitte nicht ausschalten."},
     {"sd.preparing", "Preparing SD card resize...", "SD-Karten-Erweiterung wird vorbereitet..."},
     {"sd.wait", "Please do not turn off the device.", "Gerät bitte nicht ausschalten."},
+    {"sd.long", "Large cards can take several minutes. The device is still working.",
+     "Große Karten können einige Minuten dauern. Das Gerät arbeitet noch."},
     {"sd.elapsed", "Elapsed: ", "Dauer: "},
     {"sd.complete", "SD card resize complete!", "SD-Karte erfolgreich erweitert!"},
     {"inputtest.title", "TRIMUI SMART PRO S — INPUT TESTER", "TRIMUI SMART PRO S — TASTEN-TESTER"},
