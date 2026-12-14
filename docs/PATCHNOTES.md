@@ -7,8 +7,9 @@
 - Background services started at boot no longer inherit open SD card files.
 - Before unmounting, the resize also stops the clock sync, the on-screen display service and ntpd. If the card is still busy, it ends the remaining processes that hold it and tries again. *Not yet tested on device.*
 
-### OTA update diagnostics
-- Every update step is now logged to `PortalOS/ota.log`: check, download, checksum, staging and apply, with curl's exit code, HTTP status and error text. A failed update can now be read over USB file transfer. The cause of the OTA failure reported on v0.42 is not known yet.
+### OTA updates and Wi-Fi
+- **Fix: OTA updates failed with "could not resolve host".** PortalOS never started a DHCP client at boot (the stock Wi-Fi service did that), so Wi-Fi connected without an IP address or DNS server. This also affected the App/Theme Store and the clock sync. PortalOS now starts a background DHCP client at boot that retries until the network is up and renews the lease; connecting in the Wi-Fi menu asks it to renew. *Not yet tested on device.*
+- Every update step is now logged to `PortalOS/ota.log`: check, download, checksum, staging and apply, with curl's exit code, HTTP status and error text. A failed update can now be read over USB file transfer.
 
 ### New logo and bootscreens
 - **New PortalOS logo:** a stylised landscape handheld above the wordmark. It is the new boot logo, the PortalOS icon in the stock Apps menu, and the logo of the README and website.
@@ -19,6 +20,7 @@
 
 ### Power-on logo
 - **Settings → System → Power-On Logo** replaces the TRIMUI logo shown right after switching on with the PortalOS logo, and back (press A twice). *Not yet tested on device.*
+- **Fix:** in the first test build pressing A on this row did nothing.
 - A read-only check on the device showed where it lives: `bootlogo.bmp` on the internal boot-resource partition, a 396×66 24-bit image. The PortalOS logo uses the same format (448×252).
 - The stock logo is backed up to `PortalOS/backup/bootlogo.stock.bmp` first; the new file is verified before it replaces the old one. The old install script, which expected a 1280×720 image and never ran, is replaced.
 
