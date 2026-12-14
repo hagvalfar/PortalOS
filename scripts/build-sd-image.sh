@@ -41,9 +41,13 @@ cp -r "${ROOT_DIR}/target/tg5050/Apps/PortalOS/." "${SD_STAGE}/Apps/PortalOS/"
 chmod +x "${SD_STAGE}/Apps/PortalOS/launch.sh"
 cp -rn "${ROOT_DIR}/assets/themes/." "${SD_STAGE}/Themes/" 2>/dev/null || true
 
-# Compute required size (+512 MiB headroom for user games/media/cache)
+# Compute required size (+512 MiB headroom, or override with PORTAL_SD_SIZE_GB=64)
 USED_MB="$(du -sm "${SD_STAGE}" | awk '{print $1}')"
-IMG_MB=$((USED_MB + 512))
+if [[ -n "${PORTAL_SD_SIZE_GB:-}" ]]; then
+  IMG_MB=$((PORTAL_SD_SIZE_GB * 1024 - 64))
+else
+  IMG_MB=$((USED_MB + 512))
+fi
 PART_OFFSET=$((1024 * 1024)) # 1 MiB alignment
 
 echo "[PortalOS] Creating ${IMG_MB} MiB FAT32 SD image at ${OUT_IMG}..."

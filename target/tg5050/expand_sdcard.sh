@@ -1,0 +1,80 @@
+#!/bin/sh
+# Automatically expands the SD card FAT32 partition to fill the full card on first boot.
+# Runs safely from /tmp so /mnt/SDCARD can be unmounted during offline FAT32 resize.
+set -u
+
+SDCARD="${PORTAL_SDCARD:-/mnt/SDCARD}"
+MARKER="${SDCARD}/PortalOS/.sd_expanded"
+LOG="/tmp/portal_sd_expand.log"
+
+if [ -f "${MARKER}" ]; then
+  exit 0
+fi
+
+# Re-exec from /tmp so we don't hold open files on /mnt/SDCARD while unmounting
+if [ "${PORTAL_EXPAND_IN_TMP:-0}" != "1" ]; then
+  cp "$0" /tmp/portal_expand_sdcard.sh
+  chmod +x /tmp/portal_expand_sdcard.sh
+  PORTAL_EXPAND_IN_TMP=1 exec sh /tmp/portal_expand_sdcard.sh
+fi
+
+exec > "${LOG}" 2>&1
+echo "[PortalOS] Checking SD card partition size..."
+
+PART_DEV="$(awk -v mp="${SDCARD}" '$2 == mp {print $1; exit}' /proc/mounts)"
+if [ -z "${PART_DEV}" ] || [ ! -b "${PART_DEV}" ]; then
+  echo "Could not resolve block device for ${SDCARD}"
+  exit 0
+fi
+
+PART_NAME="$(basename "${PART_DEV}")"
+DISK_NAME="$(printf '%s' "${PART_NAME}" | sed -E 's/p?[0-9]+$//')"
+PART_NUM="$(printf '%s' "${PART_NAME}" | sed -E 's/^.*[^0-9]([0-9]+)$/\1/')"
+
+SYS_DISK="/sys/block/${DISK_NAME}"
+SYS_PART="/sys/block/${DISK_NAME}/${PART_NAME}"
+if [ ! -r "${SYS_DISK}/size" ] || [ ! -r "${SYS_PART}/size" ]; then
+  echo "Missing sysfs size nodes for ${PART_DEV}"
+  exit 0
+fi
+
+DISK_SECTORS="$(cat "${SYS_DISK}/size")"
+PART_SECTORS="$(cat "${SYS_PART}/size")"
+# Skip if partition already uses >= 95% of the SD card
+THRESHOLD=$(( (DISK_SECTORS * 95) / 100 ))
+if [ "${PART_SECTORS}" -ge "${THRESHOLD}" ]; then
+  echo "SD card already expanded (${PART_SECTORS} / ${DISK_SECTORS} sectors)."
+  touch "${MARKER}"
+  exit 0
+fi
+
+if ! command -v fatresize >/dev/null 2>&1; then
+  echo "fatresize not available on this firmware; skipping automatic FAT32 resize."
+  exit 0
+fi
+
+DISK_DEV="/dev/${DISK_NAME}"
+cd /tmp || exit 0
+sync
+
+if ! umount "${SDCARD}"; then
+  echo "Could not unmount ${SDCARD} cleanly; skipping resize."
+  exit 0
+fi
+
+if command -v parted >/dev/null 2>&1; then
+  parted -s "${DISK_DEV}" resizepart "${PART_NUM}" 100% || true
+elif command -v sfdisk >/dev/null 2>&1; then
+  echo ", +" | sfdisk --no-reread -N "${PART_NUM}" "${DISK_DEV}" || true
+fi
+
+partprobe "${DISK_DEV}" 2>/dev/null || blockdev --rereadpt "${DISK_DEV}" 2>/dev/null || true
+sleep 1
+
+fatresize -s max "${PART_DEV}" || true
+mount -t vfat -o rw,utf8 "${PART_DEV}" "${SDCARD}" || mount "${PART_DEV}" "${SDCARD}" || true
+
+if mountpoint -q "${SDCARD}" 2>/dev/null; then
+  touch "${MARKER}"
+  echo "[PortalOS] SD card expansion complete."
+fi

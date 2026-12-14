@@ -33,6 +33,9 @@ setup_zram() {
 }
 
 setup_zram
+if [ -f "${PORTAL_DIR}/expand_sdcard.sh" ] && [ ! -f "${PORTAL_DIR}/.sd_expanded" ]; then
+  sh "${PORTAL_DIR}/expand_sdcard.sh" || true
+fi
 rm -f "${LAUNCH_FLAG}" "${POWER_FLAG}"
 
 EXTRA_ARGS=""
