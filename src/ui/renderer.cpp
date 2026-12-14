@@ -269,8 +269,8 @@ void main() {
 
 std::string find_font_file(const std::string& assets_root) {
   const std::vector<std::string> candidates = {
-      assets_root + "/fonts/PortalSans.otf",
       assets_root + "/fonts/PortalSans.ttf",
+      assets_root + "/fonts/PortalSans.otf",
       "/usr/share/fonts/truetype/lato/Lato-Regular.ttf",
       "/usr/share/fonts/truetype/lato/Lato-Light.ttf",
       "/usr/share/fonts/truetype/ubuntu/Ubuntu-R.ttf",
@@ -350,6 +350,12 @@ bool Renderer::init(const std::string& assets_root) {
   }
 
   font_path_ = font_path;
+  // Optional bold face for titles (>= kBoldFromPx), like the reference theme.
+  {
+    const std::string bold = assets_root + "/fonts/PortalSans-Bold.ttf";
+    std::error_code ec;
+    if (std::filesystem::exists(bold, ec)) font_bold_path_ = bold;
+  }
   font_small_ = TTF_OpenFont(font_path.c_str(), 17);
   font_med_ = TTF_OpenFont(font_path.c_str(), 22);
   font_large_ = TTF_OpenFont(font_path.c_str(), 30);
@@ -576,11 +582,13 @@ void Renderer::draw_texture(GLuint tex, float x, float y, float w, float h, floa
 
 TTF_Font* Renderer::font_for_size(int size_px) const {
   const int size = std::clamp(size_px, 10, 96);
-  auto it = sized_fonts_.find(size);
+  const bool bold = size >= kBoldFromPx && !font_bold_path_.empty();
+  const int key = bold ? -size : size;
+  auto it = sized_fonts_.find(key);
   if (it != sized_fonts_.end() && it->second) return it->second;
   if (it == sized_fonts_.end() && !font_path_.empty()) {
-    TTF_Font* f = TTF_OpenFont(font_path_.c_str(), size);
-    sized_fonts_[size] = f;  // remember failures too, so we do not retry every frame
+    TTF_Font* f = TTF_OpenFont((bold ? font_bold_path_ : font_path_).c_str(), size);
+    sized_fonts_[key] = f;  // remember failures too, so we do not retry every frame
     if (f) return f;
   }
   if (size_px >= 48) return font_title_;
@@ -595,6 +603,11 @@ int Renderer::measure_text_width(const std::string& text, int size_px) {
   int w = 0, h = 0;
   if (TTF_SizeUTF8(f, text.c_str(), &w, &h) == 0) return w;
   return static_cast<int>(text.size() * (size_px * 0.55f));
+}
+
+int Renderer::text_height(int size_px) {
+  TTF_Font* f = font_for_size(size_px);
+  return f ? TTF_FontHeight(f) : size_px;
 }
 
 void Renderer::draw_text(const std::string& text,

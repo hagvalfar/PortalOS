@@ -137,7 +137,7 @@ while true; do
       mkdir -p /tmp/portal_resize_ui/assets/fonts /tmp/portal_resize_ui/PortalOS
       cp "${BIN}" /tmp/portal_resize_ui/portal-xmb
       chmod +x /tmp/portal_resize_ui/portal-xmb
-      cp "${ASSETS}/fonts/PortalSans.otf" /tmp/portal_resize_ui/assets/fonts/ 2>/dev/null || true
+      cp "${ASSETS}/fonts/"PortalSans* /tmp/portal_resize_ui/assets/fonts/ 2>/dev/null || true
       cp "${PORTAL_DIR}/portal.conf" /tmp/portal_resize_ui/PortalOS/portal.conf 2>/dev/null || true
       cp "${PORTAL_DIR}/expand_sdcard.sh" /tmp/portal_expand_sdcard.sh 2>/dev/null || true
       chmod +x /tmp/portal_expand_sdcard.sh 2>/dev/null || true

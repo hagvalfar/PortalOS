@@ -77,6 +77,8 @@ class Renderer {
                  bool centered = false,
                  bool right_aligned = false);
   int measure_text_width(const std::string& text, int size_px);
+  // Height of a rendered line (the texture draw_text places at y).
+  int text_height(int size_px);
 
   void draw_category_icon(CategoryIcon icon, float cx, float cy, float size, Color4 color);
 
@@ -99,6 +101,8 @@ class Renderer {
   // Exact pixel sizes are opened on first use so draw_text(size_px) renders at
   // the requested size instead of snapping to one of the four presets above.
   std::string font_path_;
+  std::string font_bold_path_;
+  static constexpr int kBoldFromPx = 30;
   mutable std::unordered_map<int, TTF_Font*> sized_fonts_;
 
   std::unordered_map<std::string, TextTexture> text_cache_;
