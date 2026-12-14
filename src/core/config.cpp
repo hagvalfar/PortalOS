@@ -207,7 +207,10 @@ bool load_config(const std::string& path, PortalConfig& out) {
       if (val != "https://raw.githubusercontent.com/PortalOS-Handheld/PortalOS-Themes/main/catalog.json")
         out.theme_store_url = val;
     }
-    else if (key == "app_store_url") out.app_store_url = val;
+    else if (key == "app_store_url") {
+      if (val != "https://raw.githubusercontent.com/PortalOS-Handheld/PortalOS-Apps/main/catalog.json")
+        out.app_store_url = val;
+    }
     else if (key == "update_repo") out.update_repo = val;
   }
   return true;

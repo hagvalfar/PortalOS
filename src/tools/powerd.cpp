@@ -419,6 +419,7 @@ int main(int argc, char** argv) {
   }
 
   int volume = load_volume();
+  int pre_mute_volume = (volume > 0) ? volume : 12;
   apply_volume(volume);
   set_speaker_muted(headphones_inserted(fds));
   long volume_changed_at = 0;
@@ -434,9 +435,26 @@ int main(int argc, char** argv) {
   long ignore_until = 0;
 
   while (g_running) {
-    const int timeout_ms = key_down ? 100 : 1000;
+    const int timeout_ms = key_down ? 100 : 250;
     const int ret = poll(pfds.data(), pfds.size(), timeout_ms);
     if (ret < 0) continue;
+
+    // Handle external volume commands (e.g. FN Mute toggle from portal-xmb).
+    if (access("/tmp/portal_volume_cmd", F_OK) == 0) {
+      const std::string cmd = read_trimmed("/tmp/portal_volume_cmd");
+      unlink("/tmp/portal_volume_cmd");
+      if (cmd == "toggle_mute") {
+        if (volume > 0) {
+          pre_mute_volume = volume;
+          volume = 0;
+        } else {
+          volume = (pre_mute_volume > 0) ? pre_mute_volume : 12;
+        }
+        apply_volume(volume);
+        publish_volume(volume);
+        show_volume_osd(volume);
+      }
+    }
 
     const long now = monotonic_ms();
     if (key_down && now - key_down_since >= kPoweroffHoldMs) {
@@ -467,6 +485,7 @@ int main(int argc, char** argv) {
             continue;
           }
           volume = next;
+          if (volume > 0) pre_mute_volume = volume;
           volume_changed_at = now;
           apply_volume(volume);
           publish_volume(volume);

@@ -97,8 +97,11 @@ std::string execute_fn_action(PortalConfig& cfg, const ThemeSpec& active_theme, 
       cfg.fan_mode = (cfg.fan_mode == FanMode::Performance) ? FanMode::Auto : FanMode::Performance;
       config_dirty = true;
       return std::string("Fan: ") + to_string(cfg.fan_mode);
-    case FnAction::MuteAudio:
-      return "Audio Toggle";
+    case FnAction::MuteAudio: {
+      std::ofstream cmd("/tmp/portal_volume_cmd", std::ios::trunc);
+      if (cmd.is_open()) cmd << "toggle_mute\n";
+      return "Audio Mute Toggle";
+    }
     case FnAction::Disabled:
       return "";
   }
