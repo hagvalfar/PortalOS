@@ -1,4 +1,5 @@
 #include <SDL.h>
+#include <unistd.h>
 
 #include <iostream>
 #include <string>
@@ -77,46 +78,58 @@ int main(int argc, char* argv[]) {
   }
   SDL_GL_SetSwapInterval(1);
 
-  portal::Renderer renderer;
-  if (!renderer.init(cfg.assets_root)) {
-    SDL_GL_DeleteContext(gl_ctx);
-    SDL_DestroyWindow(window);
-    SDL_Quit();
-    return 1;
-  }
-
-  portal::InputManager input_mgr;
-  input_mgr.init();
-  input_mgr.load_keyremap(cfg.data_root + "/PortalOS/keyremap.conf");
-  portal::InputState input;
-
-  portal::XmbApp app(cfg, config_path);
-  app.set_input_manager(&input_mgr);
-  if (resize_ui) app.set_resize_ui_mode(true);
-  app.init();
-
-  Uint64 prev_ticks = SDL_GetPerformanceCounter();
-  const double freq = static_cast<double>(SDL_GetPerformanceFrequency());
-
   int exit_code = 0;
-  while (true) {
-    const Uint64 now = SDL_GetPerformanceCounter();
-    float dt = static_cast<float>((now - prev_ticks) / freq);
-    prev_ticks = now;
-    if (dt > 0.1f) dt = 0.016f;
-
-    input_mgr.poll(cfg.swap_xo, input);
-    const auto res = app.update(dt, input);
-    if (res.should_quit) {
-      exit_code = res.exit_code;
-      break;
+  {
+    portal::Renderer renderer;
+    if (!renderer.init(cfg.assets_root)) {
+      SDL_GL_DeleteContext(gl_ctx);
+      SDL_DestroyWindow(window);
+      SDL_Quit();
+      return 1;
     }
 
-    app.render(renderer);
-    renderer.end_frame(window);
+    portal::InputManager input_mgr;
+    input_mgr.init();
+    input_mgr.load_keyremap(cfg.data_root + "/PortalOS/keyremap.conf");
+    portal::InputState input;
+
+    portal::XmbApp app(cfg, config_path);
+    app.set_input_manager(&input_mgr);
+    if (resize_ui) app.set_resize_ui_mode(true);
+    app.init();
+
+    Uint64 prev_ticks = SDL_GetPerformanceCounter();
+    const double freq = static_cast<double>(SDL_GetPerformanceFrequency());
+
+    while (true) {
+      const Uint64 now = SDL_GetPerformanceCounter();
+      float dt = static_cast<float>((now - prev_ticks) / freq);
+      prev_ticks = now;
+      if (dt > 0.1f) dt = 0.016f;
+
+      input_mgr.poll(cfg.swap_xo, input);
+      const auto res = app.update(dt, input);
+      if (res.should_quit) {
+        exit_code = res.exit_code;
+        break;
+      }
+
+      app.render(renderer);
+      renderer.end_frame(window);
+    }
+
+    renderer.shutdown();
+#ifdef PORTAL_TARGET_TG5050
+    // On TG5050, Mix_CloseAudio()/SDL_Quit()/thread joins can deadlock ALSA/Mali on exit.
+    // Release GL/window cleanly and terminate immediately so runportal.sh gets exit_code.
+    SDL_GL_DeleteContext(gl_ctx);
+    SDL_DestroyWindow(window);
+    std::cout.flush();
+    std::cerr.flush();
+    _exit(exit_code);
+#endif
   }
 
-  renderer.shutdown();
   SDL_GL_DeleteContext(gl_ctx);
   SDL_DestroyWindow(window);
   SDL_Quit();
