@@ -19,11 +19,17 @@ int main(int argc, char* argv[]) {
   cfg.assets_root = "/mnt/SDCARD/PortalOS/assets";
 #endif
 
+  std::string cli_data_root;
+  std::string cli_assets_root;
   for (int i = 1; i < argc; ++i) {
     const std::string arg = argv[i];
-    if (arg == "--data-root" && i + 1 < argc) cfg.data_root = argv[++i];
-    else if (arg == "--assets" && i + 1 < argc) cfg.assets_root = argv[++i];
-    else if (arg == "--fullscreen") fullscreen = true;
+    if (arg == "--data-root" && i + 1 < argc) {
+      cli_data_root = argv[++i];
+      cfg.data_root = cli_data_root;
+    } else if (arg == "--assets" && i + 1 < argc) {
+      cli_assets_root = argv[++i];
+      cfg.assets_root = cli_assets_root;
+    } else if (arg == "--fullscreen") fullscreen = true;
     else if (arg == "--windowed") fullscreen = false;
     else if (arg == "--skip-coldboot") skip_coldboot_override = true;
     else if (arg == "--resize-ui") resize_ui = true;
@@ -31,9 +37,13 @@ int main(int argc, char* argv[]) {
 
   const std::string config_path = cfg.data_root + "/PortalOS/portal.conf";
   portal::load_config(config_path, cfg);
+  if (!cli_data_root.empty()) cfg.data_root = cli_data_root;
+  if (!cli_assets_root.empty()) cfg.assets_root = cli_assets_root;
   if (skip_coldboot_override) cfg.skip_coldboot = true;
 
-  if (SDL_Init(SDL_INIT_VIDEO | SDL_INIT_AUDIO | SDL_INIT_GAMECONTROLLER) != 0) {
+  const Uint32 sdl_flags =
+      resize_ui ? SDL_INIT_VIDEO : (SDL_INIT_VIDEO | SDL_INIT_AUDIO | SDL_INIT_GAMECONTROLLER);
+  if (SDL_Init(sdl_flags) != 0) {
     std::cerr << "[PortalOS] SDL_Init failed: " << SDL_GetError() << "\n";
     return 1;
   }

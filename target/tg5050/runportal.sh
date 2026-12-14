@@ -113,18 +113,22 @@ while true; do
       exec >/tmp/portal_boot.log 2>&1
       cd /tmp
       printf '5|Preparing SD card resize...\n' > /tmp/portal_sd_progress
+      HOME="/tmp/portal_resize_ui" \
+      SDL_GAMECONTROLLERCONFIG_FILE="" \
       LD_LIBRARY_PATH="/usr/trimui/lib:/lib:/usr/lib" \
         /tmp/portal_resize_ui/portal-xmb \
         --data-root /tmp/portal_resize_ui \
         --assets /tmp/portal_resize_ui/assets \
         --fullscreen --resize-ui >/tmp/portal_resize_ui.log 2>&1 &
       UI_PID=$!
+      sleep 1
 
       if [ -f /tmp/portal_expand_sdcard.sh ]; then
         PORTAL_EXPAND_IN_TMP=1 sh /tmp/portal_expand_sdcard.sh || true
       fi
       touch /tmp/portal_sd_done
       wait "${UI_PID}" 2>/dev/null || true
+      cp /tmp/portal_resize_ui.log "${PORTAL_DIR}/resize_ui.log" 2>/dev/null || true
       rm -rf /tmp/portal_resize_ui /tmp/portal_sd_progress /tmp/portal_sd_done
 
       exec >> "${PORTAL_DIR}/portal.log" 2>&1
