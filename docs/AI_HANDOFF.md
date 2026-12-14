@@ -58,7 +58,7 @@ These were found by reading the stock rootfs and binaries. Check any new idea ag
   - volume keys and headphone switching
   - the background MTP toggle (the previous synchronous version could freeze the UI)
   - the NTP clock sync and time zone
-  - an OTA update with the CA bundle: **the user reports that OTA from v0.42 to v0.42.1 fails**; the cause is unknown. Read `PortalOS/ota.log` after the next attempt.
+  - an OTA update with the CA bundle: **OTA from v0.42 failed**: `ota.log` showed curl exit 6 (could not resolve host). Cause: no DHCP client at boot, so no IP/`/tmp/resolv.conf`. `runportal.sh` `setup_wifi` now starts a persistent `udhcpc -b` (fds closed); `network.cpp` connect sends it USR1 or starts it. Not yet confirmed on device.
   - the resize fix on a 256 GB card
   - the bootscreens on the device
   - the power-on logo switch (install and restore)
@@ -71,7 +71,7 @@ These were found by reading the stock rootfs and binaries. Check any new idea ag
 ## Latest round (after v0.42.1, not released)
 
 1. **SD resize on large cards:** fixed the "card busy" skip, see the table above.
-2. **OTA:** the user reports the update from v0.42 fails. Not reproduced; `ota.log` was added to find out why. The check path, the release assets and the checksum were verified from a PC and are fine.
+2. **OTA:** failed because DNS did not work (no udhcpc at boot). Fixed on this branch; confirm with `ota.log` after a version bump/release. Note for settings rows: a row with a non-empty value reacts to A via `change()`, not `activate()` (this broke the power-on logo row at first).
 3. **New logo** (Emblem) as boot logo, launcher icon and README/site logo; four more designs as selectable **bootscreens**.
 4. **Setup wizard:** the theme list scrolls (5 rows), it ran out of the panel with 16 themes.
 5. **Website** on GitHub Pages and **screenshots** in the README and wiki.
