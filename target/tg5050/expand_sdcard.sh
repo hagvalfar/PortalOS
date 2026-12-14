@@ -241,26 +241,51 @@ if [ "${FATRESIZE_RC}" = "0" ] && [ "${NEW_PART_SECTORS}" -le "${PART_SECTORS}" 
   echo "Partition size now: $(cat "${SYS_PART}/size" 2>/dev/null) sectors"
 fi
 
-is_mounted() { awk -v mp="${SD_MNT}" '$2 == mp {f=1} END {exit !f}' /proc/mounts; }
-for attempt in 1 2 3; do
-  is_mounted && break
+# Where the card's partition is mounted now, if anywhere: mdev may have
+# mounted it again by itself after the partition table changed.
+current_mount() { awk -v dev="${PART_DEV}" '$1 == dev {print $2; exit}' /proc/mounts; }
+
+for attempt in 1 2 3 4 5 6 7 8 9 10; do
+  [ -n "$(current_mount)" ] && break
+  if [ ! -b "${PART_DEV}" ]; then
+    # libparted re-creates the partition; mdev may have dropped the node.
+    echo "$(date +%H:%M:%S) ${PART_DEV} missing, running mdev -s"
+    mdev -s 2>&1 || true
+    sleep 1
+    continue
+  fi
   mkdir -p "${SD_MNT}"
+  echo "$(date +%H:%M:%S) mount attempt ${attempt}"
   mount -t vfat -o iocharset=utf8,noatime,async,errors=continue "${PART_DEV}" "${SD_MNT}" 2>&1 \
+    || /etc/mdev/do_mount "${PART_DEV}" "${SD_MNT}" -o iocharset=utf8,defaults,noatime,async,errors=continue 2>&1 \
     || mount "${PART_DEV}" "${SD_MNT}" 2>&1 || true
+  [ -n "$(current_mount)" ] && break
   sleep 1
 done
-# Restore the stock symlink if mdev removed it.
+
+NOW_MNT="$(current_mount)"
+if [ -z "${NOW_MNT}" ]; then
+  echo "[PortalOS] Could not remount ${PART_DEV} after resize."
+  echo "--- /proc/partitions"; cat /proc/partitions
+  echo "--- /dev"; ls -l /dev/mmcblk* 2>&1
+  echo "--- mounts"; grep -i -E "mmc|sdcard" /proc/mounts
+  echo "--- dmesg"; dmesg 2>/dev/null | tail -n 40
+  sync
+  # The card is mounted again at boot by the firmware; a reboot is the safe
+  # way back instead of leaving PortalOS without its files (black screen).
+  set_progress 100 "SD card could not be remounted - restarting..."
+  echo "SD resize failed (remount)" > /tmp/portal_sd_expand_result
+  sleep 4
+  sync
+  reboot -f
+  exit 0
+fi
+echo "$(date +%H:%M:%S) card mounted at ${NOW_MNT}"
+SD_MNT="${NOW_MNT}"
+# Point /mnt/SDCARD at it again if mdev removed or moved the link.
 if [ "${SD_MNT}" != "${SDCARD}" ] && [ ! -e "${SDCARD}/PortalOS" ]; then
   [ -L "${SDCARD}" ] && rm -f "${SDCARD}"
   [ -e "${SDCARD}" ] || ln -s "${SD_MNT}" "${SDCARD}"
-fi
-
-if ! is_mounted; then
-  echo "[PortalOS] Could not remount ${SDCARD} after resize."
-  echo "SD resize failed (remount)" > /tmp/portal_sd_expand_result
-  set_progress 100 "SD resize failed (remount)"
-  touch /tmp/portal_sd_done
-  exit 0
 fi
 
 # Only trust the result if fatresize succeeded AND the mounted file system

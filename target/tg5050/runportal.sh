@@ -210,6 +210,12 @@ while true; do
       cp /tmp/portal_resize_ui.log "${PORTAL_DIR}/resize_ui.log" 2>/dev/null || true
       rm -rf /tmp/portal_resize_ui /tmp/portal_sd_progress /tmp/portal_sd_done
 
+      if [ ! -x "${BIN}" ] && [ ! -f "${BIN}" ]; then
+        # The card did not come back after the resize: restart instead of
+        # running on without the UI (black screen).
+        sync
+        reboot -f
+      fi
       exec >> "${PORTAL_DIR}/portal.log" 2>&1
       EXTRA_ARGS="--skip-coldboot"
       continue
