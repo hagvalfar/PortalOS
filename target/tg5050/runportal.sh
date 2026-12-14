@@ -138,6 +138,14 @@ setup_wifi() {
         wpa_supplicant -B -D nl80211 -i wlan0 -c /tmp/wpa_supplicant.conf >/dev/null 2>&1 || true
     fi
   fi
+  # DHCP: the stock firmware's Wi-Fi service, which PortalOS does not run,
+  # normally gets the address and DNS servers. Without it wlan0 associated
+  # but had no IP and no /tmp/resolv.conf, so every download failed with
+  # "could not resolve host". udhcpc keeps retrying in the background until
+  # the network is up and renews the lease itself.
+  if ! pidof udhcpc >/dev/null 2>&1; then
+    (close_inherited_fds; cd /tmp && udhcpc -i wlan0 -b -t 5 -T 3 -A 10 -p /var/run/udhcpc.wlan0.pid </dev/null >/dev/null 2>&1 &)
+  fi
   echo "[PortalOS] Wi-Fi interface: $(ip -o link show wlan0 2>/dev/null || ifconfig wlan0 2>/dev/null | head -n 1 || echo unavailable)"
 }
 
