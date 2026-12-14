@@ -49,6 +49,12 @@ cp -r "${ROOT_DIR}/target/tg5050/Apps/PortalOS/." "${SD_STAGE}/Apps/PortalOS/"
 chmod +x "${SD_STAGE}/Apps/PortalOS/launch.sh"
 cp -rn "${ROOT_DIR}/assets/themes/." "${SD_STAGE}/Themes/" 2>/dev/null || true
 
+# Ensure all staged files/directories are readable & writable by any user
+chmod -R a+rwX "${SD_STAGE}"
+if [[ -n "${SUDO_UID:-}" && -n "${SUDO_GID:-}" ]]; then
+  chown -R "${SUDO_UID}:${SUDO_GID}" "${SD_STAGE}"
+fi
+
 # Compute required size (+512 MiB headroom, or override with PORTAL_SD_SIZE_GB=64)
 USED_MB="$(du -sm "${SD_STAGE}" | awk '{print $1}')"
 if [[ -n "${PORTAL_SD_SIZE_GB:-}" ]]; then
@@ -79,6 +85,11 @@ else
   echo "[PortalOS] Staged SD folder is ready at: ${SD_STAGE}"
   echo "[PortalOS] Copy its contents to a FAT32 SD card, or install mtools and re-run."
   exit 0
+fi
+
+chmod a+rw "${OUT_IMG}"
+if [[ -n "${SUDO_UID:-}" && -n "${SUDO_GID:-}" ]]; then
+  chown "${SUDO_UID}:${SUDO_GID}" "${OUT_IMG}"
 fi
 
 echo "[PortalOS] Image ready: ${OUT_IMG}"
