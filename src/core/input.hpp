@@ -4,6 +4,7 @@
 #include <array>
 #include <cstdint>
 #include <string>
+#include <vector>
 
 namespace portal {
 
@@ -75,10 +76,13 @@ class InputManager {
   int prev_stick_dir_y_ = 0;
   std::array<int, static_cast<std::size_t>(Action::Count)> custom_buttons_{};
   bool custom_initialized_ = false;
+  std::vector<int> evdev_fds_;
 
   void ensure_custom_init();
   Action resolve_controller_button(Uint8 button, bool swap_xo) const;
   void open_first_controller();
+  void open_evdev_special_keys();
+  void poll_evdev_special_keys(InputState& state);
 };
 
 }  // namespace portal

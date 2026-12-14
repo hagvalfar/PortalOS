@@ -104,7 +104,7 @@ export LD_LIBRARY_PATH="./:${PPSSPP_DIR}:${SDCARD}:${SDCARD}/lib:/mnt/UDISK:/usr
 
 echo "[PortalOS] Launching PPSSPPSDL (${BACKEND}, ${RES}x): ${GAME_PATH}"
 t_start="$(date +%s 2>/dev/null || echo 0)"
-./PPSSPPSDL "${GAME_PATH}"
+./PPSSPPSDL --pause-menu-exit "${GAME_PATH}"
 rc=$?
 t_end="$(date +%s 2>/dev/null || echo 0)"
 echo "[PortalOS] PPSSPPSDL exited with code ${rc}"
@@ -115,7 +115,7 @@ if [ "${rc}" -ne 0 ] && [ "${BACKEND}" != "OpenGL ES" ] && [ $((t_end - t_start)
   if [ -f "${PPSSPP_INI}" ]; then
     sed -i 's/^GraphicsBackend = .*/GraphicsBackend = 2 (OPENGL_ES)/' "${PPSSPP_INI}"
   fi
-  ./PPSSPPSDL "${GAME_PATH}"
+  ./PPSSPPSDL --pause-menu-exit "${GAME_PATH}"
   rc=$?
   echo "[PortalOS] PPSSPPSDL (OpenGL ES) exited with code ${rc}"
 fi
@@ -124,5 +124,5 @@ if [ "${rc}" -ne 0 ]; then
   echo "PPSSPP launch failed (exit ${rc})" > /tmp/portal_ppsspp_error
 fi
 
-# Restore balanced clocks when returning to XMB
-apply_cpu_cluster ondemand 672000 1416000 840000 1800000
+# Restore balanced clocks in background so XMB appears immediately
+apply_cpu_cluster ondemand 672000 1416000 840000 1800000 &

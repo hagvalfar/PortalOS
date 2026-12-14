@@ -215,11 +215,16 @@ void XmbApp::init() {
   sfx_back_ = Mix_LoadWAV((cfg_.assets_root + "/sounds/back.wav").c_str());
   sfx_launch_ = Mix_LoadWAV((cfg_.assets_root + "/sounds/launch.wav").c_str());
 #endif
-  reload_libraries();
   apply_active_theme();
   apply_rgb_leds(cfg_, current_theme_);
   if (!cfg_.setup_completed) {
+    reload_libraries();
     init_setup_wizard();
+  } else if (cfg_.skip_coldboot) {
+    // Returning from a game: render first XMB frame immediately, scan libraries on frame 2
+    pending_library_reload_ = true;
+  } else {
+    reload_libraries();
   }
   screen_ = cfg_.skip_coldboot ? (cfg_.setup_completed ? AppScreen::MainXmb : AppScreen::SetupWizard)
                                : AppScreen::Coldboot;
@@ -651,6 +656,10 @@ XmbUpdateResult XmbApp::update(float dt, const InputState& input) {
   XmbUpdateResult res;
   last_input_ = input;
   time_sec_ += dt;
+  if (pending_library_reload_ && time_sec_ > 0.05f) {
+    pending_library_reload_ = false;
+    reload_libraries();
+  }
   if (toast_timer_ > 0.0f) {
     toast_timer_ = std::max(0.0f, toast_timer_ - dt);
   }
@@ -1992,10 +2001,17 @@ void XmbApp::render_active_screen(Renderer& r) {
     draw_pad_box(264.0f, 252.0f, 54.0f, 48.0f, "RT", last_input_.is_held(Action::Right));
 
     // Right Face Buttons (TSPS Nintendo-style diamond: North=X, West=Y, East=A, South=B)
+#ifdef PORTAL_TARGET_TG5050
+    const bool north_held = last_input_.is_held(Action::Options) ||
+                            last_input_.raw_btn_held[SDL_CONTROLLER_BUTTON_X];
+    const bool west_held = last_input_.is_held(Action::Square) ||
+                           last_input_.raw_btn_held[SDL_CONTROLLER_BUTTON_Y];
+#else
     const bool north_held = last_input_.is_held(Action::Options) ||
                             last_input_.raw_btn_held[SDL_CONTROLLER_BUTTON_Y];
     const bool west_held = last_input_.is_held(Action::Square) ||
                            last_input_.raw_btn_held[SDL_CONTROLLER_BUTTON_X];
+#endif
     const bool east_held = last_input_.raw_btn_held[SDL_CONTROLLER_BUTTON_B] ||
                            (!cfg_.swap_xo && last_input_.is_held(Action::Confirm));
     const bool south_held = last_input_.raw_btn_held[SDL_CONTROLLER_BUTTON_A] ||

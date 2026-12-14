@@ -1,5 +1,9 @@
 #include "core/input.hpp"
 
+#include <fcntl.h>
+#include <linux/input.h>
+#include <unistd.h>
+
 #include <fstream>
 #include <sstream>
 
@@ -45,7 +49,8 @@ Action map_keycode(SDL_Keycode key, bool swap_xo) {
     case SDLK_F4:
     case SDLK_m:
     case SDLK_MENU: return Action::Menu;
-    case SDLK_HOME: return Action::Home;
+    case SDLK_HOME:
+    case SDLK_AC_HOME: return Action::Home;
     default: return Action::Count;
   }
 }
@@ -57,16 +62,18 @@ Action map_controller_button(Uint8 button, bool swap_xo) {
     case SDL_CONTROLLER_BUTTON_DPAD_LEFT: return Action::Left;
     case SDL_CONTROLLER_BUTTON_DPAD_RIGHT: return Action::Right;
 #ifdef PORTAL_TARGET_TG5050
-    // Trimui gamecontrollerdb maps Nintendo-style: South=B, East=A
+    // Trimui Nintendo-style layout: East=A (Confirm), South=B (Cancel), North=X (Options), West=Y
     case SDL_CONTROLLER_BUTTON_B: return swap_xo ? Action::Cancel : Action::Confirm;
     case SDL_CONTROLLER_BUTTON_A: return swap_xo ? Action::Confirm : Action::Cancel;
+    case SDL_CONTROLLER_BUTTON_X: return Action::Options;  // North / X
+    case SDL_CONTROLLER_BUTTON_Y: return Action::Square;   // West / Y
 #else
-    // Standard SDL/Xbox mapping: South=A (Cross), East=B (Circle)
+    // Standard SDL/Xbox mapping: South=A (Cross), East=B (Circle), North=Y, West=X
     case SDL_CONTROLLER_BUTTON_A: return swap_xo ? Action::Cancel : Action::Confirm;
     case SDL_CONTROLLER_BUTTON_B: return swap_xo ? Action::Confirm : Action::Cancel;
-#endif
     case SDL_CONTROLLER_BUTTON_Y: return Action::Options;  // North / Triangle
     case SDL_CONTROLLER_BUTTON_X: return Action::Square;   // West / Square
+#endif
     case SDL_CONTROLLER_BUTTON_LEFTSHOULDER: return Action::L1;
     case SDL_CONTROLLER_BUTTON_RIGHTSHOULDER: return Action::R1;
     case SDL_CONTROLLER_BUTTON_LEFTSTICK: return Action::L3;
@@ -85,6 +92,49 @@ InputManager::~InputManager() {
   if (controller_) {
     SDL_GameControllerClose(controller_);
     controller_ = nullptr;
+  }
+  for (int fd : evdev_fds_) {
+    if (fd >= 0) close(fd);
+  }
+  evdev_fds_.clear();
+}
+
+void InputManager::open_evdev_special_keys() {
+  if (!evdev_fds_.empty()) return;
+  auto has_key = [](int fd, int code) -> bool {
+    unsigned char bits[(KEY_MAX + 7) / 8] = {};
+    if (ioctl(fd, EVIOCGBIT(EV_KEY, sizeof(bits)), bits) < 0) return false;
+    return (bits[code / 8] & (1 << (code % 8))) != 0;
+  };
+  for (int i = 0; i < 16; ++i) {
+    const std::string dev = "/dev/input/event" + std::to_string(i);
+    int fd = open(dev.c_str(), O_RDONLY | O_NONBLOCK);
+    if (fd < 0) continue;
+    if (has_key(fd, KEY_HOME) || has_key(fd, KEY_HOMEPAGE) || has_key(fd, KEY_MENU) ||
+        has_key(fd, BTN_MODE)) {
+      evdev_fds_.push_back(fd);
+    } else {
+      close(fd);
+    }
+  }
+}
+
+void InputManager::poll_evdev_special_keys(InputState& state) {
+  struct input_event ev {};
+  for (int fd : evdev_fds_) {
+    while (read(fd, &ev, sizeof(ev)) == static_cast<ssize_t>(sizeof(ev))) {
+      if (ev.type != EV_KEY) continue;
+      Action a = Action::Count;
+      if (ev.code == KEY_HOME || ev.code == KEY_HOMEPAGE || ev.code == BTN_MODE) {
+        a = Action::Home;
+      } else if (ev.code == KEY_MENU) {
+        a = Action::Menu;
+      }
+      if (a != Action::Count) {
+        if (ev.value == 1) trigger_action(state, a);
+        else if (ev.value == 0) release_action(state, a);
+      }
+    }
   }
 }
 
@@ -196,6 +246,7 @@ Action InputManager::resolve_controller_button(Uint8 button, bool swap_xo) const
 void InputManager::init() {
   ensure_custom_init();
   open_first_controller();
+  open_evdev_special_keys();
 }
 
 void InputManager::poll(bool swap_xo, InputState& state) {
@@ -263,10 +314,26 @@ void InputManager::poll(bool swap_xo, InputState& state) {
         }
         break;
       }
+      case SDL_JOYBUTTONDOWN: {
+        if (ev.jbutton.button < state.raw_btn_held.size()) {
+          state.raw_btn_held[ev.jbutton.button] = true;
+          state.raw_btn_pressed[ev.jbutton.button] = true;
+        }
+        if (state.last_raw_button < 0) state.last_raw_button = ev.jbutton.button;
+        break;
+      }
+      case SDL_JOYBUTTONUP: {
+        if (ev.jbutton.button < state.raw_btn_held.size()) {
+          state.raw_btn_held[ev.jbutton.button] = false;
+        }
+        break;
+      }
       default:
         break;
     }
   }
+
+  poll_evdev_special_keys(state);
 
   if (controller_) {
     const int ax = SDL_GameControllerGetAxis(controller_, SDL_CONTROLLER_AXIS_LEFTX);

@@ -168,6 +168,7 @@ class XmbApp {
 
   bool home_confirm_open_ = false;
   int home_confirm_cursor_ = 0;
+  bool pending_library_reload_ = false;
 
   bool resize_ui_mode_ = false;
   float resize_progress_ = 0.05f;
