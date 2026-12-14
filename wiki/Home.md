@@ -1,0 +1,37 @@
+# Welcome to the PortalOS Wiki
+
+**PortalOS** is a lightweight, native C++20 / OpenGL ES **PSP-style XMB (XrossMediaBar)** operating environment built specifically for the **Trimui Smart Pro S (`TG5050`)**.
+
+It transforms the Trimui Smart Pro S into a sleek, dedicated PSP gaming and media handheld while keeping Trimui's official `TG5050` Linux kernel, Mali-G57 Vulkan/GLES drivers, Wi-Fi 6, Bluetooth 5.4, active cooling fan, and RGB joystick rings.
+
+---
+
+## Official Editions (v0.2.0+)
+
+PortalOS ships in **two official SD card editions** so you can choose between Trimui's stock PPSSPP build or the latest PPSSPP 2.0 release:
+
+| Edition | Image Asset | PPSSPP Backend | Highlights |
+|---|---|---|---|
+| **PPSSPP 1.19.3** | `PortalOS-v0.2.0-TG5050-PPSSPP-1.19.3.img.xz` | Stock TG5050 PPSSPP 1.19.3 (SDL2) | Proven stock stability, Vulkan & OpenGL ES |
+| **PPSSPP 2.0** | `PortalOS-v0.2.0-TG5050-PPSSPP-2.0.img.xz` | Cross-compiled PPSSPP v2.0 (static SDL3) | Latest PPSSPP 2.0 fixes & features, KMSDRM/Mali Vulkan & OpenGL ES |
+
+Download both editions from **[GitHub Releases](https://github.com/hagvalfar/PortalOS/releases)**.
+
+---
+
+## Hardware Target (`TG5050`)
+
+- **Device:** Trimui Smart Pro S (`TG5050`) — *do not flash `TG5040` images on the Smart Pro S!*
+- **SoC / GPU:** Allwinner A523 (8× Cortex-A55) + ARM Mali-G57 MC1 (Vulkan & OpenGL ES)
+- **Display:** 4.96" IPS, 1280×720 (exact 16:9 PSP aspect ratio)
+- **Memory:** 1 GB LPDDR4X + **512 MiB LZ4/ZSTD zRAM Swap** (PortalOS unloads itself when launching PPSSPP so games get maximum RAM)
+
+---
+
+## Documentation Index
+
+1. **[Installation & Flashing](Installation-and-Flashing)** — eMMC recovery (if your TSPS has no OS), flashing `.img.xz` with balenaEtcher, Setup Wizard, automatic SD resize, folder structure, and custom bootlogo.
+2. **[Controls & Daily Usage](Controls-and-Usage)** — Trimui Smart Pro S button mapping (`A / B / X / Y` & PlayStation icons), XMB categories, VSH Menu, Standby/Power, Input Tester, Button Remapper, Media Players, Wi-Fi, Bluetooth, and OTA Updates.
+3. **[Theme Creation Guide](Theme-Creation-Guide)** — Creating custom `.ptheme` packs (`theme.json`), wave colors, local testing, and publishing to the Theme Store.
+4. **[App Store & App Packaging](App-Store-and-Packaging)** — Installing PortMaster, RetroArch, Moonlight, Grout, PICO-8, FTP/SSH servers & more, plus packaging your own apps and `.pak.zip` bundles.
+5. **[Building from Source](Building-from-Source)** — Ubuntu PC preview, Docker TG5050 cross-compilation, building PPSSPP v2.0 (SDL3), building both SD images, and troubleshooting with `portal.log`.

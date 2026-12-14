@@ -154,4 +154,4 @@ Edit `assets/app_store/catalog.json` (for built-in apps) or your remote `app_cat
 
 1. Upload your `.zip` archives to GitHub Releases.
 2. Host your `catalog.json` in a GitHub repository and set `app_store_url` in `portal.conf` (or `src/core/config.hpp`) to its `raw.githubusercontent.com` URL.
-3. Users can press **Triangle / `T`** inside **Store → App Store** at any time to refresh the online catalog and install new apps.
+3. Users can press **`X` / `△`** inside **Store → App Store** at any time to refresh the online catalog and install new apps.

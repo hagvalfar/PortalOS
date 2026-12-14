@@ -1,0 +1,78 @@
+# Installation & Flashing
+
+This guide covers everything from flashing a ready-made PortalOS SD card image to preparing a brand-new Trimui Smart Pro S (`TG5050`) that has no stock OS installed yet.
+
+> **Warning:** PortalOS is built exclusively for the **Trimui Smart Pro S (`TG5050`)**. Never flash `TG5040` (original Smart Pro) firmware onto a `TG5050` device.
+
+---
+
+## 1. Prerequisites (If Your TSPS Has No Internal OS)
+
+PortalOS boots directly from your MicroSD card on top of Trimui's official `TG5050` eMMC Linux base (`v1.0.1`). If your device is completely empty or won't boot:
+
+1. Download the official Trimui Smart Pro S **SD Recovery Image** (`sd_recovery_tg5050_smart_pro_S_v1.0.1_20251218.7z`).
+2. Extract it and flash the `.img` onto a spare MicroSD card using **balenaEtcher** or `dd`.
+3. Power off the TSPS completely (hold Power for **20 seconds**).
+4. Insert the recovery SD card and plug in a **USB-C power cable** (do not press any buttons).
+5. Wait for the green progress bar to finish and the device to power off automatically.
+6. Remove the recovery card — the `TG5050` base OS is now installed on internal eMMC.
+
+---
+
+## 2. Flashing PortalOS to Your Main MicroSD Card
+
+1. Download your preferred edition from **[GitHub Releases](https://github.com/hagvalfar/PortalOS/releases)**:
+   - `PortalOS-v0.2.0-TG5050-PPSSPP-1.19.3.img.xz`
+   - `PortalOS-v0.2.0-TG5050-PPSSPP-2.0.img.xz`
+2. Open **[balenaEtcher](https://etcher.balena.io/)**, select the `.img.xz` file directly (no need to extract it first), select your MicroSD card, and click **Flash**.
+3. **Linux Users:** Unplug and re-plug the SD card after flashing so your desktop automounter mounts the FAT32 partition with normal user write permissions (no `sudo` required to copy ROMs/media).
+4. Insert the SD card into your Trimui Smart Pro S and power it on — PortalOS boots automatically via `.tmp_update/updater` (removing the SD card returns cleanly to Stock OS with zero brick risk).
+
+---
+
+## 3. First-Run Setup Wizard & Automatic SD Resize
+
+On the very first boot, PortalOS guides you through a 7-step Setup Wizard:
+
+1. **Language:** English (default) or German
+2. **Wi-Fi (Optional):** Scan nearby networks and enter passwords with the built-in On-Screen Keyboard
+3. **OTA Update Check:** Check GitHub Releases for newer PortalOS versions
+4. **Date, Time & Clock Format:** Set date/time and choose 24h or 12h clock
+5. **Theme:** Choose your starting XMB wave theme
+6. **Optional Apps:** Optionally pre-install **PortMaster** and **RetroArch** (can also be installed later in **Store → App Store**)
+7. **Controls Overview:** Quick summary of all Trimui Smart Pro S buttons
+
+### Automatic FAT32 Partition Expansion
+Immediately after finishing the Setup Wizard, PortalOS displays a visual progress overlay and runs a bundled static `aarch64` `fatresize` to expand the FAT32 partition from 2.2 GB to **100% of your SD card** (e.g., 64 GB, 128 GB, 256 GB), then launches straight into the XMB.
+
+---
+
+## 4. SD Card Folder Layout
+
+Copy your games, media, and custom themes into the following folders on the SD card root (`/mnt/SDCARD/`):
+
+| Folder | Contents |
+|---|---|
+| `/ISO/` | PSP games (`.iso`, `.cso`, `.chd`) |
+| `/PSP/GAME/` | PSP Homebrew / EBOOT games (`EBOOT.PBP`) |
+| `/PSP/SAVEDATA/` | PSP game save files |
+| `/Music/` | Audio files (`.mp3`, `.flac`, `.ogg`, `.wav`, `.m4a`) |
+| `/Videos/` | Video files (`.mp4`, `.mkv`, `.avi`, `.mov`, `.webm`) |
+| `/Pictures/` | Photos & wallpapers (`.png`, `.jpg`, `.jpeg`, `.bmp`) |
+| `/Themes/` | Local custom themes (`/Themes/<id>/theme.json`) |
+| `/Apps/` | Installed App Store apps & PortMaster |
+| `/PortalOS/` | PortalOS binaries, `portal.conf`, `keyremap.conf`, `portal.log` |
+
+> **Tip:** PortalOS automatically reads `PARAM.SFO`, `ICON0.PNG`, and `PIC1.PNG` directly from PSP `.iso` files and scrapes missing cover art in the background when connected to Wi-Fi.
+
+---
+
+## 5. Installing the Custom Bootlogo (`1280×720`)
+
+To replace the stock Trimui boot splash with the PortalOS `1280×720` bootlogo:
+
+```sh
+sh /mnt/SDCARD/PortalOS/install_bootlogo.sh /mnt/SDCARD/PortalOS/assets/boot/bootlogo.bmp
+```
+
+The script verifies the BMP format/dimensions, backs up the original logo automatically, and writes `bootlogo.bmp` safely to the boot partition.
