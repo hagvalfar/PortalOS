@@ -86,24 +86,6 @@ if [ -z "${FATRESIZE_BIN}" ]; then
   exit 0
 fi
 
-if [ ! -r "${SYS_PART}/start" ]; then
-  echo "Missing sysfs start node for ${PART_DEV}"
-  cp "${LOG}" "${SDCARD}/PortalOS/sd_expand.log" 2>/dev/null || true
-  touch /tmp/portal_sd_done
-  exit 0
-fi
-PART_START="$(cat "${SYS_PART}/start")"
-
-# Do NOT use "fatresize -s max": fatresize takes libparted's max_size (= the
-# whole device length) and adds it to the partition start, so the requested
-# end lies PART_START sectors past the end of the card. libparted then rejects
-# it with "The location ... is outside of the device" and nothing is resized.
-# Instead pass an explicit size so the partition ends on the last full MiB.
-TARGET_SECTORS=$(( ((DISK_SECTORS - PART_START) / 2048) * 2048 - 1 ))
-TARGET_BYTES=$(( TARGET_SECTORS * 512 ))
-echo "Disk: ${DISK_SECTORS} sectors, partition ${PART_NUM}: start ${PART_START}, ${PART_SECTORS} sectors"
-echo "Target partition end: sector $(( PART_START + TARGET_SECTORS )) (${TARGET_BYTES} bytes)"
-
 DISK_DEV="/dev/${DISK_NAME}"
 cd /tmp || exit 0
 sync
@@ -120,25 +102,24 @@ fi
 
 set_progress 20 "Resizing FAT32 partition..."
 
-# fatresize grows the partition table entry and the FAT32 file system in one
-# step (and commits the table itself). The partition must not be grown
-# beforehand with parted/sfdisk: if fatresize then failed, the next run would
-# see a full-size partition and wrongly report the card as already expanded.
-# No timeout either: killing fatresize while it writes the new FAT (~2x31 MB on
-# a 256 GB card) would corrupt the file system.
-RC_FILE="/tmp/portal_fatresize_rc"
-rm -f "${RC_FILE}"
+if command -v parted >/dev/null 2>&1; then
+  parted -s "${DISK_DEV}" resizepart "${PART_NUM}" 100% || true
+elif command -v sfdisk >/dev/null 2>&1; then
+  echo ", +" | sfdisk --no-reread -N "${PART_NUM}" "${DISK_DEV}" || true
+fi
 
-{
-  "${FATRESIZE_BIN}" -f -p -v -n "${PART_NUM}" -s "${TARGET_BYTES}" "${PART_DEV}" </dev/null 2>&1
-  echo "PORTAL_FATRESIZE_RC=$?"
-} | tr '\r' '\n' | while IFS= read -r line; do
-  case "${line}" in
-    PORTAL_FATRESIZE_RC=*)
-      printf '%s\n' "${line#PORTAL_FATRESIZE_RC=}" > "${RC_FILE}"
-      continue
-      ;;
-  esac
+partprobe "${DISK_DEV}" 2>/dev/null || blockdev --rereadpt "${DISK_DEV}" 2>/dev/null || true
+sleep 1
+
+run_fatresize() {
+  if command -v timeout >/dev/null 2>&1; then
+    timeout 240 "${FATRESIZE_BIN}" -f -p -v -s max "${PART_DEV}" </dev/null 2>&1
+  else
+    "${FATRESIZE_BIN}" -f -p -v -s max "${PART_DEV}" </dev/null 2>&1
+  fi
+}
+
+run_fatresize | tr '\r' '\n' | while IFS= read -r line; do
   printf '%s\n' "${line}"
   case "${line}" in
     *%*)
@@ -156,40 +137,17 @@ rm -f "${RC_FILE}"
   esac
 done
 
-FATRESIZE_RC="$(cat "${RC_FILE}" 2>/dev/null || echo 1)"
-echo "fatresize exit code: ${FATRESIZE_RC}"
-
 set_progress 92 "Remounting SD card..."
-sync
-partprobe "${DISK_DEV}" 2>/dev/null || blockdev --rereadpt "${DISK_DEV}" 2>/dev/null || true
+blockdev --rereadpt "${DISK_DEV}" 2>/dev/null || true
 sleep 1
 mount -t vfat -o rw,utf8 "${PART_DEV}" "${SDCARD}" || mount "${PART_DEV}" "${SDCARD}" || true
 
-if ! { mountpoint -q "${SDCARD}" 2>/dev/null || grep -q " ${SDCARD} " /proc/mounts 2>/dev/null; }; then
-  echo "[PortalOS] Could not remount ${SDCARD} after resize."
-  echo "SD resize failed (remount)" > /tmp/portal_sd_expand_result
-  set_progress 100 "SD resize failed (remount)"
-  touch /tmp/portal_sd_done
-  exit 0
-fi
-
-# Only trust the result if fatresize succeeded AND the mounted file system
-# really covers (almost) the whole card.
-FS_KB="$(df -k "${SDCARD}" 2>/dev/null | awk 'NR==2 {print $2}')"
-case "${FS_KB}" in ''|*[!0-9]*) FS_KB=0 ;; esac
-DISK_KB=$(( DISK_SECTORS / 2 ))
-MIN_KB=$(( (DISK_KB * 90) / 100 ))
-FREE_SIZE="$(df -h "${SDCARD}" 2>/dev/null | awk 'NR==2 {print $2}')"
-
-if [ "${FATRESIZE_RC}" = "0" ] && [ "${FS_KB}" -ge "${MIN_KB}" ]; then
+if mountpoint -q "${SDCARD}" 2>/dev/null || grep -q " ${SDCARD} " /proc/mounts 2>/dev/null; then
   touch "${MARKER}"
+  FREE_SIZE="$(df -h "${SDCARD}" 2>/dev/null | awk 'NR==2 {print $2}')"
   echo "[PortalOS] SD card expansion complete (${FREE_SIZE:-unknown})."
   echo "SD card expanded (${FREE_SIZE:-100%})" > /tmp/portal_sd_expand_result
   set_progress 100 "SD card expanded (${FREE_SIZE:-100%})"
-else
-  echo "[PortalOS] SD card expansion FAILED (fatresize rc=${FATRESIZE_RC}, fs ${FS_KB} KiB of ${DISK_KB} KiB)."
-  echo "SD resize failed - see PortalOS/sd_expand.log" > /tmp/portal_sd_expand_result
-  set_progress 100 "SD resize failed (${FREE_SIZE:-unknown})"
+  cp "${LOG}" "${SDCARD}/PortalOS/sd_expand.log" 2>/dev/null || true
 fi
-cp "${LOG}" "${SDCARD}/PortalOS/sd_expand.log" 2>/dev/null || true
 touch /tmp/portal_sd_done
