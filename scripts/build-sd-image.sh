@@ -25,6 +25,7 @@ mkdir -p "${SD_STAGE}"
 mkdir -p "${SD_STAGE}/PortalOS/bin" \
          "${SD_STAGE}/Apps/PortalOS" \
          "${SD_STAGE}/.tmp_update" \
+         "${SD_STAGE}/trimui/app" \
          "${SD_STAGE}/ISO" \
          "${SD_STAGE}/PSP/GAME" \
          "${SD_STAGE}/PSP/SAVEDATA" \
@@ -38,8 +39,12 @@ chmod +x "${SD_STAGE}/PortalOS/bin/portal-xmb"
 cp -r "${ROOT_DIR}/assets" "${SD_STAGE}/PortalOS/"
 cp "${ROOT_DIR}/target/tg5050/"*.sh "${SD_STAGE}/PortalOS/"
 chmod +x "${SD_STAGE}/PortalOS/"*.sh
+cp "${ROOT_DIR}/target/tg5050/.tmp_update/updater" "${SD_STAGE}/.tmp_update/updater"
 cp "${ROOT_DIR}/target/tg5050/.tmp_update/tg5050.sh" "${SD_STAGE}/.tmp_update/tg5050.sh"
-chmod +x "${SD_STAGE}/.tmp_update/tg5050.sh"
+chmod +x "${SD_STAGE}/.tmp_update/updater" "${SD_STAGE}/.tmp_update/tg5050.sh"
+cp "${ROOT_DIR}/target/tg5050/trimui/app/MainUI" "${SD_STAGE}/trimui/app/MainUI"
+cp "${ROOT_DIR}/target/tg5050/trimui/app/runtrimui.sh" "${SD_STAGE}/trimui/app/runtrimui.sh"
+chmod +x "${SD_STAGE}/trimui/app/MainUI" "${SD_STAGE}/trimui/app/runtrimui.sh"
 cp -r "${ROOT_DIR}/target/tg5050/Apps/PortalOS/." "${SD_STAGE}/Apps/PortalOS/"
 chmod +x "${SD_STAGE}/Apps/PortalOS/launch.sh"
 cp -rn "${ROOT_DIR}/assets/themes/." "${SD_STAGE}/Themes/" 2>/dev/null || true

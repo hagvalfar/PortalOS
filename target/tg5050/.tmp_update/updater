@@ -1,0 +1,25 @@
+#!/bin/sh
+# Official TG5050 boot entry called by /usr/trimui/bin/runtrimui.sh
+set -u
+
+SDCARD="/mnt/SDCARD"
+export LD_LIBRARY_PATH="/usr/trimui/lib:${LD_LIBRARY_PATH:-}"
+export PATH="/usr/trimui/bin:${PATH}"
+
+[ -w /sys/class/drm/card0-DSI-1/rotate ] && echo 1 > /sys/class/drm/card0-DSI-1/rotate 2>/dev/null || true
+[ -w /sys/class/drm/card0-DSI-1/force_rotate ] && echo 1 > /sys/class/drm/card0-DSI-1/force_rotate 2>/dev/null || true
+
+if [ -f "${SDCARD}/PortalOS/runportal.sh" ]; then
+  sh "${SDCARD}/PortalOS/runportal.sh"
+fi
+
+if [ -f /tmp/portal_boot_stock ] && [ -x /usr/trimui/bin/runtrimui-original.sh ]; then
+  rm -f /tmp/portal_boot_stock
+  exec /usr/trimui/bin/runtrimui-original.sh
+fi
+
+sync
+poweroff
+while true; do
+  sleep 1
+done

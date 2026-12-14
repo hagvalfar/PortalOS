@@ -38,10 +38,14 @@ if [ -f "${PORTAL_DIR}/expand_sdcard.sh" ] && [ ! -f "${PORTAL_DIR}/.sd_expanded
 fi
 rm -f "${LAUNCH_FLAG}" "${POWER_FLAG}"
 
+exec >> "${PORTAL_DIR}/portal.log" 2>&1
+echo "[PortalOS] Starting portal-xmb at $(date 2>/dev/null || echo boot)"
+
 EXTRA_ARGS=""
 while true; do
   "${BIN}" --data-root "${SDCARD}" --assets "${ASSETS}" --fullscreen ${EXTRA_ARGS}
   rc=$?
+  echo "[PortalOS] portal-xmb exited with code ${rc}"
 
   # Exit code 42 signals that portal-xmb unloaded itself to free RAM for PPSSPP.
   if [ "${rc}" -eq 42 ] && [ -f "${LAUNCH_FLAG}" ]; then
