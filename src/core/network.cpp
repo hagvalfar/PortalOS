@@ -6,12 +6,39 @@
 #include <cstdlib>
 #include <filesystem>
 #include <fstream>
+#include <ctime>
+#include <iterator>
 #include <sstream>
 
 #include <sys/wait.h>
 
 namespace portal {
 namespace {
+
+// Update diagnostics: appended to PortalOS/ota.log on the SD card, so a
+// failure can be read over USB file transfer.
+const char* const kOtaLog = "/mnt/SDCARD/PortalOS/ota.log";
+const char* const kCurlErr = "/tmp/portal_ota_curl.err";
+
+void ota_log(const std::string& line) {
+  std::error_code ec;
+  if (!std::filesystem::is_directory("/mnt/SDCARD/PortalOS", ec)) return;
+  std::ofstream f(kOtaLog, std::ios::app);
+  if (!f.is_open()) return;
+  char stamp[32] = {};
+  const std::time_t now = std::time(nullptr);
+  std::strftime(stamp, sizeof(stamp), "%Y-%m-%d %H:%M:%S", std::localtime(&now));
+  f << stamp << "  " << line << "\n";
+}
+
+std::string read_curl_err() {
+  std::ifstream f(kCurlErr);
+  std::string all((std::istreambuf_iterator<char>(f)), std::istreambuf_iterator<char>());
+  while (!all.empty() && (all.back() == '\n' || all.back() == '\r')) all.pop_back();
+  return all;
+}
+
+int exit_code_of(int status) { return (status >= 0 && WIFEXITED(status)) ? WEXITSTATUS(status) : -1; }
 
 std::string shell_quote(const std::string& s) {
   std::string out = "'";
@@ -450,7 +477,7 @@ UpdateInfo check_github_update(const std::string& repo_slug, const std::string& 
   std::string json = run_capture(
       "curl -fsSL --connect-timeout 6 --max-time 15 -H 'User-Agent: PortalOS-Updater' "
       "-H 'Accept: application/vnd.github+json' -w '\\n%{http_code}' " +
-          shell_quote(url) + " 2>/dev/null",
+          shell_quote(url) + " 2>" + kCurlErr,
       &rc);
   long http_code = 0;
   const auto nl = json.find_last_of('\n');
@@ -461,8 +488,14 @@ UpdateInfo check_github_update(const std::string& repo_slug, const std::string& 
     http_code = std::strtol(json.c_str(), nullptr, 10);
     json.clear();
   }
+  const char* ca = std::getenv("CURL_CA_BUNDLE");
+  ota_log("check " + url + ": curl exit " + std::to_string(exit_code_of(rc)) + ", HTTP " +
+          std::to_string(http_code) + ", " + std::to_string(json.size()) + " bytes, CA bundle " +
+          (ca ? ca : "(unset)"));
   if (rc != 0 || json.empty()) {
     info.error = describe_curl_failure(rc, http_code);
+    ota_log("  curl: " + read_curl_err());
+    ota_log("  -> " + info.error);
     return info;
   }
 
@@ -474,6 +507,9 @@ UpdateInfo check_github_update(const std::string& repo_slug, const std::string& 
     return info;
   }
   info.available = is_newer_version(info.latest_version, current_ver);
+  ota_log("  latest v" + info.latest_version + ", installed v" + current_ver + ", package " +
+          (info.asset_name.empty() ? "(none)" : info.asset_name) +
+          (info.available ? " -> update available" : " -> up to date"));
   if (info.available && info.download_url.empty()) {
     info.error = "Release v" + info.latest_version + " has no OTA .tar.gz package";
   }
@@ -497,9 +533,14 @@ bool download_and_stage_update(const UpdateInfo& info,
 
   const std::string dl_cmd =
       "curl -fsSL --connect-timeout 15 --max-time 180 -H 'User-Agent: PortalOS-Updater' -o " +
-      shell_quote(tmp_pkg.string()) + " " + shell_quote(info.download_url) + " >/dev/null 2>&1";
-  if (std::system(dl_cmd.c_str()) != 0 || !fs::exists(tmp_pkg, ec) ||
-      fs::file_size(tmp_pkg, ec) < 1024) {
+      shell_quote(tmp_pkg.string()) + " " + shell_quote(info.download_url) + " >/dev/null 2>" +
+      kCurlErr;
+  ota_log("download " + info.download_url);
+  const int dl_rc = std::system(dl_cmd.c_str());
+  const auto dl_size = fs::exists(tmp_pkg, ec) ? fs::file_size(tmp_pkg, ec) : 0;
+  ota_log("  curl exit " + std::to_string(exit_code_of(dl_rc)) + ", " + std::to_string(dl_size) + " bytes");
+  if (dl_rc != 0 || dl_size < 1024) {
+    ota_log("  curl: " + read_curl_err());
     fs::remove(tmp_pkg, ec);
     out_msg = "OTA download failed";
     return false;
@@ -524,6 +565,7 @@ bool download_and_stage_update(const UpdateInfo& info,
       if (expected.size() == 64 && !actual.empty() && expected != actual) {
         fs::remove(tmp_pkg, ec);
         out_msg = "OTA checksum mismatch (corrupted download)";
+    ota_log("  -> OTA checksum mismatch (corrupted download)");
         return false;
       }
     }
@@ -535,6 +577,7 @@ bool download_and_stage_update(const UpdateInfo& info,
   if (std::system(verify_cmd.c_str()) != 0) {
     fs::remove(tmp_pkg, ec);
     out_msg = "Invalid OTA package archive";
+    ota_log("  -> Invalid OTA package archive");
     return false;
   }
 
@@ -542,6 +585,7 @@ bool download_and_stage_update(const UpdateInfo& info,
   if (ec) {
     fs::remove(tmp_pkg, ec);
     out_msg = "Failed to stage OTA package";
+    ota_log("  -> Failed to stage OTA package");
     return false;
   }
 
@@ -549,6 +593,7 @@ bool download_and_stage_update(const UpdateInfo& info,
   if (vf.is_open()) vf << info.latest_version << "\n";
 
   out_msg = "OTA v" + info.latest_version + " staged — applying...";
+  ota_log("  staged " + final_pkg.string());
   return true;
 }
 
