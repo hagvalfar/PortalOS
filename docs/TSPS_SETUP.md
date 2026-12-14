@@ -66,8 +66,4 @@ Wenn das Gerät komplett leer ist bzw. nicht startet, nutze das **SD-Recovery-Im
 
 Das Logo (Handheld-Emblem, erzeugt mit `scripts/gen-logo.py`) liegt unter `assets/boot/bootlogo.bmp` (`1280×720`, 24-bit unkomprimiertes Windows-BMP). Den Bildschirm beim Start von PortalOS wählt man ohne diesen Schritt unter *Store → Bootscreens*.
 
-- Auf dem Gerät per SSH/ADB oder Terminal-App ausführen:
-  ```sh
-  sh /mnt/SDCARD/PortalOS/install_bootlogo.sh /mnt/SDCARD/PortalOS/assets/boot/bootlogo.bmp
-  ```
-- Das Skript prüft Format & Größe, legt automatisch ein Backup des Original-Logos an und schreibt das neue `bootlogo.bmp` sicher auf die Boot-Partition.
+- Einfach über **Einstellungen → System → Einschalt-Logo** (zweimal A). Das Skript `install_bootlogo.sh` schreibt nur `bootlogo.bmp` auf die interne boot-resource-Partition, sichert vorher das Original nach `PortalOS/backup/bootlogo.stock.bmp` und prüft die neue Datei, bevor sie das alte Logo ersetzt. *Original (Trimui)* stellt das gesicherte Logo wieder her.
