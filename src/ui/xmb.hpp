@@ -214,6 +214,7 @@ class XmbApp {
   float toast_timer_ = 0.0f;
 
   bool home_confirm_open_ = false;
+  bool suppress_help_bar_ = false;  // a modal draws its own help bar
   int home_confirm_cursor_ = 0;
   bool pending_library_reload_ = false;
 

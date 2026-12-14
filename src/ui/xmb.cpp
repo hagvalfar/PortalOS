@@ -2,6 +2,7 @@
 
 #include "core/hardware.hpp"
 #include "core/i18n.hpp"
+#include "ui/style.hpp"
 
 #ifdef PORTAL_HAS_SDL_MIXER
 #include <SDL_mixer.h>
@@ -51,20 +52,12 @@ void draw_ui_button(Renderer& r,
                     float w,
                     float h,
                     const std::string& label,
-                    bool selected,
-                    Color4 glow_col) {
+                    bool selected) {
+  // Flat ES-DE style button: raised dark surface, white focus fill.
   const float x = cx - w * 0.5f;
-  if (selected) {
-    r.draw_pill_glow(x - 6.0f, y - 4.0f, w + 12.0f, h + 8.0f, 14.0f, glow_col);
-  }
-  r.draw_rounded_rect(x, y, w, h, 12.0f,
-                      selected ? Color4{0.22f, 0.52f, 0.90f, 0.92f}
-                               : Color4{0.10f, 0.18f, 0.32f, 0.85f});
-  r.draw_rounded_rect_outline(x, y, w, h, 12.0f, selected ? 2.0f : 1.2f,
-                              selected ? Color4{0.85f, 0.95f, 1.0f, 0.95f}
-                                       : Color4{0.55f, 0.78f, 1.0f, 0.55f});
-  r.draw_text(label, cx, y + (h - 22.0f) * 0.5f, 19,
-              selected ? Color4{1.0f, 1.0f, 0.78f, 1.0f} : Color4{0.92f, 0.96f, 1.0f, 0.92f},
+  r.draw_rounded_rect(x, y, w, h, style::kRadius,
+                      selected ? Color4{1.0f, 1.0f, 1.0f, 0.22f} : style::kSurfaceRaised);
+  r.draw_text(label, cx, y + (h - 26.0f) * 0.5f, 19, selected ? style::kText : style::kTextDim,
               true);
 }
 
@@ -186,6 +179,17 @@ constexpr Color4 kWhite{1.0f, 1.0f, 1.0f, 1.0f};
 constexpr Color4 kLineColor{1.0f, 1.0f, 1.0f, 0.67f};
 
 float lerp(float a, float b, float t) { return a + (b - a) * t; }
+
+const char* fn_action_key(FnAction a) {
+  switch (a) {
+    case FnAction::TogglePerformance: return "fn.perf";
+    case FnAction::ToggleRgb: return "fn.rgb";
+    case FnAction::ToggleFanMax: return "fn.fan";
+    case FnAction::MuteAudio: return "fn.mute";
+    case FnAction::Disabled: return "fn.off";
+  }
+  return "fn.off";
+}
 
 }  // namespace
 
@@ -484,10 +488,10 @@ void XmbApp::render_wifi_osk(Renderer& r, float top_y) const {
 
   r.draw_text(std::string(tr(cfg_.language, "wifi.password")) + wifi_target_ssid_, 180.0f, top_y, 20,
               {1.0f, 1.0f, 1.0f, 1.0f});
-  r.draw_rounded_rect(180.0f, top_y + 34.0f, 920.0f, 46.0f, 12.0f, {0.10f, 0.22f, 0.42f, 0.92f});
+  r.draw_rounded_rect(180.0f, top_y + 34.0f, 920.0f, 46.0f, style::kRadius, style::kSurface);
   const std::string shown =
       osk_show_pass_ ? wifi_password_ : std::string(wifi_password_.size(), '*');
-  r.draw_text(shown + "_", 198.0f, top_y + 44.0f, 22, {1.0f, 1.0f, 0.75f, 1.0f});
+  r.draw_text(shown + "_", 198.0f, top_y + 44.0f, 22, {1.0f, 1.0f, 1.0f, 1.0f});
 
   const float grid_x = 180.0f;
   const float grid_y = top_y + 98.0f;
@@ -514,15 +518,15 @@ void XmbApp::render_wifi_osk(Renderer& r, float top_y) const {
                               : Color4{0.10f, 0.18f, 0.32f, 0.85f});
       if (sel) {
         r.draw_rounded_rect_outline(kx, ky, key_w, key_h, 10.0f, 2.0f,
-                                    {0.80f, 0.94f, 1.0f, 0.95f});
+                                    {0.80f, 0.80f, 0.80f, 0.95f});
       }
       r.draw_text(label, kx + key_w * 0.5f, ky + 13.0f, 19,
-                  sel ? Color4{1.0f, 1.0f, 0.75f, 1.0f} : Color4{0.95f, 0.98f, 1.0f, 0.95f},
+                  sel ? Color4{1.0f, 1.0f, 1.0f, 1.0f} : Color4{1.0f, 1.0f, 1.0f, 0.95f},
                   true);
     }
   }
   r.draw_text(tr(cfg_.language, "wifi.osk_hint"), 180.0f,
-              grid_y + 4 * (key_h + gap) + 10.0f, 16, {0.78f, 0.90f, 1.0f, 0.86f});
+              grid_y + 4 * (key_h + gap) + 10.0f, 16, {0.80f, 0.80f, 0.80f, 0.86f});
 }
 
 void XmbApp::show_toast(const std::string& msg) {
@@ -1687,7 +1691,7 @@ std::vector<SettingRow> XmbApp::build_settings_rows(SettingsEntry page) {
       rows.push_back({t("status.btn_style"),
                       t(cfg_.ps_button_icons ? "status.btn_ps" : "status.btn_abxy"),
                       toggle(cfg_.ps_button_icons), {}});
-      rows.push_back({t("rgb.fn"), to_string(cfg_.fn_action), cycle(cfg_.fn_action, 5), {}});
+      rows.push_back({t("rgb.fn"), t(fn_action_key(cfg_.fn_action)), cycle(cfg_.fn_action, 5), {}});
       break;
     }
 
@@ -1798,9 +1802,9 @@ void XmbApp::draw_bottom_bar(Renderer& r, const std::string& ok_label, const std
                              const std::string& tri_label, const std::string& right_label) {
   // Help prompts without a backing bar, 17 px from the bottom edge: button
   // glyphs and labels on the left, navigation hints right-aligned.
+  if (suppress_help_bar_) return;
   constexpr float kGlyph = 24.0f;
   const float glyph_y = Renderer::kHeight - kEdge - kGlyph;
-  const float text_y = glyph_y + 1.0f;
   const Color4 text_col{1.0f, 1.0f, 1.0f, 0.95f};
 
   auto draw_btn_glyph = [&](float bx, const char* letter, const char* ps_icon) {
@@ -1812,7 +1816,9 @@ void XmbApp::draw_bottom_bar(Renderer& r, const std::string& ok_label, const std
     }
     r.draw_rounded_rect_outline(bx, glyph_y, kGlyph, kGlyph, kGlyph * 0.5f, 1.6f,
                                 {1.0f, 1.0f, 1.0f, 0.95f});
-    r.draw_text(letter, bx + kGlyph * 0.5f, glyph_y + 2.0f, 16, text_col, true);
+    const float letter_h = static_cast<float>(r.text_height(15));
+    r.draw_text(letter, bx + kGlyph * 0.5f, glyph_y + (kGlyph - letter_h) * 0.5f, 15, text_col,
+                true);
   };
 
   const char* ok_ps = cfg_.swap_xo ? "btn_circle.png" : "btn_cross.png";
@@ -1820,10 +1826,11 @@ void XmbApp::draw_bottom_bar(Renderer& r, const std::string& ok_label, const std
   const char* ok_abxy = cfg_.swap_xo ? "B" : "A";
   const char* back_abxy = cfg_.swap_xo ? "A" : "B";
   float x = kEdge + 3.0f;
+  const float label_h = static_cast<float>(r.text_height(20));
   auto entry = [&](const std::string& label, const char* letter, const char* ps_icon) {
     if (label.empty()) return;
     draw_btn_glyph(x, letter, ps_icon);
-    r.draw_text(label, x + kGlyph + 8.0f, text_y, 20, text_col);
+    r.draw_text(label, x + kGlyph + 8.0f, glyph_y + (kGlyph - label_h) * 0.5f, 20, text_col);
     x += kGlyph + 8.0f + static_cast<float>(r.measure_text_width(label, 20)) + 17.0f;
   };
   entry(ok_label, ok_abxy, ok_ps);
@@ -1831,7 +1838,8 @@ void XmbApp::draw_bottom_bar(Renderer& r, const std::string& ok_label, const std
   entry(tri_label, "X", "btn_triangle.png");
 
   if (!right_label.empty()) {
-    r.draw_text(right_label, Renderer::kWidth - kEdge - 3.0f, text_y + 1.0f, 18,
+    const float hint_h = static_cast<float>(r.text_height(18));
+    r.draw_text(right_label, Renderer::kWidth - kEdge - 3.0f, glyph_y + (kGlyph - hint_h) * 0.5f, 18,
                 {1.0f, 1.0f, 1.0f, 0.85f}, false, true);
   }
 }
@@ -1952,31 +1960,27 @@ void XmbApp::render_settings_page(Renderer& r) {
 void XmbApp::render_home_confirm(Renderer& r) {
   if (!home_confirm_open_) return;
   r.draw_rect(0.0f, 0.0f, Renderer::kWidth, Renderer::kHeight, {0.0f, 0.0f, 0.0f, 0.62f});
-  r.draw_rounded_rect(320.0f, 220.0f, 640.0f, 240.0f, 18.0f, {0.06f, 0.11f, 0.22f, 0.96f});
-  r.draw_rounded_rect_outline(320.0f, 220.0f, 640.0f, 240.0f, 18.0f, 1.8f,
-                              {0.55f, 0.85f, 1.0f, 0.85f});
+  r.draw_rounded_rect(320.0f, 220.0f, 640.0f, 240.0f, style::kRadius, style::kSurface);
   r.draw_text(tr(cfg_.language, "home.title"), Renderer::kWidth * 0.5f, 256.0f, 24,
               {1.0f, 1.0f, 1.0f, 1.0f}, true);
-  r.draw_text(fit_text(r, tr(cfg_.language, "home.desc"), 17, 580.0f), Renderer::kWidth * 0.5f,
-              304.0f, 17, {0.78f, 0.90f, 1.0f, 0.90f}, true);
+  r.draw_text(fit_text(r, tr(cfg_.language, "home.desc"), 16, 600.0f), Renderer::kWidth * 0.5f,
+              304.0f, 16, {0.80f, 0.80f, 0.80f, 0.90f}, true);
 
-  const Color4 glow = theme_glow_color(current_theme_, cfg_.monthly_colors, 0.52f);
   draw_ui_button(r, 490.0f, 386.0f, 180.0f, 46.0f, tr(cfg_.language, "home.ok"),
-                 home_confirm_cursor_ == 0, glow);
+                 home_confirm_cursor_ == 0);
   draw_ui_button(r, 790.0f, 386.0f, 180.0f, 46.0f, tr(cfg_.language, "home.cancel"),
-                 home_confirm_cursor_ == 1, glow);
+                 home_confirm_cursor_ == 1);
   draw_bottom_bar(r, tr(cfg_.language, "help.confirm"), tr(cfg_.language, "help.back"), "", "");
 }
 
 void XmbApp::render(Renderer& r) {
   r.begin_frame();
+  suppress_help_bar_ = home_confirm_open_;
   render_active_screen(r);
+  suppress_help_bar_ = false;
 
   if (toast_timer_ > 0.0f && !toast_msg_.empty()) {
-    r.draw_rounded_rect(320.0f, Renderer::kHeight - 102.0f, 640.0f, 42.0f, 14.0f,
-                        {0.06f, 0.14f, 0.28f, 0.92f});
-    r.draw_rounded_rect_outline(320.0f, Renderer::kHeight - 102.0f, 640.0f, 42.0f, 14.0f, 1.5f,
-                                {0.55f, 0.85f, 1.0f, 0.80f});
+    r.draw_rounded_rect(320.0f, Renderer::kHeight - 102.0f, 640.0f, 42.0f, style::kRadius, style::kSurface);
     r.draw_text(toast_msg_, Renderer::kWidth * 0.5f, Renderer::kHeight - 91.0f, 17,
                 {1.0f, 1.0f, 1.0f, 1.0f}, true);
   }
@@ -1996,8 +2000,7 @@ void XmbApp::render_active_screen(Renderer& r) {
     const float flare_alpha = std::sin(flare_t * 3.14159f) * 0.55f;
     if (flare_alpha > 0.01f) {
       const float fw = 220.0f + flare_t * 980.0f;
-      r.draw_pill_glow((Renderer::kWidth - fw) * 0.5f, 344.0f, fw, 32.0f, 16.0f,
-                       {0.78f, 0.92f, 1.0f, flare_alpha});
+      r.draw_rounded_rect((Renderer::kWidth - fw) * 0.5f, 344.0f, fw, 32.0f, style::kRadius, style::kFocus);
     }
 
     const float fade_in = std::clamp((state_timer_ - 0.65f) / 0.75f, 0.0f, 1.0f);
@@ -2015,15 +2018,13 @@ void XmbApp::render_active_screen(Renderer& r) {
   r.draw_xmb_wave(time_sec_, current_theme_, cfg_.monthly_colors, 1.0f);
 
   if (screen_ == AppScreen::SetupWizard) {
-    r.draw_rounded_rect(120.0f, 70.0f, 1040.0f, 580.0f, 20.0f, {0.05f, 0.09f, 0.18f, 0.88f});
-    r.draw_rounded_rect_outline(120.0f, 70.0f, 1040.0f, 580.0f, 20.0f, 1.5f,
-                                {0.45f, 0.82f, 1.0f, 0.72f});
+    r.draw_rounded_rect(120.0f, 70.0f, 1040.0f, 580.0f, style::kRadius, style::kSurface);
 
     r.draw_text(tr(cfg_.language, "setup.welcome"), 160.0f, 96.0f, 28, {1.0f, 1.0f, 1.0f, 1.0f});
     const char* step_keys[7] = {"setup.step1", "setup.step2", "setup.step3", "setup.step4",
                                 "setup.step5", "setup.step6", "setup.step7"};
     r.draw_text(tr(cfg_.language, step_keys[setup_step_]), 160.0f, 134.0f, 18,
-                {0.62f, 0.86f, 1.0f, 0.95f});
+                {0.80f, 0.80f, 0.80f, 0.95f});
 
     if (setup_step_ == 0) {
       const char* langs[2] = {"English (Default)", "Deutsch"};
@@ -2031,14 +2032,13 @@ void XmbApp::render_active_screen(Renderer& r) {
         const float ry = 220.0f + i * 68.0f;
         const bool sel = (i == setup_cursor_);
         if (sel) {
-          r.draw_pill_glow(160.0f, ry - 10.0f, 960.0f, 54.0f, 14.0f,
-                           {0.22f, 0.52f, 0.90f, 0.52f});
+          r.draw_rounded_rect(160.0f, ry - 10.0f, 960.0f, 54.0f, style::kRadius, style::kFocus);
         }
         r.draw_text(langs[i], 190.0f, ry + 4.0f, 22,
-                    sel ? Color4{1.0f, 1.0f, 0.75f, 1.0f} : Color4{0.92f, 0.96f, 1.0f, 0.90f});
+                    sel ? Color4{1.0f, 1.0f, 1.0f, 1.0f} : Color4{1.0f, 1.0f, 1.0f, 0.90f});
       }
     } else if (setup_step_ == 1) {
-      r.draw_text("Status: " + wifi_status_, 160.0f, 170.0f, 17, {0.82f, 0.92f, 1.0f, 0.90f});
+      r.draw_text("Status: " + wifi_status_, 160.0f, 170.0f, 17, {0.80f, 0.80f, 0.80f, 0.90f});
       if (wifi_entering_pass_) {
         render_wifi_osk(r, 208.0f);
       } else {
@@ -2047,8 +2047,7 @@ void XmbApp::render_active_screen(Renderer& r) {
           const float ry = 210.0f + i * 54.0f;
           const bool sel = (i == setup_cursor_);
           if (sel) {
-            r.draw_pill_glow(160.0f, ry - 6.0f, 960.0f, 44.0f, 12.0f,
-                             {0.22f, 0.52f, 0.90f, 0.50f});
+            r.draw_rounded_rect(160.0f, ry - 6.0f, 960.0f, 44.0f, style::kRadius, style::kFocus);
           }
           r.draw_text(wifi_list_[i].ssid +
                           (wifi_list_[i].connected
@@ -2056,24 +2055,22 @@ void XmbApp::render_active_screen(Renderer& r) {
                                : ""),
                       186.0f, ry + 4.0f, 20, {1.0f, 1.0f, 1.0f, 1.0f});
           r.draw_text(std::to_string(wifi_list_[i].signal) + "%", 1090.0f, ry + 4.0f, 18,
-                      {0.78f, 0.90f, 1.0f, 0.9f}, false, true);
+                      {0.80f, 0.80f, 0.80f, 0.9f}, false, true);
         }
         const int real_n = static_cast<int>(wifi_list_.size());
         const float rescan_y = 210.0f + n * 54.0f + 12.0f;
         if (setup_cursor_ == real_n) {
-          r.draw_pill_glow(160.0f, rescan_y - 6.0f, 960.0f, 44.0f, 12.0f,
-                           {0.22f, 0.52f, 0.90f, 0.50f});
+          r.draw_rounded_rect(160.0f, rescan_y - 6.0f, 960.0f, 44.0f, style::kRadius, style::kFocus);
         }
         r.draw_text(tr(cfg_.language, "wifi.rescan"), 186.0f, rescan_y + 4.0f, 20,
-                    {0.85f, 0.94f, 1.0f, 1.0f});
+                    {0.80f, 0.80f, 0.80f, 1.0f});
         const float next_y = rescan_y + 56.0f;
         draw_ui_button(r, Renderer::kWidth * 0.5f, next_y - 2.0f, 260.0f, 44.0f,
-                       tr(cfg_.language, "common.next"), setup_cursor_ == real_n + 1,
-                       theme_glow_color(current_theme_, cfg_.monthly_colors, 0.45f));
+                       tr(cfg_.language, "common.next"), setup_cursor_ == real_n + 1);
       }
     } else if (setup_step_ == 2) {
       r.draw_text("v" + std::string(kPortalOsVersion) + "   •   Repo: " + cfg_.update_repo,
-                  160.0f, 176.0f, 18, {0.82f, 0.92f, 1.0f, 0.90f});
+                  160.0f, 176.0f, 18, {0.80f, 0.80f, 0.80f, 0.90f});
       const std::string st =
           update_info_.checked
               ? (update_info_.available
@@ -2084,17 +2081,14 @@ void XmbApp::render_active_screen(Renderer& r) {
       r.draw_text(fit_text(r, st, 20, 940.0f), 160.0f, 216.0f, 20, {1.0f, 1.0f, 1.0f, 1.0f});
       const float ry0 = 286.0f;
       draw_ui_button(r, 340.0f, ry0, 320.0f, 46.0f, tr(cfg_.language, "upd.check"),
-                     setup_cursor_ == 0,
-                     theme_glow_color(current_theme_, cfg_.monthly_colors, 0.45f));
+                     setup_cursor_ == 0);
       if (update_info_.available) {
         draw_ui_button(r, 700.0f, ry0, 320.0f, 46.0f, tr(cfg_.language, "upd.download"),
-                       setup_cursor_ == 1,
-                       theme_glow_color(current_theme_, cfg_.monthly_colors, 0.45f));
+                       setup_cursor_ == 1);
       }
       const int next_idx = update_info_.available ? 2 : 1;
       draw_ui_button(r, Renderer::kWidth * 0.5f, 560.0f, 240.0f, 46.0f,
-                     tr(cfg_.language, "common.next"), setup_cursor_ == next_idx,
-                     theme_glow_color(current_theme_, cfg_.monthly_colors, 0.45f));
+                     tr(cfg_.language, "common.next"), setup_cursor_ == next_idx);
     } else if (setup_step_ == 3) {
       const std::array<std::pair<std::string, std::string>, 6> rows = {{
           {tr(cfg_.language, "setup.year"), std::to_string(setup_year_)},
@@ -2110,23 +2104,20 @@ void XmbApp::render_active_screen(Renderer& r) {
         const float ry = 192.0f + i * 54.0f;
         const bool sel = (i == setup_cursor_);
         if (sel) {
-          r.draw_pill_glow(160.0f, ry - 6.0f, 960.0f, 44.0f, 12.0f,
-                           {0.22f, 0.52f, 0.90f, 0.50f});
+          r.draw_rounded_rect(160.0f, ry - 6.0f, 960.0f, 44.0f, style::kRadius, style::kFocus);
         }
-        const Color4 col = sel ? Color4{1.0f, 1.0f, 0.75f, 1.0f} : Color4{0.9f, 0.95f, 1.0f, 0.9f};
+        const Color4 col = sel ? Color4{1.0f, 1.0f, 1.0f, 1.0f} : Color4{1.0f, 1.0f, 1.0f, 0.9f};
         r.draw_text(rows[i].first, 190.0f, ry + 4.0f, 20, col);
         r.draw_text("< " + rows[i].second + " >", 1090.0f, ry + 4.0f, 20, col, false, true);
       }
       draw_ui_button(r, Renderer::kWidth * 0.5f, 560.0f, 240.0f, 46.0f,
-                     tr(cfg_.language, "common.next"), setup_cursor_ == 6,
-                     theme_glow_color(current_theme_, cfg_.monthly_colors, 0.45f));
+                     tr(cfg_.language, "common.next"), setup_cursor_ == 6);
     } else if (setup_step_ == 4) {
       for (size_t i = 0; i < store_catalog_.size(); ++i) {
         const float ry = 196.0f + static_cast<float>(i) * 92.0f;
         const bool sel = (static_cast<int>(i) == setup_cursor_);
         if (sel) {
-          r.draw_pill_glow(160.0f, ry - 6.0f, 960.0f, 78.0f, 14.0f,
-                           theme_glow_color(current_theme_, cfg_.monthly_colors, 0.42f));
+          r.draw_rounded_rect(160.0f, ry - 6.0f, 960.0f, 78.0f, style::kRadius, style::kFocus);
         }
         const auto& t = store_catalog_[i];
         r.draw_rounded_rect(180.0f, ry + 6.0f, 52.0f, 52.0f, 12.0f,
@@ -2137,15 +2128,14 @@ void XmbApp::render_active_screen(Renderer& r) {
       }
     } else if (setup_step_ == 5) {
       r.draw_text(tr(cfg_.language, "setup.step4_note"), 160.0f, 170.0f, 17,
-                  {0.85f, 0.92f, 1.0f, 0.88f});
+                  {0.80f, 0.80f, 0.80f, 0.88f});
       const int n = static_cast<int>(setup_app_indices_.size());
       for (int i = 0; i < n; ++i) {
         const auto& app = app_catalog_[setup_app_indices_[i]];
         const float ry = 224.0f + i * 86.0f;
         const bool sel = (i == setup_cursor_);
         if (sel) {
-          r.draw_pill_glow(160.0f, ry - 6.0f, 960.0f, 68.0f, 12.0f,
-                           theme_glow_color(current_theme_, cfg_.monthly_colors, 0.42f));
+          r.draw_rounded_rect(160.0f, ry - 6.0f, 960.0f, 68.0f, style::kRadius, style::kFocus);
         }
         const std::string check = setup_app_selected_[i] ? "[x]  " : "[ ]  ";
         r.draw_text(check + app.name, 184.0f, ry + 6.0f, 22, {1.0f, 1.0f, 1.0f, 1.0f});
@@ -2153,8 +2143,7 @@ void XmbApp::render_active_screen(Renderer& r) {
                     {0.80f, 0.90f, 0.98f, 0.85f});
       }
       draw_ui_button(r, Renderer::kWidth * 0.5f, 560.0f, 260.0f, 46.0f,
-                     tr(cfg_.language, "common.next"), setup_cursor_ == n,
-                     theme_glow_color(current_theme_, cfg_.monthly_colors, 0.45f));
+                     tr(cfg_.language, "common.next"), setup_cursor_ == n);
     } else if (setup_step_ == 6) {
       const std::array<std::pair<std::string, std::string>, 7> controls = {{
           {tr(cfg_.language, "ctrl.dpad"), tr(cfg_.language, "ctrl.dpad_desc")},
@@ -2167,13 +2156,12 @@ void XmbApp::render_active_screen(Renderer& r) {
       }};
       for (int i = 0; i < 7; ++i) {
         const float ry = 196.0f + i * 48.0f;
-        r.draw_text(controls[i].first, 180.0f, ry, 19, {0.65f, 0.88f, 1.0f, 1.0f});
-        r.draw_text(controls[i].second, 1080.0f, ry, 19, {0.95f, 0.98f, 1.0f, 0.92f}, false,
+        r.draw_text(controls[i].first, 180.0f, ry, 19, {0.80f, 0.80f, 0.80f, 1.0f});
+        r.draw_text(controls[i].second, 1080.0f, ry, 19, {1.0f, 1.0f, 1.0f, 0.92f}, false,
                     true);
       }
       draw_ui_button(r, Renderer::kWidth * 0.5f, 560.0f, 360.0f, 48.0f,
-                     tr(cfg_.language, "common.finish"), true,
-                     theme_glow_color(current_theme_, cfg_.monthly_colors, 0.50f));
+                     tr(cfg_.language, "common.finish"), true);
     }
     draw_bottom_bar(r, tr(cfg_.language, "help.next"),
                     setup_step_ > 0 ? tr(cfg_.language, "help.back") : "", "",
@@ -2182,18 +2170,16 @@ void XmbApp::render_active_screen(Renderer& r) {
   }
 
   if (screen_ == AppScreen::InputTestView) {
-    r.draw_rounded_rect(70.0f, 62.0f, 1140.0f, 586.0f, 18.0f, {0.05f, 0.09f, 0.17f, 0.90f});
-    r.draw_rounded_rect_outline(70.0f, 62.0f, 1140.0f, 586.0f, 18.0f, 1.5f,
-                                {0.45f, 0.80f, 1.0f, 0.70f});
+    r.draw_rounded_rect(70.0f, 62.0f, 1140.0f, 586.0f, style::kRadius, style::kSurface);
     r.draw_text(tr(cfg_.language, "inputtest.title"), 110.0f, 84.0f, 24, {1.0f, 1.0f, 1.0f, 1.0f});
     const std::string cname = input_mgr_ ? input_mgr_->controller_name() : "Unknown";
-    r.draw_text("Controller: " + cname, 1170.0f, 90.0f, 17, {0.65f, 0.88f, 1.0f, 0.92f}, false,
+    r.draw_text("Controller: " + cname, 1170.0f, 90.0f, 17, {0.80f, 0.80f, 0.80f, 0.92f}, false,
                 true);
 
     auto draw_pad_box = [&](float bx, float by, float bw, float bh, const char* lbl, bool active) {
       const Color4 bg = active ? Color4{0.18f, 0.74f, 0.98f, 0.95f}
                                : Color4{0.10f, 0.16f, 0.28f, 0.85f};
-      const Color4 br = active ? Color4{0.90f, 0.99f, 1.0f, 1.0f}
+      const Color4 br = active ? Color4{1.0f, 1.0f, 1.0f, 1.0f}
                                : Color4{0.40f, 0.62f, 0.85f, 0.55f};
       r.draw_rounded_rect(bx, by, bw, bh, 10.0f, bg);
       r.draw_rounded_rect_outline(bx, by, bw, bh, 10.0f, 1.5f, br);
@@ -2236,18 +2222,14 @@ void XmbApp::render_active_screen(Renderer& r) {
     draw_pad_box(665.0f, 288.0f, 195.0f, 46.0f, "HOME", last_input_.is_held(Action::Home));
 
     // Left Analog Stick + L3
-    r.draw_rounded_rect(166.0f, 384.0f, 130.0f, 130.0f, 16.0f, {0.08f, 0.14f, 0.24f, 0.90f});
-    r.draw_rounded_rect_outline(166.0f, 384.0f, 130.0f, 130.0f, 16.0f, 1.5f,
-                                {0.45f, 0.78f, 1.0f, 0.65f});
+    r.draw_rounded_rect(166.0f, 384.0f, 130.0f, 130.0f, style::kRadius, style::kSurface);
     const float lx = 231.0f + (static_cast<float>(last_input_.analog_x) / 32768.0f) * 46.0f;
     const float ly = 449.0f + (static_cast<float>(last_input_.analog_y) / 32768.0f) * 46.0f;
     r.draw_rounded_rect(lx - 11.0f, ly - 11.0f, 22.0f, 22.0f, 11.0f, {0.35f, 0.88f, 1.0f, 0.96f});
     draw_pad_box(186.0f, 526.0f, 90.0f, 36.0f, "L3", last_input_.is_held(Action::L3));
 
     // Right Analog Stick + R3
-    r.draw_rounded_rect(984.0f, 384.0f, 130.0f, 130.0f, 16.0f, {0.08f, 0.14f, 0.24f, 0.90f});
-    r.draw_rounded_rect_outline(984.0f, 384.0f, 130.0f, 130.0f, 16.0f, 1.5f,
-                                {0.45f, 0.78f, 1.0f, 0.65f});
+    r.draw_rounded_rect(984.0f, 384.0f, 130.0f, 130.0f, style::kRadius, style::kSurface);
     const float rx_pos = 1049.0f + (static_cast<float>(last_input_.right_x) / 32768.0f) * 46.0f;
     const float ry_pos = 449.0f + (static_cast<float>(last_input_.right_y) / 32768.0f) * 46.0f;
     r.draw_rounded_rect(rx_pos - 11.0f, ry_pos - 11.0f, 22.0f, 22.0f, 11.0f,
@@ -2259,10 +2241,10 @@ void XmbApp::render_active_screen(Renderer& r) {
                     std::to_string(last_input_.analog_y) + "   |   R-Stick: " +
                     std::to_string(last_input_.right_x) + ", " +
                     std::to_string(last_input_.right_y),
-                Renderer::kWidth * 0.5f, 416.0f, 17, {0.85f, 0.94f, 1.0f, 0.92f}, true);
+                Renderer::kWidth * 0.5f, 416.0f, 17, {0.80f, 0.80f, 0.80f, 0.92f}, true);
     r.draw_text("L2: " + std::to_string(last_input_.l2_axis) +
                     "   |   R2: " + std::to_string(last_input_.r2_axis),
-                Renderer::kWidth * 0.5f, 452.0f, 17, {0.85f, 0.94f, 1.0f, 0.92f}, true);
+                Renderer::kWidth * 0.5f, 452.0f, 17, {0.80f, 0.80f, 0.80f, 0.92f}, true);
 
     std::string raw_str = "Raw SDL BTN held: ";
     for (std::size_t b = 0; b < last_input_.raw_btn_held.size(); ++b) {
@@ -2275,9 +2257,7 @@ void XmbApp::render_active_screen(Renderer& r) {
   }
 
   if (screen_ == AppScreen::KeyMapperView) {
-    r.draw_rounded_rect(140.0f, 70.0f, 1000.0f, 570.0f, 18.0f, {0.05f, 0.09f, 0.17f, 0.90f});
-    r.draw_rounded_rect_outline(140.0f, 70.0f, 1000.0f, 570.0f, 18.0f, 1.5f,
-                                {0.45f, 0.80f, 1.0f, 0.70f});
+    r.draw_rounded_rect(140.0f, 70.0f, 1000.0f, 570.0f, style::kRadius, style::kSurface);
     r.draw_text(tr(cfg_.language, "remap.title"), 180.0f, 96.0f, 26, {1.0f, 1.0f, 1.0f, 1.0f});
     if (remap_waiting_) {
       r.draw_text(tr(cfg_.language, "remap.prompt"), 180.0f, 134.0f, 18,
@@ -2308,9 +2288,9 @@ void XmbApp::render_active_screen(Renderer& r) {
       const float ry = 172.0f + static_cast<float>(i - win_start) * 48.0f;
       const bool sel = (i == remap_cursor_);
       if (sel) {
-        r.draw_pill_glow(168.0f, ry - 5.0f, 944.0f, 40.0f, 10.0f, {0.22f, 0.50f, 0.88f, 0.52f});
+        r.draw_rounded_rect(168.0f, ry - 5.0f, 944.0f, 40.0f, style::kRadius, style::kFocus);
       }
-      const Color4 col = sel ? Color4{1.0f, 1.0f, 0.72f, 1.0f} : Color4{0.9f, 0.95f, 1.0f, 0.9f};
+      const Color4 col = sel ? Color4{1.0f, 1.0f, 1.0f, 1.0f} : Color4{1.0f, 1.0f, 1.0f, 0.9f};
       if (i == static_cast<int>(kRows.size())) {
         r.draw_text(tr(cfg_.language, "remap.reset"), 190.0f, ry + 4.0f, 19,
                     {1.0f, 0.72f, 0.55f, 1.0f});
@@ -2331,13 +2311,11 @@ void XmbApp::render_active_screen(Renderer& r) {
   }
 
   if (screen_ == AppScreen::ExpandingSdView) {
-    r.draw_rounded_rect(180.0f, 180.0f, 920.0f, 340.0f, 18.0f, {0.05f, 0.09f, 0.18f, 0.92f});
-    r.draw_rounded_rect_outline(180.0f, 180.0f, 920.0f, 340.0f, 18.0f, 1.8f,
-                                {0.45f, 0.82f, 1.0f, 0.80f});
+    r.draw_rounded_rect(180.0f, 180.0f, 920.0f, 340.0f, style::kRadius, style::kSurface);
     r.draw_text(tr(cfg_.language, "sd.expanding_title"), Renderer::kWidth * 0.5f, 214.0f, 28,
                 {1.0f, 1.0f, 1.0f, 1.0f}, true);
     r.draw_text(fit_text(r, tr(cfg_.language, "sd.expanding_desc"), 17, 840.0f),
-                Renderer::kWidth * 0.5f, 256.0f, 17, {0.75f, 0.90f, 1.0f, 0.92f}, true);
+                Renderer::kWidth * 0.5f, 256.0f, 17, {0.80f, 0.80f, 0.80f, 0.92f}, true);
 
     const float bar_x = 240.0f;
     const float bar_y = 328.0f;
@@ -2347,13 +2325,11 @@ void XmbApp::render_active_screen(Renderer& r) {
     const std::string status_lbl =
         resize_status_text_.empty() ? tr(cfg_.language, "sd.preparing") : resize_status_text_;
     r.draw_text(fit_text(r, status_lbl, 18, 680.0f), bar_x, bar_y - 32.0f, 18,
-                {0.92f, 0.96f, 1.0f, 0.95f});
+                {1.0f, 1.0f, 1.0f, 0.95f});
     r.draw_text(std::to_string(static_cast<int>(pct * 100.0f + 0.5f)) + "%", bar_x + bar_w,
-                bar_y - 32.0f, 18, {0.70f, 0.92f, 1.0f, 0.98f}, false, true);
+                bar_y - 32.0f, 18, {0.80f, 0.80f, 0.80f, 0.98f}, false, true);
 
-    r.draw_rounded_rect(bar_x, bar_y, bar_w, bar_h, 14.0f, {0.03f, 0.06f, 0.12f, 0.95f});
-    r.draw_rounded_rect_outline(bar_x, bar_y, bar_w, bar_h, 14.0f, 1.5f,
-                                {0.42f, 0.78f, 1.0f, 0.68f});
+    r.draw_rounded_rect(bar_x, bar_y, bar_w, bar_h, style::kRadius, style::kSurface);
     const float fill_w = std::max(28.0f, bar_w * pct);
     const Color4 fill_col = theme_glow_color(current_theme_, cfg_.monthly_colors, 0.92f);
     r.draw_rounded_rect(bar_x, bar_y, fill_w, bar_h, 14.0f, fill_col);
@@ -2369,7 +2345,7 @@ void XmbApp::render_active_screen(Renderer& r) {
     char tbuf[32];
     std::snprintf(tbuf, sizeof(tbuf), "%02d:%02d", secs / 60, secs % 60);
     r.draw_text(std::string(tr(cfg_.language, "sd.elapsed")) + tbuf, bar_x, bar_y + 46.0f, 17,
-                {0.72f, 0.88f, 1.0f, 0.90f});
+                {0.80f, 0.80f, 0.80f, 0.90f});
     r.draw_text(tr(cfg_.language, "sd.wait"), bar_x + bar_w, bar_y + 46.0f, 17,
                 {1.0f, 0.85f, 0.55f, 0.95f}, false, true);
     return;
@@ -2438,7 +2414,7 @@ void XmbApp::render_active_screen(Renderer& r) {
                      (Renderer::kHeight - dh) * 0.5f + photo_pan_y_, dw, dh, 1.0f);
     }
     r.draw_text(photos_[photo_cursor_].display_name, Renderer::kWidth * 0.5f,
-                Renderer::kHeight - 80.0f, 18, {0.92f, 0.96f, 1.0f, 0.92f}, true);
+                Renderer::kHeight - 80.0f, 18, {1.0f, 1.0f, 1.0f, 0.92f}, true);
     draw_bottom_bar(r, "", tr(cfg_.language, "help.back"), tr(cfg_.language, "help.wallpaper"),
                     tr(cfg_.language, "help.photo_right"));
     return;
@@ -2446,16 +2422,14 @@ void XmbApp::render_active_screen(Renderer& r) {
 
   if (screen_ == AppScreen::MusicPlayer && music_cursor_ >= 0 &&
       music_cursor_ < static_cast<int>(music_.size())) {
-    r.draw_rounded_rect(140.0f, 140.0f, 1000.0f, 440.0f, 18.0f, {0.05f, 0.09f, 0.16f, 0.80f});
-    r.draw_rounded_rect_outline(140.0f, 140.0f, 1000.0f, 440.0f, 18.0f, 1.5f,
-                                {0.5f, 0.82f, 1.0f, 0.55f});
+    r.draw_rounded_rect(140.0f, 140.0f, 1000.0f, 440.0f, style::kRadius, style::kSurface);
     r.draw_text(tr(cfg_.language, "music.title"), Renderer::kWidth * 0.5f, 168.0f, 18,
-                {0.55f, 0.85f, 1.0f, 0.95f}, true);
+                {0.80f, 0.80f, 0.80f, 0.95f}, true);
     r.draw_text(music_[music_cursor_].display_name, Renderer::kWidth * 0.5f, 218.0f, 30,
                 {1.0f, 1.0f, 1.0f, 1.0f}, true);
     r.draw_text(music_paused_ ? tr(cfg_.language, "music.paused")
                               : tr(cfg_.language, "music.playing"),
-                Renderer::kWidth * 0.5f, 268.0f, 17, {0.75f, 0.92f, 1.0f, 0.9f}, true);
+                Renderer::kWidth * 0.5f, 268.0f, 17, {0.80f, 0.80f, 0.80f, 0.9f}, true);
 
     for (int b = 0; b < 24; ++b) {
       const float amp = music_paused_
@@ -2471,17 +2445,15 @@ void XmbApp::render_active_screen(Renderer& r) {
   }
 
   if (screen_ == AppScreen::ThemeStoreView) {
-    r.draw_rounded_rect(110.0f, 86.0f, 1060.0f, 560.0f, 18.0f, {0.05f, 0.09f, 0.17f, 0.86f});
-    r.draw_rounded_rect_outline(110.0f, 86.0f, 1060.0f, 560.0f, 18.0f, 1.5f,
-                                {0.45f, 0.80f, 1.0f, 0.65f});
+    r.draw_rounded_rect(110.0f, 86.0f, 1060.0f, 560.0f, style::kRadius, style::kSurface);
     r.draw_text(tr(cfg_.language, "tstore.title"), 150.0f, 114.0f, 28, {1.0f, 1.0f, 1.0f, 1.0f});
-    r.draw_text(tr(cfg_.language, "tstore.hint"), 150.0f, 152.0f, 17, {0.65f, 0.85f, 1.0f, 0.9f});
+    r.draw_text(tr(cfg_.language, "tstore.hint"), 150.0f, 152.0f, 17, {0.80f, 0.80f, 0.80f, 0.9f});
 
     for (size_t i = 0; i < store_catalog_.size(); ++i) {
       const float ry = 200.0f + static_cast<float>(i) * 94.0f;
       const bool sel = (static_cast<int>(i) == store_cursor_);
       if (sel) {
-        r.draw_pill_glow(142.0f, ry - 6.0f, 996.0f, 82.0f, 14.0f, {0.20f, 0.48f, 0.88f, 0.50f});
+        r.draw_rounded_rect(142.0f, ry - 6.0f, 996.0f, 82.0f, style::kRadius, style::kFocus);
       }
       const auto& t = store_catalog_[i];
       r.draw_rounded_rect(164.0f, ry + 6.0f, 56.0f, 56.0f, 12.0f,
@@ -2501,11 +2473,9 @@ void XmbApp::render_active_screen(Renderer& r) {
   }
 
   if (screen_ == AppScreen::AppStoreView) {
-    r.draw_rounded_rect(110.0f, 86.0f, 1060.0f, 560.0f, 18.0f, {0.05f, 0.09f, 0.17f, 0.86f});
-    r.draw_rounded_rect_outline(110.0f, 86.0f, 1060.0f, 560.0f, 18.0f, 1.5f,
-                                {0.45f, 0.80f, 1.0f, 0.65f});
+    r.draw_rounded_rect(110.0f, 86.0f, 1060.0f, 560.0f, style::kRadius, style::kSurface);
     r.draw_text(tr(cfg_.language, "astore.title"), 150.0f, 114.0f, 28, {1.0f, 1.0f, 1.0f, 1.0f});
-    r.draw_text(tr(cfg_.language, "astore.hint"), 150.0f, 152.0f, 17, {0.65f, 0.85f, 1.0f, 0.9f});
+    r.draw_text(tr(cfg_.language, "astore.hint"), 150.0f, 152.0f, 17, {0.80f, 0.80f, 0.80f, 0.9f});
 
     const int total_apps = static_cast<int>(app_catalog_.size());
     const int max_vis = 4;
@@ -2515,8 +2485,7 @@ void XmbApp::render_active_screen(Renderer& r) {
       const float ry = 200.0f + static_cast<float>(i - win_start) * 94.0f;
       const bool sel = (i == app_store_cursor_);
       if (sel) {
-        r.draw_pill_glow(142.0f, ry - 6.0f, 996.0f, 82.0f, 14.0f,
-                         theme_glow_color(current_theme_, cfg_.monthly_colors, 0.45f));
+        r.draw_rounded_rect(142.0f, ry - 6.0f, 996.0f, 82.0f, style::kRadius, style::kFocus);
       }
       const auto& a = app_catalog_[i];
       r.draw_rounded_rect(164.0f, ry + 8.0f, 52.0f, 52.0f, 12.0f, {0.16f, 0.46f, 0.82f, 0.92f});
@@ -2535,11 +2504,9 @@ void XmbApp::render_active_screen(Renderer& r) {
   }
 
   if (screen_ == AppScreen::WifiSettingsView) {
-    r.draw_rounded_rect(140.0f, 95.0f, 1000.0f, 520.0f, 18.0f, {0.05f, 0.09f, 0.17f, 0.88f});
-    r.draw_rounded_rect_outline(140.0f, 95.0f, 1000.0f, 520.0f, 18.0f, 1.5f,
-                                {0.45f, 0.80f, 1.0f, 0.65f});
+    r.draw_rounded_rect(140.0f, 95.0f, 1000.0f, 520.0f, style::kRadius, style::kSurface);
     r.draw_text(tr(cfg_.language, "wifi.title"), 180.0f, 124.0f, 24, {1.0f, 1.0f, 1.0f, 1.0f});
-    r.draw_text(wifi_status_, 180.0f, 160.0f, 17, {0.65f, 0.88f, 1.0f, 0.92f});
+    r.draw_text(wifi_status_, 180.0f, 160.0f, 17, {0.80f, 0.80f, 0.80f, 0.92f});
 
     if (wifi_entering_pass_) {
       render_wifi_osk(r, 198.0f);
@@ -2549,8 +2516,7 @@ void XmbApp::render_active_screen(Renderer& r) {
         const float ry = 204.0f + i * 52.0f;
         const bool sel = (i == wifi_cursor_);
         if (sel) {
-          r.draw_pill_glow(166.0f, ry - 6.0f, 948.0f, 42.0f, 12.0f,
-                           {0.22f, 0.50f, 0.88f, 0.50f});
+          r.draw_rounded_rect(166.0f, ry - 6.0f, 948.0f, 42.0f, style::kRadius, style::kFocus);
         }
         r.draw_text(wifi_list_[i].ssid +
                         (wifi_list_[i].connected
@@ -2558,16 +2524,15 @@ void XmbApp::render_active_screen(Renderer& r) {
                              : ""),
                     188.0f, ry + 4.0f, 20, {1.0f, 1.0f, 1.0f, 1.0f});
         r.draw_text(std::to_string(wifi_list_[i].signal) + "%", 1094.0f, ry + 4.0f, 18,
-                    {0.78f, 0.90f, 1.0f, 0.9f}, false, true);
+                    {0.80f, 0.80f, 0.80f, 0.9f}, false, true);
       }
       const int real_n = static_cast<int>(wifi_list_.size());
       const float ry_scan = 204.0f + n * 52.0f + 12.0f;
       if (wifi_cursor_ == real_n) {
-        r.draw_pill_glow(166.0f, ry_scan - 6.0f, 948.0f, 44.0f, 12.0f,
-                         {0.22f, 0.50f, 0.88f, 0.55f});
+        r.draw_rounded_rect(166.0f, ry_scan - 6.0f, 948.0f, 44.0f, style::kRadius, style::kFocus);
       }
       r.draw_text(tr(cfg_.language, "wifi.rescan"), 188.0f, ry_scan + 4.0f, 20,
-                  {1.0f, 1.0f, 0.75f, 1.0f});
+                  {1.0f, 1.0f, 1.0f, 1.0f});
     }
     draw_bottom_bar(r, tr(cfg_.language, "help.confirm"), tr(cfg_.language, "help.back"), "",
                     wifi_entering_pass_ ? tr(cfg_.language, "help.osk_right")
@@ -2576,28 +2541,26 @@ void XmbApp::render_active_screen(Renderer& r) {
   }
 
   if (screen_ == AppScreen::BluetoothSettingsView) {
-    r.draw_rounded_rect(140.0f, 95.0f, 1000.0f, 520.0f, 18.0f, {0.05f, 0.09f, 0.17f, 0.88f});
-    r.draw_rounded_rect_outline(140.0f, 95.0f, 1000.0f, 520.0f, 18.0f, 1.5f,
-                                {0.45f, 0.80f, 1.0f, 0.65f});
+    r.draw_rounded_rect(140.0f, 95.0f, 1000.0f, 520.0f, style::kRadius, style::kSurface);
     r.draw_text(tr(cfg_.language, "bt.title"), 180.0f, 124.0f, 24, {1.0f, 1.0f, 1.0f, 1.0f});
 
     if (bt_cursor_ == 0) {
-      r.draw_pill_glow(166.0f, 174.0f, 948.0f, 44.0f, 12.0f, {0.22f, 0.50f, 0.88f, 0.50f});
+      r.draw_rounded_rect(166.0f, 174.0f, 948.0f, 44.0f, style::kRadius, style::kFocus);
     }
     r.draw_text(tr(cfg_.language, "bt.power"), 188.0f, 184.0f, 20, {1.0f, 1.0f, 1.0f, 1.0f});
     r.draw_text(bt_power_ ? tr(cfg_.language, "common.on") : tr(cfg_.language, "common.off"),
-                1094.0f, 184.0f, 20, {0.82f, 0.92f, 1.0f, 1.0f}, false, true);
+                1094.0f, 184.0f, 20, {0.80f, 0.80f, 0.80f, 1.0f}, false, true);
 
     if (bt_cursor_ == 1) {
-      r.draw_pill_glow(166.0f, 228.0f, 948.0f, 44.0f, 12.0f, {0.22f, 0.50f, 0.88f, 0.50f});
+      r.draw_rounded_rect(166.0f, 228.0f, 948.0f, 44.0f, style::kRadius, style::kFocus);
     }
-    r.draw_text(tr(cfg_.language, "bt.scan"), 188.0f, 238.0f, 20, {1.0f, 1.0f, 0.75f, 1.0f});
+    r.draw_text(tr(cfg_.language, "bt.scan"), 188.0f, 238.0f, 20, {1.0f, 1.0f, 1.0f, 1.0f});
 
     const int n = std::min(5, static_cast<int>(bt_list_.size()));
     for (int i = 0; i < n; ++i) {
       const float ry = 294.0f + i * 52.0f;
       if (bt_cursor_ == i + 2) {
-        r.draw_pill_glow(166.0f, ry - 6.0f, 948.0f, 44.0f, 12.0f, {0.22f, 0.50f, 0.88f, 0.50f});
+        r.draw_rounded_rect(166.0f, ry - 6.0f, 948.0f, 44.0f, style::kRadius, style::kFocus);
       }
       r.draw_text(bt_list_[i].name +
                       (bt_list_[i].connected
@@ -2618,15 +2581,13 @@ void XmbApp::render_active_screen(Renderer& r) {
     }
     const bool scanning = storage_scanning_.load();
 
-    r.draw_rounded_rect(100.0f, 84.0f, 1080.0f, 558.0f, 18.0f, {0.05f, 0.09f, 0.17f, 0.90f});
-    r.draw_rounded_rect_outline(100.0f, 84.0f, 1080.0f, 558.0f, 18.0f, 1.5f,
-                                {0.45f, 0.80f, 1.0f, 0.65f});
+    r.draw_rounded_rect(100.0f, 84.0f, 1080.0f, 558.0f, style::kRadius, style::kSurface);
 
     r.draw_text(tr(cfg_.language, "stor.title"), 140.0f, 110.0f, 24, {1.0f, 1.0f, 1.0f, 1.0f});
 
     if (scanning) {
       r.draw_text(tr(cfg_.language, "stor.scanning"), 1140.0f, 114.0f, 18,
-                  {0.55f, 0.90f, 1.0f, 0.95f}, false, true);
+                  {0.80f, 0.80f, 0.80f, 0.95f}, false, true);
     } else if (sb.total_bytes > 0) {
       const int used_pct =
           static_cast<int>((static_cast<double>(sb.used_bytes) * 100.0) / sb.total_bytes + 0.5);
@@ -2634,7 +2595,7 @@ void XmbApp::render_active_screen(Renderer& r) {
                                   tr(cfg_.language, "stor.used_of") + " " +
                                   format_bytes_human(sb.total_bytes) + " (" +
                                   std::to_string(used_pct) + "%)";
-      r.draw_text(summary, 1140.0f, 114.0f, 18, {0.78f, 0.92f, 1.0f, 0.95f}, false, true);
+      r.draw_text(summary, 1140.0f, 114.0f, 18, {0.80f, 0.80f, 0.80f, 0.95f}, false, true);
     }
 
     struct Seg {
@@ -2659,7 +2620,7 @@ void XmbApp::render_active_screen(Renderer& r) {
     const float bar_y = 160.0f;
     const float bar_w = 1000.0f;
     const float bar_h = 34.0f;
-    r.draw_rounded_rect(bar_x, bar_y, bar_w, bar_h, 10.0f, {0.10f, 0.15f, 0.25f, 0.92f});
+    r.draw_rounded_rect(bar_x, bar_y, bar_w, bar_h, style::kRadius, style::kSurface);
 
     if (sb.total_bytes > 0) {
       float cur_x = bar_x + 2.0f;
@@ -2676,14 +2637,12 @@ void XmbApp::render_active_screen(Renderer& r) {
         }
       }
     }
-    r.draw_rounded_rect_outline(bar_x, bar_y, bar_w, bar_h, 10.0f, 1.5f,
-                                {0.55f, 0.84f, 1.0f, 0.60f});
 
     // Free space sub-line right below bar
     if (sb.total_bytes > 0) {
       const std::string free_str =
           std::string(tr(cfg_.language, "stor.free")) + ": " + format_bytes_human(sb.free_bytes);
-      r.draw_text(free_str, bar_x + bar_w, bar_y + 42.0f, 16, {0.68f, 0.86f, 1.0f, 0.85f}, false,
+      r.draw_text(free_str, bar_x + bar_w, bar_y + 42.0f, 16, {0.80f, 0.80f, 0.80f, 0.85f}, false,
                   true);
     }
 
@@ -2697,15 +2656,14 @@ void XmbApp::render_active_screen(Renderer& r) {
       const float cx = 140.0f + col * (col_w + 28.0f);
       const float cy = grid_y + row * row_h;
 
-      r.draw_rounded_rect(cx, cy, col_w, 60.0f, 12.0f, {0.08f, 0.13f, 0.23f, 0.82f});
-      r.draw_rounded_rect_outline(cx, cy, col_w, 60.0f, 12.0f, 1.0f, {0.42f, 0.72f, 1.0f, 0.25f});
+      r.draw_rounded_rect(cx, cy, col_w, 60.0f, style::kRadius, style::kSurface);
 
       // Color swatch pill
       r.draw_rounded_rect(cx + 16.0f, cy + 16.0f, 14.0f, 28.0f, 5.0f, segs[i].color);
 
       // Category label + optional file count
       r.draw_text(tr(cfg_.language, segs[i].label_key), cx + 44.0f, cy + 12.0f, 19,
-                  {0.96f, 0.98f, 1.0f, 0.98f});
+                  {1.0f, 1.0f, 1.0f, 0.98f});
       if (segs[i].files > 0) {
         const std::string ftxt =
             std::to_string(segs[i].files) + " " + tr(cfg_.language, "stor.files");
@@ -2725,13 +2683,12 @@ void XmbApp::render_active_screen(Renderer& r) {
     }
 
     // 3 interactive action buttons along the bottom of the panel
-    const Color4 glow = theme_glow_color(current_theme_, cfg_.monthly_colors, 0.52f);
     draw_ui_button(r, 310.0f, 566.0f, 300.0f, 44.0f, tr(cfg_.language, "stor.rescan"),
-                   storage_cursor_ == 0, glow);
+                   storage_cursor_ == 0);
     draw_ui_button(r, 640.0f, 566.0f, 300.0f, 44.0f, tr(cfg_.language, "stor.clear_cache"),
-                   storage_cursor_ == 1, glow);
+                   storage_cursor_ == 1);
     draw_ui_button(r, 970.0f, 566.0f, 300.0f, 44.0f, tr(cfg_.language, "stor.clear_ota"),
-                   storage_cursor_ == 2, glow);
+                   storage_cursor_ == 2);
 
     draw_bottom_bar(r, tr(cfg_.language, "help.confirm"), tr(cfg_.language, "help.back"), "",
                     tr(cfg_.language, "help.sub_right"));
@@ -2739,9 +2696,7 @@ void XmbApp::render_active_screen(Renderer& r) {
   }
 
   if (screen_ == AppScreen::SystemInfoView) {
-    r.draw_rounded_rect(180.0f, 120.0f, 920.0f, 440.0f, 18.0f, {0.05f, 0.09f, 0.17f, 0.88f});
-    r.draw_rounded_rect_outline(180.0f, 120.0f, 920.0f, 440.0f, 18.0f, 1.5f,
-                                {0.45f, 0.80f, 1.0f, 0.65f});
+    r.draw_rounded_rect(180.0f, 120.0f, 920.0f, 440.0f, style::kRadius, style::kSurface);
     r.draw_text(tr(cfg_.language, "set.sysinfo"), 220.0f, 150.0f, 24, {1.0f, 1.0f, 1.0f, 1.0f});
 
     const std::array<std::pair<std::string, std::string>, 6> rows = {{
@@ -2754,20 +2709,18 @@ void XmbApp::render_active_screen(Renderer& r) {
     }};
     for (int i = 0; i < 6; ++i) {
       const float ry = 216.0f + i * 50.0f;
-      r.draw_text(rows[i].first, 220.0f, ry, 19, {0.68f, 0.88f, 1.0f, 0.95f});
-      r.draw_text(rows[i].second, 1060.0f, ry, 19, {0.96f, 0.98f, 1.0f, 0.95f}, false, true);
+      r.draw_text(rows[i].first, 220.0f, ry, 19, {0.80f, 0.80f, 0.80f, 0.95f});
+      r.draw_text(rows[i].second, 1060.0f, ry, 19, {1.0f, 1.0f, 1.0f, 0.95f}, false, true);
     }
     draw_bottom_bar(r, "", tr(cfg_.language, "help.back"), "", tr(cfg_.language, "help.sub_right"));
     return;
   }
 
   if (screen_ == AppScreen::UpdateSettingsView) {
-    r.draw_rounded_rect(180.0f, 130.0f, 920.0f, 380.0f, 18.0f, {0.05f, 0.09f, 0.17f, 0.88f});
-    r.draw_rounded_rect_outline(180.0f, 130.0f, 920.0f, 380.0f, 18.0f, 1.5f,
-                                {0.45f, 0.80f, 1.0f, 0.65f});
+    r.draw_rounded_rect(180.0f, 130.0f, 920.0f, 380.0f, style::kRadius, style::kSurface);
     r.draw_text(tr(cfg_.language, "upd.title"), 220.0f, 160.0f, 24, {1.0f, 1.0f, 1.0f, 1.0f});
     r.draw_text("Current: v" + std::string(kPortalOsVersion) + "  •  Repo: " + cfg_.update_repo,
-                220.0f, 202.0f, 18, {0.72f, 0.88f, 1.0f, 0.92f});
+                220.0f, 202.0f, 18, {0.80f, 0.80f, 0.80f, 0.92f});
 
     const std::string st =
         update_info_.checked
@@ -2784,14 +2737,14 @@ void XmbApp::render_active_screen(Renderer& r) {
     }
 
     if (update_cursor_ == 0) {
-      r.draw_pill_glow(206.0f, 304.0f, 868.0f, 48.0f, 12.0f, {0.22f, 0.50f, 0.88f, 0.52f});
+      r.draw_rounded_rect(206.0f, 304.0f, 868.0f, 48.0f, style::kRadius, style::kFocus);
     }
     r.draw_text(tr(cfg_.language, "upd.check"), 230.0f, 316.0f, 21, {1.0f, 1.0f, 1.0f, 1.0f});
     if (update_info_.available && !update_info_.download_url.empty()) {
       if (update_cursor_ == 1) {
-        r.draw_pill_glow(206.0f, 366.0f, 868.0f, 48.0f, 12.0f, {0.22f, 0.50f, 0.88f, 0.52f});
+        r.draw_rounded_rect(206.0f, 366.0f, 868.0f, 48.0f, style::kRadius, style::kFocus);
       }
-      r.draw_text(tr(cfg_.language, "upd.download"), 230.0f, 378.0f, 21, {1.0f, 1.0f, 0.75f, 1.0f});
+      r.draw_text(tr(cfg_.language, "upd.download"), 230.0f, 378.0f, 21, {1.0f, 1.0f, 1.0f, 1.0f});
     }
     draw_bottom_bar(r, tr(cfg_.language, "help.confirm"), tr(cfg_.language, "help.back"), "",
                     tr(cfg_.language, "help.sub_right"));

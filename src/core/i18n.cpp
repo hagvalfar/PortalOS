@@ -134,7 +134,7 @@ constexpr Entry kStrings[] = {
     {"remap.default", "Default", "Standard"},
     {"home.title", "Return to Home Screen?", "Zum Startbildschirm zurückkehren?"},
     {"home.desc", "Any open menu will be closed and you will return to the main XMB.",
-     "Das aktuelle Menü wird geschlossen und du kehrst zum Hauptbildschirm zurück."},
+     "Das Menü wird geschlossen und du kehrst zum Hauptbildschirm zurück."},
     {"home.ok", "OK", "OK"},
     {"home.cancel", "Cancel", "Abbrechen"},
 
@@ -177,6 +177,11 @@ constexpr Entry kStrings[] = {
     {"rgb.mode", "RGB Ring Mode", "RGB-Ring-Modus"},
     {"rgb.color", "RGB Color Preset", "RGB-Farbvorgabe"},
     {"rgb.brightness", "RGB Brightness", "RGB-Helligkeit"},
+    {"fn.perf", "Toggle Performance Mode", "Leistungsmodus umschalten"},
+    {"fn.rgb", "Toggle RGB Rings", "RGB-Ringe umschalten"},
+    {"fn.fan", "Toggle Max Fan", "Max. Lüfter umschalten"},
+    {"fn.mute", "Mute Audio", "Ton stumm"},
+    {"fn.off", "Disabled", "Deaktiviert"},
     {"rgb.fn", "FN Switch Action", "FN-Schalter-Aktion"},
 
     {"wifi.title", "WI-FI SETTINGS", "WLAN-EINSTELLUNGEN"},

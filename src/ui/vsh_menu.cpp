@@ -4,6 +4,7 @@
 #include <string>
 
 #include "core/i18n.hpp"
+#include "ui/style.hpp"
 
 namespace portal {
 namespace {
@@ -86,12 +87,10 @@ void VshMenu::render(Renderer& r, const PortalConfig& cfg) const {
   const float bx = (Renderer::kWidth - box_w) * 0.5f;
   const float by = (Renderer::kHeight - box_h) * 0.5f;
 
-  r.draw_rounded_rect(bx, by, box_w, box_h, 16.0f, {0.06f, 0.10f, 0.18f, 0.90f});
-  r.draw_rounded_rect_outline(bx, by, box_w, box_h, 16.0f, 2.0f, {0.42f, 0.76f, 1.0f, 0.85f});
-  r.draw_rounded_rect(bx + 8.0f, by + 8.0f, box_w - 16.0f, 40.0f, 10.0f,
-                      {0.10f, 0.24f, 0.44f, 0.85f});
+  r.draw_rounded_rect(bx, by, box_w, box_h, style::kRadius, style::kSurface);
+  r.draw_rounded_rect(bx + 8.0f, by + 8.0f, box_w - 16.0f, 40.0f, style::kRadius, style::kSurface);
   r.draw_text(tr(cfg.language, "vsh.title"), Renderer::kWidth * 0.5f, by + 16.0f, 21,
-              {0.92f, 0.97f, 1.0f, 1.0f}, true);
+              {1.0f, 1.0f, 1.0f, 1.0f}, true);
 
   const std::string swap_val = cfg.ps_button_icons
                                    ? (cfg.swap_xo ? tr(cfg.language, "cfw.swap_xo_o")
@@ -116,10 +115,9 @@ void VshMenu::render(Renderer& r, const PortalConfig& cfg) const {
     const float ry = by + 64.0f + i * 34.0f;
     const bool sel = (i == selected_);
     if (sel) {
-      r.draw_pill_glow(bx + 14.0f, ry - 4.0f, box_w - 28.0f, 32.0f, 9.0f,
-                       {0.22f, 0.52f, 0.88f, 0.55f});
+      r.draw_rounded_rect(bx + 14.0f, ry - 4.0f, box_w - 28.0f, 32.0f, style::kRadius, style::kFocus);
     }
-    const Color4 col = sel ? Color4{1.0f, 1.0f, 0.65f, 1.0f} : Color4{0.88f, 0.93f, 1.0f, 0.90f};
+    const Color4 col = sel ? Color4{1.0f, 1.0f, 1.0f, 1.0f} : Color4{0.80f, 0.80f, 0.80f, 0.90f};
     r.draw_text(rows[i].first, bx + 28.0f, ry, 18, col);
     if (!rows[i].second.empty()) {
       r.draw_text(rows[i].second, bx + box_w - 28.0f, ry, 18, col, false, true);
