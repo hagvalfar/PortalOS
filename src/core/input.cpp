@@ -50,9 +50,15 @@ Action map_controller_button(Uint8 button, bool swap_xo) {
     case SDL_CONTROLLER_BUTTON_DPAD_DOWN: return Action::Down;
     case SDL_CONTROLLER_BUTTON_DPAD_LEFT: return Action::Left;
     case SDL_CONTROLLER_BUTTON_DPAD_RIGHT: return Action::Right;
-    // SDL A = South (Cross on PS), SDL B = East (Circle on PS)
+#ifdef PORTAL_TARGET_TG5050
+    // Trimui gamecontrollerdb maps Nintendo-style: South=B, East=A
+    case SDL_CONTROLLER_BUTTON_B: return swap_xo ? Action::Cancel : Action::Confirm;
+    case SDL_CONTROLLER_BUTTON_A: return swap_xo ? Action::Confirm : Action::Cancel;
+#else
+    // Standard SDL/Xbox mapping: South=A (Cross), East=B (Circle)
     case SDL_CONTROLLER_BUTTON_A: return swap_xo ? Action::Cancel : Action::Confirm;
     case SDL_CONTROLLER_BUTTON_B: return swap_xo ? Action::Confirm : Action::Cancel;
+#endif
     case SDL_CONTROLLER_BUTTON_Y: return Action::Options;  // North / Triangle
     case SDL_CONTROLLER_BUTTON_X: return Action::Square;   // West / Square
     case SDL_CONTROLLER_BUTTON_LEFTSHOULDER: return Action::L1;

@@ -126,6 +126,7 @@ class XmbApp {
   int setup_day_ = 13;
   int setup_hour_ = 21;
   int setup_minute_ = 30;
+  std::vector<int> setup_app_indices_;
   std::vector<bool> setup_app_selected_;
 
   std::vector<PspGameEntry> games_;

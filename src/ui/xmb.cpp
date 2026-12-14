@@ -225,7 +225,13 @@ void XmbApp::init_setup_wizard() {
       load_theme_store_catalog(cfg_.data_root, cfg_.assets_root, cfg_.theme_store_url, false);
   app_catalog_ =
       load_app_store_catalog(cfg_.data_root, cfg_.assets_root, cfg_.app_store_url, false);
-  setup_app_selected_.assign(app_catalog_.size(), false);
+  setup_app_indices_.clear();
+  for (int i = 0; i < static_cast<int>(app_catalog_.size()); ++i) {
+    if (app_catalog_[i].id == "PortMaster" || app_catalog_[i].id == "BootRetroArch") {
+      setup_app_indices_.push_back(i);
+    }
+  }
+  setup_app_selected_.assign(setup_app_indices_.size(), false);
   wifi_status_ = get_wifi_status_text();
   wifi_list_ = scan_wifi_networks();
   wifi_entering_pass_ = false;
@@ -773,7 +779,7 @@ XmbUpdateResult XmbApp::update(float dt, const InputState& input) {
         setup_cursor_ = 0;
       }
     } else if (setup_step_ == 5) {
-      const int n = static_cast<int>(app_catalog_.size());
+      const int n = static_cast<int>(setup_app_indices_.size());
       const int total_rows = n + 1;
       if (input.is_pressed(Action::Up)) {
         setup_cursor_ = (setup_cursor_ - 1 + total_rows) % total_rows;
@@ -791,7 +797,7 @@ XmbUpdateResult XmbApp::update(float dt, const InputState& input) {
       } else if (setup_cursor_ == n && input.is_pressed(Action::Confirm)) {
         for (int i = 0; i < n; ++i) {
           if (setup_app_selected_[i]) {
-            install_app_from_catalog(app_catalog_[i], cfg_.data_root);
+            install_app_from_catalog(app_catalog_[setup_app_indices_[i]], cfg_.data_root);
           }
         }
         installed_apps_ = discover_installed_apps(cfg_.data_root);
@@ -1572,21 +1578,18 @@ void XmbApp::render(Renderer& r) {
     } else if (setup_step_ == 5) {
       r.draw_text(tr(cfg_.language, "setup.step4_note"), 160.0f, 170.0f, 17,
                   {0.85f, 0.92f, 1.0f, 0.88f});
-      const int n = static_cast<int>(app_catalog_.size());
-      const int max_vis = 4;
-      const int win_start = std::max(0, std::min(setup_cursor_, n - 1) - max_vis + 1);
-      const int win_end = std::min(n, win_start + max_vis);
-      for (int i = win_start; i < win_end; ++i) {
-        const float ry = 216.0f + static_cast<float>(i - win_start) * 74.0f;
+      const int n = static_cast<int>(setup_app_indices_.size());
+      for (int i = 0; i < n; ++i) {
+        const auto& app = app_catalog_[setup_app_indices_[i]];
+        const float ry = 224.0f + i * 86.0f;
         const bool sel = (i == setup_cursor_);
         if (sel) {
-          r.draw_pill_glow(160.0f, ry - 6.0f, 960.0f, 60.0f, 12.0f,
+          r.draw_pill_glow(160.0f, ry - 6.0f, 960.0f, 68.0f, 12.0f,
                            theme_glow_color(current_theme_, cfg_.monthly_colors, 0.42f));
         }
         const std::string check = setup_app_selected_[i] ? "[x]  " : "[ ]  ";
-        r.draw_text(check + app_catalog_[i].name, 184.0f, ry + 4.0f, 21,
-                    {1.0f, 1.0f, 1.0f, 1.0f});
-        r.draw_text(fit_text(r, app_catalog_[i].description, 16, 860.0f), 232.0f, ry + 32.0f, 16,
+        r.draw_text(check + app.name, 184.0f, ry + 6.0f, 22, {1.0f, 1.0f, 1.0f, 1.0f});
+        r.draw_text(fit_text(r, app.description, 17, 860.0f), 232.0f, ry + 36.0f, 17,
                     {0.80f, 0.90f, 0.98f, 0.85f});
       }
       draw_ui_button(r, Renderer::kWidth * 0.5f, 560.0f, 260.0f, 46.0f,

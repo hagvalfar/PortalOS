@@ -184,7 +184,21 @@ std::vector<WifiNetwork> scan_wifi_networks() {
   }
 
   if (has_cmd("wpa_cli")) {
+    // Ensure wlan0 interface and wpa_supplicant daemon are up on embedded Linux (TG5050)
+    run_quiet("ifconfig wlan0 up >/dev/null 2>&1 || ip link set wlan0 up >/dev/null 2>&1");
+    if (std::system("wpa_cli -i wlan0 ping >/dev/null 2>&1") != 0) {
+      if (std::filesystem::exists("/etc/wpa_supplicant.conf")) {
+        run_quiet("wpa_supplicant -B -i wlan0 -c /etc/wpa_supplicant.conf >/dev/null 2>&1");
+      } else {
+        run_quiet(
+            "printf 'ctrl_interface=/var/run/wpa_supplicant\\nupdate_config=1\\n' > "
+            "/tmp/wpa_supplicant.conf && wpa_supplicant -B -i wlan0 -c /tmp/wpa_supplicant.conf "
+            ">/dev/null 2>&1");
+      }
+      run_quiet("sleep 1");
+    }
     run_quiet("wpa_cli -i wlan0 scan >/dev/null 2>&1");
+    run_quiet("sleep 2");
     const std::string out = run_capture("wpa_cli -i wlan0 scan_results 2>/dev/null | tail -n +2");
     std::istringstream ss(out);
     std::string line;
@@ -202,7 +216,11 @@ std::vector<WifiNetwork> scan_wifi_networks() {
       } catch (...) {
       }
       w.secured = (flags.find("WPA") != std::string::npos || flags.find("WEP") != std::string::npos);
-      list.push_back(std::move(w));
+      auto it = std::find_if(list.begin(), list.end(),
+                             [&](const WifiNetwork& x) { return x.ssid == w.ssid; });
+      if (it == list.end()) {
+        list.push_back(std::move(w));
+      }
     }
   }
   return list;
@@ -245,7 +263,9 @@ bool connect_wifi(const std::string& ssid, const std::string& password, std::str
       run_quiet("wpa_cli -i wlan0 set_network " + sid + " key_mgmt NONE >/dev/null 2>&1");
     }
     run_quiet("wpa_cli -i wlan0 enable_network " + sid + " >/dev/null 2>&1");
+    run_quiet("wpa_cli -i wlan0 select_network " + sid + " >/dev/null 2>&1");
     run_quiet("wpa_cli -i wlan0 save_config >/dev/null 2>&1");
+    run_quiet("udhcpc -i wlan0 -n -q >/dev/null 2>&1 &");
     out_msg = "Connecting to " + ssid;
     return true;
   }
