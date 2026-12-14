@@ -86,9 +86,11 @@ Copy your games, media, and custom themes into the following folders on the SD c
 
 ---
 
-## 5. Installing the Custom Bootlogo (`1280×720`)
+## 5. Bootscreens and the Device Boot Logo
 
-To replace the stock Trimui boot splash with the PortalOS `1280×720` bootlogo:
+**PortalOS bootscreen (no setup needed):** *Store → Bootscreens* chooses the screen PortalOS shows during its coldboot: *Emblem* (default), *Silhouette*, *Glass*, *Wave* or *Classic*. The choice is stored as `bootscreen=` in `portal.conf`. It is not shown when *Skip Coldboot* is on.
+
+**Device boot logo (optional, advanced):** the very first logo after power-on comes from the device's internal boot partition, not from the SD card. PortalOS ships its logo as a `1280×720` BMP (`assets/boot/bootlogo.bmp`, the Emblem design) but does not install it automatically, because the script writes to internal storage. To install it, run this from a shell on the device:
 
 ```sh
 sh /mnt/SDCARD/PortalOS/install_bootlogo.sh /mnt/SDCARD/PortalOS/assets/boot/bootlogo.bmp

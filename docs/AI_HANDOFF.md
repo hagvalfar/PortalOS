@@ -1,6 +1,6 @@
 # Handoff: work since v0.2.1 (v0.42 released, newer work on `feature/settings-xmb-style-standby`)
 
-This is a briefing for an AI assistant that continues work on PortalOS. It explains what changed after v0.2.1 and why, and what is still open. v0.42 contains everything up to the clock sync. The Theme Store themes, the in-game volume bar and SELECT → VSH came after v0.42 and are not released yet (see *Latest round* below). For the details, read the commit messages on this branch. They explain the reasoning behind each change. For the user-facing summary, see `docs/PATCHNOTES.md`.
+This is a briefing for an AI assistant that continues work on PortalOS. It explains what changed after v0.2.1 and why, and what is still open. v0.42 contains everything up to the clock sync. v0.42.1 (an OTA-only release made with Gemini) added the Theme Store themes, the in-game volume bar, SELECT → VSH, the App Store URL and FN Mute. The resize fix for large cards, the OTA log, the new logo with bootscreens and the website came after v0.42.1 and are not released yet (see *Latest round* below). For the details, read the commit messages on this branch. They explain the reasoning behind each change. For the user-facing summary, see `docs/PATCHNOTES.md`.
 
 ## Device facts these fixes depend on (TG5050 stock firmware)
 
@@ -35,6 +35,10 @@ These were found by reading the stock rootfs and binaries. Check any new idea ag
 | Theme Store | `assets/theme_store/catalog.json`, `src/ui/theme_store.cpp`, `config.theme_store_url` | 12 themes from the PSP monthly colors (primary = 0.42 × color, as the renderer does for monthly mode). The bundled catalog is merged with the online one by id. The online catalog is this repository's `assets/theme_store/catalog.json` on `main`. The store list scrolls 4 rows at a time. |
 | In-game volume bar | `src/tools/powerd.cpp` (`xmb_running`, `show_volume_osd`), `runportal.sh` (`start_system_daemons`) | runportal starts `trimui_osdd` (cwd `/usr/trimui/osd`, system library path). After each volume change powerd checks `/proc/*/comm` for `portal-xmb`; if the XMB is not running, it writes a toast to `/tmp/trimui_osd/osd_toast_msg` whose `bg` is `PortalOS/assets/osd/vol_<en|de>_<level>.png`. These PNGs are pre-rendered copies of the XMB bar (`scripts/gen-volume-osd.sh`; re-run it if `render_volume_indicator` changes). osdd loads `bg` by absolute path (found by disassembly: its loader tries `dir/name`, then `name`). Without the PNGs powerd falls back to `show_volume_msg.sh`. |
 | SELECT → VSH | `src/ui/xmb.cpp` (global input handler), `src/core/i18n.cpp` (`help.sub_right`) | `Action::Menu` and `Action::VshMenu` (SELECT) both toggle the VSH menu on every screen. The help bar shows *MENU / SELECT: VSH*. |
+| Resize on large cards | `runportal.sh` (`close_inherited_fds`), `expand_sdcard.sh` (`kill_sd_holders`) | On a 256 GB card the resize was skipped as "card busy": the clock sync loop and its ntpd watchdog (both `sh`) had inherited SD file descriptors from the boot scripts. Every daemon subshell in runportal now closes fds > 2 before it starts. The resize stops time sync (pid file), osdd and ntpd, and after failed umount attempts 1 and 3 kills any remaining holder except itself and its parent chain. |
+| OTA diagnostics | `src/core/network.cpp` (`ota_log`), `runportal.sh` (`apply_pending_ota`) | Every step goes to `PortalOS/ota.log` (curl exit code, HTTP code, curl stderr from `/tmp/portal_ota_curl.err`, CA bundle). |
+| Logo and bootscreens | `scripts/gen-logo.py`, `assets/boot/`, `assets-src/logo/`, `src/ui/xmb.cpp` (`discover_bootscreens`, `BootscreenStoreView`, coldboot), `config.bootscreen` | The logo is a stylised landscape handheld above the wordmark (the user picked design C, Emblem, out of four). The other designs are selectable bootscreens in *Store → Bootscreens* (the user asked to keep them). The coldboot fades `assets/boot/bootscreens/<id>.png` in over the waves. With `skip_coldboot` the coldboot starts at `kColdbootSkipStart` (bootscreen visible about 1 s). `--skip-coldboot` (runportal after a game or resize) is a separate one-off `fast_start_` and is no longer written into the config; before, it silently stored `skip_coldboot=true`. Everything is rendered by headless Firefox; transparent files are drawn white on black and the brightness becomes alpha. The device's own boot logo (internal boot partition) is still not written automatically. |
+| Website | `site/index.html`, `scripts/build-site.sh`, `docs/screenshots/` | Static GitHub Pages site on the `gh-pages` branch. Screenshots are from the PC build with neutral demo data (no real Wi-Fi names, no commercial game names or covers). |
 | UI | `src/ui/renderer.*`, `src/ui/style.hpp`, `src/ui/xmb.*`, `src/ui/vsh_menu.cpp`, `assets/` | xmb-menu-es-de style. Settings are table-driven (`kSettingsEntries`, `build_settings_rows`). New font M PLUS 1p (OFL). New icons, with sources in `assets-src/icons/`. |
 
 ## Conventions
@@ -48,24 +52,25 @@ These were found by reading the stock rootfs and binaries. Check any new idea ag
 
 ## Status and open points
 
-- **Tested on device:** standby and wake, sound, SD resize (32 GB), MTP connection, UI style, icons.
+- **Tested on device:** standby and wake, sound, SD resize (32 GB), MTP connection, UI style, icons, `trimui_osdd` in games (stock toast).
 - **Not yet confirmed on device:**
   - the in-game volume bar
   - volume keys and headphone switching
   - the background MTP toggle (the previous synchronous version could freeze the UI)
   - the NTP clock sync and time zone
-  - an OTA update with the CA bundle
-- **The version is `0.42`** (`kPortalOsVersion`). The post-v0.42 work needs a bump (for example 0.43) and a release before OTA devices see it.
+  - an OTA update with the CA bundle: **the user reports that OTA from v0.42 to v0.42.1 fails**; the cause is unknown. Read `PortalOS/ota.log` after the next attempt.
+  - the resize fix on a 256 GB card
+  - the bootscreens on the device
+- **The version is `0.42.1`** (`kPortalOsVersion`). The post-v0.42.1 work needs a bump and a release before OTA devices see it.
 - **In-game volume bar:** `trimui_osdd` works on the device (the stock toast appeared in games). The PortalOS-styled toast with a custom `bg` is not yet confirmed; it is unclear whether osdd clips a custom background to its default 300×80 toast size. If the bar does not appear, check that `trimui_osdd` runs (`ps`) and that `/tmp/trimui_osd/` exists.
 - **Devices on v0.2.1 cannot fetch updates over the air.** They have no CA bundle, so the new image has to be flashed once.
 - **Why the old synchronous MTP script stalled is still unknown.** If it happens again, `PortalOS/usb_mtp.log` shows the last step reached.
-- **The App Store catalog URL** (`PortalOS-Handheld/PortalOS-Apps`) returns 404; it needs a real catalog or a URL in this repository.
 - **The firmware 6.00 extra XMB colors** are not in the Theme Store yet; no verified RGB values were available.
-- **The FN action "Mute"** is still a stub (`hardware.cpp`). It could use the powerd volume path, for example a command file that powerd reads.
 
-## Latest round (after v0.42, not released)
+## Latest round (after v0.42.1, not released)
 
-1. **Theme Store:** 12 PSP monthly color themes, a scrolling store list, the catalog URL moved to this repository and the bundled and online catalogs merged.
-2. **Volume bar in games:** done through the stock `trimui_osdd` with a PortalOS-styled image, see the table above.
-3. **SELECT opens the VSH menu everywhere,** and the help bar mentions it.
-4. **Docs:** the patch notes have an *Unreleased (after v0.42)* section. The wiki (`wiki/` and the GitHub wiki) covers audio, MTP, date and time, and resize reruns.
+1. **SD resize on large cards:** fixed the "card busy" skip, see the table above.
+2. **OTA:** the user reports the update from v0.42 fails. Not reproduced; `ota.log` was added to find out why. The check path, the release assets and the checksum were verified from a PC and are fine.
+3. **New logo** (Emblem) as boot logo, launcher icon and README/site logo; four more designs as selectable **bootscreens**.
+4. **Setup wizard:** the theme list scrolls (5 rows), it ran out of the panel with 16 themes.
+5. **Website** on GitHub Pages and **screenshots** in the README and wiki.

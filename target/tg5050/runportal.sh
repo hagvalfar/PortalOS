@@ -80,25 +80,37 @@ if [ -f /mnt/UDISK/portal_sd_expand.log ]; then
   cp /mnt/UDISK/portal_sd_expand.log "${PORTAL_DIR}/sd_expand.log" 2>/dev/null || true
 fi
 
+# Background daemons must not inherit open files on the SD card from the
+# boot scripts (they would keep it busy and block the first-boot resize).
+# Use inside the ( ... ) subshell that starts the daemon.
+close_inherited_fds() {
+  for fd in /proc/self/fd/*; do
+    n="${fd##*/}"
+    case "${n}" in ''|*[!0-9]*) continue ;; esac
+    [ "${n}" -gt 2 ] && eval "exec ${n}>&-" 2>/dev/null
+  done
+  return 0
+}
+
 start_system_daemons() {
   # Stock on-screen display daemon: shows the volume level over games (fed
   # by portal-powerd). Its quick menu is only opened by the stock keymon,
   # which PortalOS does not run.
   if [ -x /usr/trimui/osd/trimui_osdd ] && ! pidof trimui_osdd >/dev/null 2>&1; then
     mkdir -p /tmp/trimui_osd
-    (cd /usr/trimui/osd && LD_LIBRARY_PATH="${SYS_LD_PATH}" ./trimui_osdd </dev/null >/dev/null 2>&1 &)
+    (close_inherited_fds; cd /usr/trimui/osd && LD_LIBRARY_PATH="${SYS_LD_PATH}" ./trimui_osdd </dev/null >/dev/null 2>&1 &)
   fi
   # When booting directly via .tmp_update/updater, Stock OS has not started trimui_inputd yet.
   if [ -x /usr/trimui/bin/trimui_inputd ] && ! pidof trimui_inputd >/dev/null 2>&1; then
     echo "[PortalOS] Starting /usr/trimui/bin/trimui_inputd..."
-    (cd /tmp && LD_LIBRARY_PATH="${SYS_LD_PATH}" /usr/trimui/bin/trimui_inputd </dev/null >/dev/null 2>&1 &)
+    (close_inherited_fds; cd /tmp && LD_LIBRARY_PATH="${SYS_LD_PATH}" /usr/trimui/bin/trimui_inputd </dev/null >/dev/null 2>&1 &)
     sleep 1
   fi
   if [ -f "${PORTAL_DIR}/bin/portal-powerd" ] && ! pidof portal-powerd >/dev/null 2>&1; then
     echo "[PortalOS] Starting portal-powerd..."
     cp "${PORTAL_DIR}/bin/portal-powerd" /tmp/portal-powerd
     chmod +x /tmp/portal-powerd
-    (cd /tmp && LD_LIBRARY_PATH="${SYS_LD_PATH}" /tmp/portal-powerd </dev/null >/dev/null 2>&1 &)
+    (close_inherited_fds; cd /tmp && LD_LIBRARY_PATH="${SYS_LD_PATH}" /tmp/portal-powerd </dev/null >/dev/null 2>&1 &)
   fi
 }
 
@@ -135,6 +147,7 @@ apply_pending_ota() {
     return 1
   fi
   echo "[PortalOS] Applying staged OTA update: ${OTA_PKG}"
+  echo "$(date '+%Y-%m-%d %H:%M:%S')  apply $(cat "${PORTAL_DIR}/updates/pending_version.txt" 2>/dev/null)" >> "${PORTAL_DIR}/ota.log"
   cp "${BIN}" "${BIN}.bak" 2>/dev/null || true
   cp "${PORTAL_DIR}/runportal.sh" "${PORTAL_DIR}/runportal.sh.bak" 2>/dev/null || true
   killall -9 portal-powerd 2>/dev/null || true
@@ -148,9 +161,11 @@ apply_pending_ota() {
           "${BIN}.bak" "${PORTAL_DIR}/runportal.sh.bak"
     sync
     echo "[PortalOS] OTA update applied cleanly — restarting PortalOS!"
+    echo "$(date '+%Y-%m-%d %H:%M:%S')    applied, restarting" >> "${PORTAL_DIR}/ota.log"
     exec sh "${PORTAL_DIR}/runportal.sh"
   else
     echo "[PortalOS] OTA extraction failed — rolling back previous binaries"
+    echo "$(date '+%Y-%m-%d %H:%M:%S')    extraction failed, rolled back" >> "${PORTAL_DIR}/ota.log"
     [ -f "${BIN}.bak" ] && mv -f "${BIN}.bak" "${BIN}"
     [ -f "${PORTAL_DIR}/runportal.sh.bak" ] && mv -f "${PORTAL_DIR}/runportal.sh.bak" "${PORTAL_DIR}/runportal.sh"
     rm -f "${OTA_PKG}"
@@ -170,7 +185,7 @@ setup_time() {
   fi
   if [ -f "${PORTAL_DIR}/time_sync.sh" ]; then
     cp "${PORTAL_DIR}/time_sync.sh" /tmp/portal_time_sync.sh
-    (cd /tmp && sh /tmp/portal_time_sync.sh loop </dev/null >/dev/null 2>&1 &)
+    (close_inherited_fds; cd /tmp && sh /tmp/portal_time_sync.sh loop </dev/null >/dev/null 2>&1 &)
   fi
 }
 
@@ -231,9 +246,10 @@ while true; do
       if [ -f /tmp/portal_expand_sdcard.sh ]; then
         PORTAL_EXPAND_IN_TMP=1 sh /tmp/portal_expand_sdcard.sh || true
       fi
-      # The resize stops input, power and Wi-Fi daemons to free the card.
+      # The resize stops input, power, OSD, Wi-Fi and clock sync to free the card.
       start_system_daemons
       setup_wifi
+      setup_time
       touch /tmp/portal_sd_done
       wait "${UI_PID}" 2>/dev/null || true
       cp /tmp/portal_resize_ui.log "${PORTAL_DIR}/resize_ui.log" 2>/dev/null || true

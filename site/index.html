@@ -1,0 +1,385 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PortalOS · PSP-style XMB for the Trimui Smart Pro S</title>
+<meta name="description" content="PortalOS turns the Trimui Smart Pro S into a dedicated PSP-style handheld: an XMB home screen, PPSSPP 1.19.3 and 2.0 editions, themes, music, photos, USB file transfer and Wi-Fi updates.">
+<meta property="og:title" content="PortalOS">
+<meta property="og:description" content="A PSP-style XMB home screen for the Trimui Smart Pro S.">
+<meta property="og:image" content="img/screenshots/game.png">
+<link rel="icon" href="img/emblem.svg" type="image/svg+xml">
+<style>
+@font-face { font-family: "Portal"; src: url("fonts/PortalSans.ttf") format("truetype"); font-weight: 400; font-display: swap; }
+@font-face { font-family: "Portal"; src: url("fonts/PortalSans-Bold.ttf") format("truetype"); font-weight: 700; font-display: swap; }
+
+:root {
+  --bg: #04060b;
+  --bg-2: #080c16;
+  --panel: rgba(255, 255, 255, 0.035);
+  --line: rgba(255, 255, 255, 0.09);
+  --text: #eef4ff;
+  --muted: #9fb0c8;
+  --blue: #58b4ff;
+  --ice: #9fd3ff;
+  --deep: #0012bd;
+  --radius: 14px;
+  --max: 1160px;
+}
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+body {
+  margin: 0; background: var(--bg); color: var(--text);
+  font: 400 17px/1.6 "Portal", system-ui, -apple-system, "Segoe UI", sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+a { color: var(--ice); text-decoration: none; }
+a:hover { color: #fff; }
+img { display: block; max-width: 100%; }
+.wrap { width: min(var(--max), 100% - 40px); margin-inline: auto; }
+.skip { position: absolute; left: -999px; }
+.skip:focus { left: 12px; top: 12px; background: #fff; color: #000; padding: 8px 12px; border-radius: 8px; z-index: 99; }
+
+/* ---------- header ---------- */
+header.top {
+  position: sticky; top: 0; z-index: 20;
+  backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+  background: rgba(4, 6, 11, 0.72); border-bottom: 1px solid var(--line);
+}
+.top .wrap { display: flex; align-items: center; justify-content: space-between; height: 64px; }
+.brand { display: flex; align-items: center; gap: 12px; color: #fff; font-weight: 700; font-size: 19px; letter-spacing: .3px; }
+.brand img { width: 46px; height: auto; }
+nav.links { display: flex; gap: 26px; font-size: 15px; }
+nav.links a { color: var(--muted); }
+nav.links a:hover { color: #fff; }
+@media (max-width: 720px) { nav.links a:not(.gh) { display: none; } }
+
+/* ---------- waves ---------- */
+.waves { position: absolute; inset: 0; overflow: hidden; pointer-events: none; z-index: 0; }
+.waves::before {
+  content: ""; position: absolute; inset: 0;
+  background:
+    radial-gradient(1100px 520px at 50% -10%, rgba(0, 46, 190, 0.55), transparent 70%),
+    radial-gradient(800px 400px at 85% 30%, rgba(47, 160, 254, 0.14), transparent 70%);
+}
+.waves svg { position: absolute; left: 0; width: 200%; height: 340px; bottom: 6%; }
+.waves .w1 { animation: drift 26s linear infinite; opacity: .55; }
+.waves .w2 { animation: drift 38s linear infinite reverse; opacity: .35; bottom: 3%; }
+.waves .w3 { animation: drift 54s linear infinite; opacity: .25; bottom: 9%; }
+@keyframes drift { from { transform: translateX(0); } to { transform: translateX(-50%); } }
+@media (prefers-reduced-motion: reduce) { .waves svg { animation: none !important; } }
+
+/* ---------- hero ---------- */
+.hero { position: relative; padding: 84px 0 40px; text-align: center; overflow: hidden; }
+.hero .wrap { position: relative; z-index: 1; }
+.eyebrow { display: inline-flex; gap: 10px; align-items: center; padding: 6px 14px; border: 1px solid var(--line);
+  border-radius: 999px; font-size: 13px; color: var(--muted); background: var(--panel); letter-spacing: .4px; }
+.eyebrow b { color: var(--ice); font-weight: 700; }
+h1 { font-size: clamp(36px, 5.6vw, 64px); line-height: 1.08; margin: 22px auto 16px; max-width: 900px; letter-spacing: -0.5px; }
+h1 .glow { background: linear-gradient(90deg, #fff, var(--ice) 45%, var(--blue)); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.lead { max-width: 690px; margin: 0 auto; color: var(--muted); font-size: 19px; }
+.cta { display: flex; gap: 14px; justify-content: center; flex-wrap: wrap; margin: 32px 0 14px; }
+.btn { display: inline-flex; align-items: center; gap: 10px; padding: 13px 22px; border-radius: 12px; font-weight: 700; font-size: 16px;
+  border: 1px solid var(--line); color: #fff; background: var(--panel); transition: transform .15s, background .15s, border-color .15s; }
+.btn:hover { transform: translateY(-1px); border-color: rgba(255,255,255,.25); color: #fff; }
+.btn.primary { background: linear-gradient(180deg, #2f8dff, #1559e6); border-color: transparent; box-shadow: 0 10px 30px rgba(28, 110, 255, .35); }
+.small { font-size: 14px; color: var(--muted); }
+
+/* device mockup */
+.device { position: relative; width: min(980px, 100%); margin: 46px auto 0; filter: drop-shadow(0 40px 60px rgba(0, 40, 140, .45)); }
+.device svg { width: 100%; height: auto; display: block; }
+.device .shots image { transition: opacity .9s ease; }
+.dots { display: flex; gap: 8px; justify-content: center; margin-top: 18px; }
+.dots button { width: 9px; height: 9px; border-radius: 50%; border: 0; padding: 0; background: rgba(255,255,255,.22); cursor: pointer; }
+.dots button.on { background: var(--ice); }
+.caption { margin-top: 10px; color: var(--muted); font-size: 14px; min-height: 22px; }
+
+/* ---------- stats ---------- */
+.stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 1px; background: var(--line); border: 1px solid var(--line);
+  border-radius: var(--radius); overflow: hidden; margin: 70px auto 0; }
+.stats div { background: var(--bg-2); padding: 26px 18px; text-align: center; }
+.stats b { display: block; font-size: 34px; line-height: 1.1; color: #fff; }
+.stats span { color: var(--muted); font-size: 14px; }
+@media (max-width: 760px) { .stats { grid-template-columns: repeat(2, 1fr); } }
+
+/* ---------- sections ---------- */
+section { padding: 96px 0 0; }
+.kicker { color: var(--blue); font-size: 13px; letter-spacing: 3px; text-transform: uppercase; font-weight: 700; }
+h2 { font-size: clamp(28px, 3.6vw, 42px); line-height: 1.15; margin: 10px 0 14px; letter-spacing: -.3px; }
+.intro { color: var(--muted); max-width: 680px; margin: 0 0 40px; }
+
+.cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 22px; }
+@media (max-width: 960px) { .cards { grid-template-columns: repeat(2, 1fr); } }
+@media (max-width: 620px) { .cards { grid-template-columns: 1fr; } }
+.card { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; transition: border-color .2s, transform .2s; }
+.card:hover { border-color: rgba(159, 211, 255, .35); transform: translateY(-2px); }
+.card img { aspect-ratio: 16 / 9; width: 100%; object-fit: cover; border-bottom: 1px solid var(--line); }
+.card div { padding: 18px 20px 22px; }
+.card h3 { margin: 0 0 6px; font-size: 19px; }
+.card p { margin: 0; color: var(--muted); font-size: 15px; }
+
+/* themes */
+.themes { display: grid; grid-template-columns: 1.1fr 1fr; gap: 28px; align-items: center; }
+@media (max-width: 900px) { .themes { grid-template-columns: 1fr; } }
+.chips { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
+.chip { border-radius: 12px; padding: 14px 12px 12px; border: 1px solid var(--line); background: var(--panel); font-size: 13px; color: var(--muted); }
+.chip i { display: block; height: 34px; border-radius: 8px; margin-bottom: 10px; box-shadow: inset 0 0 0 1px rgba(255,255,255,.12); }
+.chip b { display: block; color: #fff; font-size: 14px; }
+.stack { position: relative; aspect-ratio: 16 / 10; }
+.stack img { position: absolute; width: 78%; border-radius: 12px; border: 1px solid var(--line); box-shadow: 0 24px 50px rgba(0,0,0,.55); }
+.stack img:nth-child(1) { left: 0; top: 0; }
+.stack img:nth-child(2) { right: 0; bottom: 0; }
+
+.boots { display: grid; grid-template-columns: repeat(5, 1fr); gap: 14px; margin-top: 28px; }
+@media (max-width: 860px) { .boots { grid-template-columns: repeat(2, 1fr); } }
+.boots figure { margin: 0; }
+.boots img { border-radius: 10px; border: 1px solid var(--line); }
+.boots figcaption { font-size: 14px; color: var(--muted); margin-top: 8px; }
+
+/* checklist */
+.checks { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px 28px; }
+@media (max-width: 860px) { .checks { grid-template-columns: 1fr; } }
+.checks div { border-top: 1px solid var(--line); padding-top: 18px; }
+.checks h3 { margin: 0 0 4px; font-size: 17px; }
+.checks p { margin: 0; color: var(--muted); font-size: 15px; }
+
+/* install */
+.steps { display: grid; grid-template-columns: repeat(3, 1fr); gap: 22px; counter-reset: s; }
+@media (max-width: 860px) { .steps { grid-template-columns: 1fr; } }
+.step { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 26px 24px; position: relative; }
+.step::before { counter-increment: s; content: counter(s); display: grid; place-items: center; width: 36px; height: 36px; border-radius: 50%;
+  background: linear-gradient(180deg, #2f8dff, #1559e6); font-weight: 700; margin-bottom: 14px; }
+.step h3 { margin: 0 0 8px; font-size: 19px; }
+.step p { margin: 0; color: var(--muted); font-size: 15px; }
+code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: .88em; background: rgba(255,255,255,.06); padding: 2px 6px; border-radius: 6px; color: #dbe9ff; }
+.downloads { display: flex; gap: 14px; flex-wrap: wrap; margin-top: 26px; }
+.note { margin-top: 18px; color: var(--muted); font-size: 14px; }
+
+footer { margin-top: 110px; border-top: 1px solid var(--line); padding: 34px 0 50px; color: var(--muted); font-size: 14px; }
+footer .wrap { display: flex; justify-content: space-between; gap: 24px; flex-wrap: wrap; }
+footer nav { display: flex; gap: 22px; }
+.legal { max-width: 720px; }
+</style>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+
+<header class="top">
+  <div class="wrap">
+    <a class="brand" href="#"><img src="img/emblem.svg" alt="" width="46" height="20">PortalOS</a>
+    <nav class="links" aria-label="Main">
+      <a href="#features">Features</a>
+      <a href="#themes">Themes</a>
+      <a href="#install">Install</a>
+      <a href="https://github.com/hagvalfar/PortalOS/wiki">Wiki</a>
+      <a class="gh" href="https://github.com/hagvalfar/PortalOS">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main id="main">
+<div class="hero">
+  <div class="waves" aria-hidden="true">
+    <svg class="w3" viewBox="0 0 2400 340" preserveAspectRatio="none"><path d="M0,170 C300,90 600,250 900,170 S1500,90 1800,170 S2100,250 2400,170" fill="none" stroke="#9fd3ff" stroke-width="1.2"/></svg>
+    <svg class="w2" viewBox="0 0 2400 340" preserveAspectRatio="none"><path d="M0,190 C300,120 600,270 900,190 S1500,120 1800,190 S2100,270 2400,190" fill="none" stroke="#58b4ff" stroke-width="2"/></svg>
+    <svg class="w1" viewBox="0 0 2400 340" preserveAspectRatio="none">
+      <defs><linearGradient id="wf" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2f8dff" stop-opacity=".22"/><stop offset="1" stop-color="#2f8dff" stop-opacity="0"/></linearGradient></defs>
+      <path d="M0,160 C300,80 600,240 900,160 S1500,80 1800,160 S2100,240 2400,160 L2400,340 L0,340 Z" fill="url(#wf)"/>
+      <path d="M0,160 C300,80 600,240 900,160 S1500,80 1800,160 S2100,240 2400,160" fill="none" stroke="#9fd3ff" stroke-width="2.4"/>
+    </svg>
+  </div>
+  <div class="wrap">
+    <span class="eyebrow"><b>v0.42.1</b> Open source · Trimui Smart Pro S (TG5050)</span>
+    <h1>The <span class="glow">PSP-style home screen</span> your Smart Pro S deserves.</h1>
+    <p class="lead">PortalOS replaces the stock menu with a fast XrossMediaBar: games, music, photos, video and settings in one familiar row, with PPSSPP built in and nothing in the way.</p>
+    <div class="cta">
+      <a class="btn primary" href="#install">Download</a>
+      <a class="btn" href="https://github.com/hagvalfar/PortalOS">View on GitHub</a>
+    </div>
+    <p class="small">Free and open source. Runs from the SD card; remove it to boot the stock system.</p>
+
+    <div class="device" role="img" aria-label="PortalOS running on a stylised Trimui Smart Pro S">
+      <svg viewBox="-20 -20 1040 460" xmlns="http://www.w3.org/2000/svg">
+        <defs>
+          <linearGradient id="body" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1b2230"/><stop offset="1" stop-color="#07090e"/></linearGradient>
+          <linearGradient id="rim" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#58b4ff" stop-opacity=".18"/><stop offset=".5" stop-color="#9fd3ff" stop-opacity=".85"/><stop offset="1" stop-color="#58b4ff" stop-opacity=".18"/></linearGradient>
+          <clipPath id="scr"><rect x="245" y="62" width="510" height="287" rx="12"/></clipPath>
+        </defs>
+        <path d="M120,20 H880 Q990,20 995,130 L1000,300 Q1002,410 890,410 Q820,410 780,370 H220 Q180,410 110,410 Q-2,410 0,300 L5,130 Q10,20 120,20 Z" fill="url(#body)" stroke="url(#rim)" stroke-width="4"/>
+        <g fill="none" stroke="#4a6c93" stroke-width="3">
+          <path d="M150,20 Q160,6 260,6 H330 Q350,6 352,20"/><path d="M648,20 Q650,6 670,6 H740 Q840,6 850,20"/>
+          <path d="M110,112 h30 v30 h30 v30 h-30 v30 h-30 v-30 h-30 v-30 h30 z" stroke-linejoin="round"/>
+          <circle cx="125" cy="295" r="46"/><circle cx="125" cy="295" r="26"/>
+          <circle cx="875" cy="110" r="19"/><circle cx="915" cy="150" r="19"/><circle cx="875" cy="190" r="19"/><circle cx="835" cy="150" r="19"/>
+          <circle cx="875" cy="295" r="46"/><circle cx="875" cy="295" r="26"/>
+        </g>
+        <rect x="440" y="372" width="40" height="10" rx="5" fill="#4a6c93"/><rect x="520" y="372" width="40" height="10" rx="5" fill="#4a6c93"/>
+        <rect x="241" y="58" width="518" height="295" rx="15" fill="#000"/>
+        <g class="shots" clip-path="url(#scr)"></g>
+        <rect x="245" y="62" width="510" height="287" rx="12" fill="none" stroke="#4a6c93" stroke-width="3"/>
+      </svg>
+      <div class="dots" role="tablist" aria-label="Screenshots"></div>
+      <div class="caption" aria-live="polite"></div>
+    </div>
+
+    <div class="stats">
+      <div><b>2</b><span>PPSSPP editions, 1.19.3 and 2.0</span></div>
+      <div><b>16</b><span>wave themes, incl. 12 PSP month colours</span></div>
+      <div><b>5</b><span>bootscreens to choose from</span></div>
+      <div><b>0</b><span>cables needed for updates (Wi-Fi OTA)</span></div>
+    </div>
+  </div>
+</div>
+
+<section id="features">
+  <div class="wrap">
+    <div class="kicker">Features</div>
+    <h2>Everything in one bar.</h2>
+    <p class="intro">Six categories, one row, the D-pad does the rest. PortalOS is a small native C++ / OpenGL ES program and steps aside completely while a game is running, so PPSSPP gets the whole device.</p>
+    <div class="cards">
+      <article class="card"><img src="img/screenshots/game.png" alt="Game category with a list of games" loading="lazy">
+        <div><h3>Your PSP library</h3><p>Scans <code>/ISO</code> and <code>/PSP/GAME</code>, reads titles, icons and backgrounds from the images and fetches missing covers in the background.</p></div></article>
+      <article class="card"><img src="img/screenshots/settings.png" alt="Settings category" loading="lazy">
+        <div><h3>Settings that make sense</h3><p>Display, controls, performance, RGB lighting, Wi-Fi, Bluetooth, storage and updates, each a single list you change with ← and →.</p></div></article>
+      <article class="card"><img src="img/screenshots/vsh.png" alt="VSH quick menu over the XMB" loading="lazy">
+        <div><h3>VSH quick menu</h3><p>Press MENU or SELECT on any screen for CPU profile, fan, PPSSPP backend, USB file transfer, restart and power off.</p></div></article>
+      <article class="card"><img src="img/screenshots/music.png" alt="Music category" loading="lazy">
+        <div><h3>Music, photos and video</h3><p>A built-in music player, a photo viewer and video playback, all browsed the XMB way.</p></div></article>
+      <article class="card"><img src="img/screenshots/themestore.png" alt="Theme Store list" loading="lazy">
+        <div><h3>Theme Store</h3><p>Wave themes in one press, including the twelve original PSP month colours. New themes appear without an update.</p></div></article>
+      <article class="card"><img src="img/screenshots/bootscreens.png" alt="Bootscreen selection" loading="lazy">
+        <div><h3>Pick your bootscreen</h3><p>Five startup screens built around the PortalOS handheld emblem, with a preview for each.</p></div></article>
+    </div>
+  </div>
+</section>
+
+<section id="themes">
+  <div class="wrap themes">
+    <div>
+      <div class="kicker">Themes</div>
+      <h2>Every month, every colour.</h2>
+      <p class="intro">The XMB background follows the colour you pick, from January Silver to December Crimson, or changes with the calendar like the original.</p>
+      <div class="chips" id="chips"></div>
+    </div>
+    <div class="stack">
+      <img src="img/screenshots/theme-december.png" alt="XMB in December Crimson" loading="lazy">
+      <img src="img/screenshots/theme-july.png" alt="XMB in July Sky Cyan" loading="lazy">
+    </div>
+  </div>
+  <div class="wrap">
+    <div class="boots">
+      <figure><img src="img/bootscreens/emblem_thumb.png" alt="" loading="lazy"><figcaption>Emblem (default)</figcaption></figure>
+      <figure><img src="img/bootscreens/silhouette_thumb.png" alt="" loading="lazy"><figcaption>Silhouette</figcaption></figure>
+      <figure><img src="img/bootscreens/glass_thumb.png" alt="" loading="lazy"><figcaption>Glass</figcaption></figure>
+      <figure><img src="img/bootscreens/wave_thumb.png" alt="" loading="lazy"><figcaption>Wave</figcaption></figure>
+      <figure><img src="img/bootscreens/classic_thumb.png" alt="" loading="lazy"><figcaption>Classic</figcaption></figure>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <div class="kicker">Details</div>
+    <h2>The small things, done.</h2>
+    <p class="intro">The parts you notice when they are missing.</p>
+    <div class="checks">
+      <div><h3>Standby that works</h3><p>Short press on Power sleeps, the next press wakes. Hold for a clean shutdown.</p></div>
+      <div><h3>Volume everywhere</h3><p>20 steps, remembered across reboots, with the same volume bar in the menu and in games.</p></div>
+      <div><h3>USB file transfer</h3><p>Plug into a PC and copy games, music and themes over MTP while PortalOS keeps running.</p></div>
+      <div><h3>Updates over Wi-Fi</h3><p>New versions install from Settings, verified by checksum, with a rollback if anything fails.</p></div>
+      <div><h3>Correct time, automatically</h3><p>The clock syncs over the internet as soon as you are online, with time zones and daylight saving.</p></div>
+      <div><h3>Uses the whole card</h3><p>The SD card is expanded to its full size after the first-time setup.</p></div>
+      <div><h3>Input tester and remapper</h3><p>Check every button and stick, and remap them if you like.</p></div>
+      <div><h3>English and German</h3><p>The whole interface in both languages, synced to PPSSPP.</p></div>
+      <div><h3>Stock system stays</h3><p>PortalOS lives on the SD card. Take it out and the device boots its original software.</p></div>
+    </div>
+  </div>
+</section>
+
+<section id="install">
+  <div class="wrap">
+    <div class="kicker">Install</div>
+    <h2>Three steps to the XMB.</h2>
+    <div class="steps">
+      <div class="step"><h3>Download</h3><p>Pick an edition from the releases: <code>PPSSPP-1.19.3</code> uses the proven stock emulator, <code>PPSSPP-2.0</code> the newest one.</p></div>
+      <div class="step"><h3>Flash the SD card</h3><p>Write the <code>.img.xz</code> file to a microSD card with balenaEtcher or Raspberry Pi Imager. No unpacking needed.</p></div>
+      <div class="step"><h3>Boot and set up</h3><p>Insert the card and switch on. The setup wizard asks for language, Wi-Fi, time and theme, then expands the card.</p></div>
+    </div>
+    <div class="downloads">
+      <a class="btn primary" href="https://github.com/hagvalfar/PortalOS/releases">Get the latest release</a>
+      <a class="btn" href="https://github.com/hagvalfar/PortalOS/wiki/Installation-and-Flashing">Installation guide</a>
+      <a class="btn" href="https://github.com/hagvalfar/PortalOS/blob/main/docs/PATCHNOTES.md">Patch notes</a>
+    </div>
+    <p class="note">Already on PortalOS v0.42 or later? Use <b>Settings → System Update</b> instead. No games, BIOS files or cover art are included.</p>
+  </div>
+</section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <p class="legal">PortalOS is free software. PPSSPP is licensed under the GPL v2+, uMTP-Responder under the GPL v3, the M PLUS 1p font under the SIL Open Font License. PortalOS is not affiliated with or endorsed by Sony Interactive Entertainment or Trimui. “PSP” and “XMB” are trademarks of their respective owners.</p>
+    <nav aria-label="Footer"><a href="https://github.com/hagvalfar/PortalOS">GitHub</a><a href="https://github.com/hagvalfar/PortalOS/releases">Releases</a><a href="https://github.com/hagvalfar/PortalOS/wiki">Documentation</a></nav>
+  </div>
+</footer>
+
+<script>
+(() => {
+  const shots = [
+    ["game", "Your games, read straight from the ISO images"],
+    ["settings", "Settings, grouped the way the PSP did"],
+    ["music", "Music, photos and video in the same bar"],
+    ["vsh", "The VSH quick menu, one press away"],
+    ["theme-december", "PSP December Crimson theme"],
+    ["themestore", "Theme Store with the twelve PSP month colours"],
+    ["coldboot", "The PortalOS coldboot"],
+  ];
+  const ns = "http://www.w3.org/2000/svg";
+  const g = document.querySelector(".device .shots");
+  const dots = document.querySelector(".device .dots");
+  const cap = document.querySelector(".device .caption");
+  const imgs = shots.map(([name], i) => {
+    const im = document.createElementNS(ns, "image");
+    im.setAttribute("href", `img/screenshots/${name}.png`);
+    im.setAttribute("x", 245); im.setAttribute("y", 62);
+    im.setAttribute("width", 510); im.setAttribute("height", 287);
+    im.setAttribute("preserveAspectRatio", "xMidYMid slice");
+    im.style.opacity = i === 0 ? 1 : 0;
+    g.appendChild(im);
+    const b = document.createElement("button");
+    b.setAttribute("aria-label", shots[i][1]);
+    b.addEventListener("click", () => { show(i); restart(); });
+    dots.appendChild(b);
+    return im;
+  });
+  let cur = 0, timer = null;
+  function show(i) {
+    imgs[cur].style.opacity = 0; dots.children[cur].classList.remove("on");
+    cur = i;
+    imgs[cur].style.opacity = 1; dots.children[cur].classList.add("on");
+    cap.textContent = shots[cur][1];
+  }
+  function restart() {
+    clearInterval(timer);
+    if (!matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      timer = setInterval(() => show((cur + 1) % shots.length), 3800);
+    }
+  }
+  show(0); restart();
+
+  const months = [
+    ["January", "Silver", "#cdd7e1"], ["February", "Gold", "#e1c341"], ["March", "Spring Green", "#73c34b"],
+    ["April", "Blossom Pink", "#e182af"], ["May", "Leaf Green", "#2d9146"], ["June", "Lavender", "#876ec3"],
+    ["July", "Sky Cyan", "#28aad2"], ["August", "Ocean Blue", "#1955c3"], ["September", "Violet", "#8737af"],
+    ["October", "Amber", "#dc872d"], ["November", "Chestnut", "#8c5f37"], ["December", "Crimson", "#cd2d2d"],
+  ];
+  const chips = document.getElementById("chips");
+  for (const [m, n, c] of months) {
+    const d = document.createElement("div");
+    d.className = "chip";
+    d.innerHTML = `<i style="background:linear-gradient(135deg, ${c}, ${c}66)"></i><b>${m}</b>${n}`;
+    chips.appendChild(d);
+  }
+})();
+</script>
+</body>
+</html>

@@ -39,6 +39,7 @@ enum class AppScreen {
   PhotoViewer,
   MusicPlayer,
   ThemeStoreView,
+  BootscreenStoreView,
   AppStoreView,
   SettingsPageView,
   WifiSettingsView,
@@ -93,6 +94,7 @@ class XmbApp {
   void init();
   void set_input_manager(InputManager* mgr) { input_mgr_ = mgr; }
   void set_resize_ui_mode(bool enabled) { resize_ui_mode_ = enabled; }
+  void set_fast_start(bool enabled) { fast_start_ = enabled; }
   XmbUpdateResult update(float dt, const InputState& input);
   void render(Renderer& r);
 
@@ -114,6 +116,10 @@ class XmbApp {
   std::vector<ThemeSpec> installed_themes_;
   std::vector<ThemeSpec> store_catalog_;
   int store_cursor_ = 0;
+
+  // Bootscreens: assets/boot/bootscreens/<id>.png, shown during the coldboot.
+  std::vector<std::string> bootscreen_ids_;
+  int bootscreen_cursor_ = 0;
 
   std::vector<AppEntry> app_catalog_;
   std::vector<AppEntry> installed_apps_;
@@ -236,6 +242,7 @@ class XmbApp {
   bool pending_library_reload_ = false;
 
   bool resize_ui_mode_ = false;
+  bool fast_start_ = false;  // --skip-coldboot: no coldboot, no bootscreen
   float resize_progress_ = 0.05f;
   float resize_target_progress_ = 0.05f;
   float resize_poll_timer_ = 0.0f;
@@ -248,6 +255,8 @@ class XmbApp {
   void apply_active_theme();
   void init_setup_wizard();
   void show_toast(const std::string& msg);
+  std::string bootscreen_name(const std::string& id) const;
+  std::string bootscreen_desc(const std::string& id) const;
   void draw_bottom_bar(Renderer& r, const std::string& ok_label, const std::string& back_label,
                        const std::string& tri_label, const std::string& right_label);
   void render_home_confirm(Renderer& r);

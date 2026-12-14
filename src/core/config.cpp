@@ -198,6 +198,7 @@ bool load_config(const std::string& path, PortalConfig& out) {
     else if (key == "timezone" && !val.empty()) out.timezone = val;
     else if (key == "show_status_cpu") out.show_status_cpu = parse_bool(val, out.show_status_cpu);
     else if (key == "active_theme") out.active_theme = val;
+    else if (key == "bootscreen") out.bootscreen = val;
     else if (key == "custom_wallpaper") out.custom_wallpaper = val;
     else if (key == "data_root") out.data_root = val;
     else if (key == "assets_root") out.assets_root = val;
@@ -250,6 +251,7 @@ bool save_config(const std::string& path, const PortalConfig& cfg) {
   out << "timezone=" << cfg.timezone << "\n";
   out << "show_status_cpu=" << (cfg.show_status_cpu ? "true" : "false") << "\n";
   out << "active_theme=" << cfg.active_theme << "\n";
+  out << "bootscreen=" << cfg.bootscreen << "\n";
   out << "custom_wallpaper=" << cfg.custom_wallpaper << "\n";
   out << "data_root=" << cfg.data_root << "\n";
   out << "assets_root=" << cfg.assets_root << "\n";

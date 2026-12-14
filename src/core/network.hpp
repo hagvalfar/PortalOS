@@ -5,7 +5,7 @@
 
 namespace portal {
 
-constexpr const char* kPortalOsVersion = "0.42.1";
+constexpr const char* kPortalOsVersion = "0.42.2";
 
 struct WifiNetwork {
   std::string ssid;

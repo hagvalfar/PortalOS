@@ -64,7 +64,7 @@ Wenn das Gerät komplett leer ist bzw. nicht startet, nutze das **SD-Recovery-Im
 
 ## Schritt 4: PortalOS Bootlogo (`1280×720` BMP) installieren
 
-Das generierte Logo liegt unter `assets/boot/bootlogo.bmp` (`1280×720`, 24-bit unkomprimiertes Windows-BMP).
+Das Logo (Handheld-Emblem, erzeugt mit `scripts/gen-logo.py`) liegt unter `assets/boot/bootlogo.bmp` (`1280×720`, 24-bit unkomprimiertes Windows-BMP). Den Bildschirm beim Start von PortalOS wählt man ohne diesen Schritt unter *Store → Bootscreens*.
 
 - Auf dem Gerät per SSH/ADB oder Terminal-App ausführen:
   ```sh

@@ -43,11 +43,20 @@ PortalOS uses a streamlined 6-category PSP XMB layout with zero legacy PSN/UMD c
 3. **Music** — Browse `/Music/` with folder/ID3 `APIC` album art, live spectrum visualizer, and background playback while navigating the XMB.
 4. **Video** — Fullscreen hardware-accelerated video playback via `mpv` from `/Videos/`.
 5. **Game** — Your PSP library (`/ISO` and `/PSP/GAME`), plus **Apps** (Input Tester, Button Remapper, PortMaster, RetroArch, and any App Store apps).
-6. **Store** — Built-in **Theme Store** (including 12 themes in the original PSP monthly colors) and **App Store**, with online catalog refresh (`X`).
+6. **Store** — Built-in **Theme Store** (including 12 themes in the original PSP monthly colors), **App Store** with online catalog refresh (`X`), and **Bootscreens** to choose the screen shown during the coldboot (*Emblem*, *Silhouette*, *Glass*, *Wave*, *Classic*).
+
+| | |
+|---|---|
+| ![Settings](https://hagvalfar.github.io/PortalOS/img/screenshots/settings.png) | ![Theme & Display page](https://hagvalfar.github.io/PortalOS/img/screenshots/display.png) |
+| Settings category | A settings page (Theme & Display) |
+| ![Theme Store](https://hagvalfar.github.io/PortalOS/img/screenshots/themestore.png) | ![Bootscreens](https://hagvalfar.github.io/PortalOS/img/screenshots/bootscreens.png) |
+| Theme Store | Store → Bootscreens |
 
 ---
 
 ## 3. VSH Menu (`SELECT` / `MENU`)
+
+![VSH menu](https://hagvalfar.github.io/PortalOS/img/screenshots/vsh.png)
 
 Press **`SELECT`** or **`MENU`** on any XMB screen (including Settings pages and stores) to open the ARK-4-inspired VSH overlay. The help bar at the bottom shows `MENU / SELECT: VSH`.
 
