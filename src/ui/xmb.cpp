@@ -129,7 +129,7 @@ const std::array<const char*, 6> kCategoryKeys = {{
     "cat.store",
 }};
 
-const std::array<const char*, 10> kSettingsKeys = {{
+const std::array<const char*, 12> kSettingsKeys = {{
     "set.cfw",
     "set.rgb",
     "set.lang",
@@ -140,9 +140,11 @@ const std::array<const char*, 10> kSettingsKeys = {{
     "set.setup",
     "set.rescan",
     "set.sysinfo",
+    "set.reboot",
+    "set.shutdown",
 }};
 
-const std::array<const char*, 10> kSettingsSubKeys = {{
+const std::array<const char*, 12> kSettingsSubKeys = {{
     "set.cfw_sub",
     "set.rgb_sub",
     "set.lang_sub",
@@ -153,6 +155,8 @@ const std::array<const char*, 10> kSettingsSubKeys = {{
     "set.setup_sub",
     "set.rescan_sub",
     "set.sysinfo_sub",
+    "set.reboot_sub",
+    "set.shutdown_sub",
 }};
 
 const std::array<const char*, 2> kStoreKeys = {{
@@ -571,7 +575,9 @@ std::string XmbApp::item_icon_path(XmbCategory cat, int idx, bool& is_wide_thumb
       if (idx == 6) return icons + "sub_app_store.png";
       if (idx == 7) return icons + "sub_app.png";
       if (idx == 8) return icons + "sub_refresh.png";
-      return icons + "sub_info.png";
+      if (idx == 9) return icons + "sub_info.png";
+      if (idx == 10) return icons + "sub_refresh.png";
+      return icons + "cat_settings.png";
     case XmbCategory::Photo:
       if (!photos_.empty() && idx < static_cast<int>(photos_.size())) {
         is_wide_thumb = true;
@@ -1363,7 +1369,7 @@ XmbUpdateResult XmbApp::update(float dt, const InputState& input) {
         } else if (idx == 8) {
           reload_libraries();
           show_toast("Bibliotheken / Libraries refreshed");
-        } else {
+        } else if (idx == 9) {
           sysinfo_ip_ = get_local_ip_address();
           sysinfo_mac_ = get_mac_address();
           wifi_status_ = get_wifi_status_text();
@@ -1379,6 +1385,14 @@ XmbUpdateResult XmbApp::update(float dt, const InputState& input) {
             sysinfo_storage_ = "Unknown";
           }
           screen_ = AppScreen::SystemInfoView;
+        } else if (idx == 10) {
+          std::ofstream f("/tmp/portal_power_action", std::ios::trunc);
+          f << "reboot";
+          res.should_quit = true;
+        } else {
+          std::ofstream f("/tmp/portal_power_action", std::ios::trunc);
+          f << "shutdown";
+          res.should_quit = true;
         }
         break;
       case XmbCategory::Photo:

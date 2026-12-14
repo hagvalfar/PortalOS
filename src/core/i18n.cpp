@@ -51,6 +51,12 @@ constexpr Entry kStrings[] = {
     {"set.sysinfo", "System Information", "Systeminformationen"},
     {"set.sysinfo_sub", "PortalOS 0.1.0 • Trimui Smart Pro S (TG5050)",
      "PortalOS 0.1.0 • Trimui Smart Pro S (TG5050)"},
+    {"set.reboot", "Restart System", "System neu starten"},
+    {"set.reboot_sub", "Reboot the Trimui Smart Pro S",
+     "Trimui Smart Pro S neu starten"},
+    {"set.shutdown", "Shut Down", "Gerät ausschalten"},
+    {"set.shutdown_sub", "Power off the device safely",
+     "Gerät sicher herunterfahren"},
 
     // Store items
     {"store.themes", "Theme Store", "Theme Store"},

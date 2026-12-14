@@ -179,6 +179,8 @@ std::vector<AppEntry> discover_installed_apps(const std::string& data_root) {
 
   for (const auto& entry : fs::directory_iterator(apps_dir, ec)) {
     if (!entry.is_directory(ec)) continue;
+    const std::string dir_name = entry.path().filename().string();
+    if (dir_name == "PortalOS" || dir_name == "user_guide") continue;
     const fs::path launch = entry.path() / "launch.sh";
     const fs::path pm = entry.path() / "PortMaster.sh";
     fs::path exec_path;

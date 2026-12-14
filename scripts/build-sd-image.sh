@@ -21,6 +21,7 @@ echo "[PortalOS] Staging SD card filesystem in ${SD_STAGE}..."
 rm -rf "${SD_STAGE}"
 mkdir -p "${SD_STAGE}"
 7z x -y -o"${SD_STAGE}" "${STOCK_BASE}" >/dev/null
+rm -rf "${SD_STAGE}/Apps/user_guide" "${SD_STAGE}/Apps/BootRetroArch"
 
 mkdir -p "${SD_STAGE}/PortalOS/bin" \
          "${SD_STAGE}/Apps/PortalOS" \

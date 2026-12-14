@@ -185,15 +185,20 @@ std::vector<WifiNetwork> scan_wifi_networks() {
 
   if (has_cmd("wpa_cli")) {
     // Ensure wlan0 interface and wpa_supplicant daemon are up on embedded Linux (TG5050)
+    run_quiet("rfkill unblock wifi >/dev/null 2>&1 || true");
+    run_quiet("mkdir -p /var/run/wpa_supplicant >/dev/null 2>&1 || true");
     run_quiet("ifconfig wlan0 up >/dev/null 2>&1 || ip link set wlan0 up >/dev/null 2>&1");
     if (std::system("wpa_cli -i wlan0 ping >/dev/null 2>&1") != 0) {
       if (std::filesystem::exists("/etc/wpa_supplicant.conf")) {
-        run_quiet("wpa_supplicant -B -i wlan0 -c /etc/wpa_supplicant.conf >/dev/null 2>&1");
+        run_quiet(
+            "wpa_supplicant -B -i wlan0 -c /etc/wpa_supplicant.conf >/dev/null 2>&1 || "
+            "wpa_supplicant -B -D nl80211 -i wlan0 -c /etc/wpa_supplicant.conf >/dev/null 2>&1");
       } else {
         run_quiet(
             "printf 'ctrl_interface=/var/run/wpa_supplicant\\nupdate_config=1\\n' > "
-            "/tmp/wpa_supplicant.conf && wpa_supplicant -B -i wlan0 -c /tmp/wpa_supplicant.conf "
-            ">/dev/null 2>&1");
+            "/tmp/wpa_supplicant.conf && (wpa_supplicant -B -i wlan0 -c /tmp/wpa_supplicant.conf "
+            ">/dev/null 2>&1 || wpa_supplicant -B -D nl80211 -i wlan0 -c "
+            "/tmp/wpa_supplicant.conf >/dev/null 2>&1)");
       }
       run_quiet("sleep 1");
     }

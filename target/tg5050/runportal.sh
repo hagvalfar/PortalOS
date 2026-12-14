@@ -9,6 +9,7 @@ LAUNCH_FLAG="/tmp/portal_launch_game"
 POWER_FLAG="/tmp/portal_power_action"
 
 export HOME="${SDCARD}"
+export PATH="/usr/trimui/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:${PATH:-}"
 export LD_LIBRARY_PATH="${PORTAL_DIR}/lib:/mnt/SDCARD/lib:/usr/trimui/lib:/lib:/usr/lib:${LD_LIBRARY_PATH:-}"
 export SDL_GAMECONTROLLERCONFIG_FILE="${SDCARD}/Emus/PPSSPP/assets/gamecontrollerdb.txt"
 
@@ -41,12 +42,37 @@ rm -f "${LAUNCH_FLAG}" "${POWER_FLAG}"
 exec >> "${PORTAL_DIR}/portal.log" 2>&1
 echo "[PortalOS] Starting portal-xmb at $(date 2>/dev/null || echo boot)"
 
-# When booting directly via .tmp_update/updater, Stock OS has not started trimui_inputd yet.
+# When booting directly via .tmp_update/updater, Stock OS has not started trimui_inputd or Wi-Fi yet.
 if [ -x /usr/trimui/bin/trimui_inputd ] && ! pidof trimui_inputd >/dev/null 2>&1; then
   echo "[PortalOS] Starting /usr/trimui/bin/trimui_inputd..."
   /usr/trimui/bin/trimui_inputd >/dev/null 2>&1 &
   sleep 1
 fi
+
+setup_wifi() {
+  rfkill unblock wifi 2>/dev/null || true
+  mkdir -p /var/run/wpa_supplicant
+  if ! ip link show wlan0 >/dev/null 2>&1 && ! ifconfig wlan0 >/dev/null 2>&1; then
+    for mod in aic8800_bsp aic8800_fdrv 8821cs 8723ds bcmdhd wlan; do
+      modprobe "${mod}" 2>/dev/null || true
+    done
+    sleep 1
+  fi
+  ifconfig wlan0 up 2>/dev/null || ip link set wlan0 up 2>/dev/null || true
+  if ! pidof wpa_supplicant >/dev/null 2>&1; then
+    if [ -f /etc/wpa_supplicant.conf ]; then
+      wpa_supplicant -B -i wlan0 -c /etc/wpa_supplicant.conf >/dev/null 2>&1 || \
+        wpa_supplicant -B -D nl80211 -i wlan0 -c /etc/wpa_supplicant.conf >/dev/null 2>&1 || true
+    else
+      printf 'ctrl_interface=/var/run/wpa_supplicant\nupdate_config=1\n' > /tmp/wpa_supplicant.conf
+      wpa_supplicant -B -i wlan0 -c /tmp/wpa_supplicant.conf >/dev/null 2>&1 || \
+        wpa_supplicant -B -D nl80211 -i wlan0 -c /tmp/wpa_supplicant.conf >/dev/null 2>&1 || true
+    fi
+  fi
+  echo "[PortalOS] Wi-Fi interface: $(ip -o link show wlan0 2>/dev/null || ifconfig wlan0 2>/dev/null | head -n 1 || echo unavailable)"
+}
+
+setup_wifi
 
 EXTRA_ARGS=""
 while true; do

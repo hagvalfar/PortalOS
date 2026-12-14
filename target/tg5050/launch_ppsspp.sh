@@ -79,6 +79,15 @@ if [ -f "${PPSSPP_INI}" ]; then
   sed -i "s/^InternalResolution = .*/InternalResolution = ${RES}/" "${PPSSPP_INI}"
 fi
 
+CONTROLS_INI="${SDCARD}/.config/ppsspp/PSP/SYSTEM/controls.ini"
+if [ -f "${CONTROLS_INI}" ]; then
+  if grep -q '^Pause = ' "${CONTROLS_INI}"; then
+    sed -i 's/^Pause = .*/Pause = 1-111,10-109,10-110,10-104,1-122/' "${CONTROLS_INI}"
+  else
+    printf '\nPause = 1-111,10-109,10-110,10-104,1-122\n' >> "${CONTROLS_INI}"
+  fi
+fi
+
 cd "${PPSSPP_DIR}" || exit 1
 export HOME="${SDCARD}"
 export SDL_GAMECONTROLLERCONFIG_FILE="${PPSSPP_DIR}/assets/gamecontrollerdb.txt"
