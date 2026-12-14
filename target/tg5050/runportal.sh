@@ -1,6 +1,16 @@
 #!/bin/sh
 set -u
 
+# Run from RAM. A shell that reads its script from the SD card, and daemons
+# that inherit a working directory on it, keep /mnt/SDCARD busy; the
+# first-boot FAT32 resize then cannot unmount the card ("card busy").
+if [ "$0" != "/tmp/runportal.sh" ] && cp "$0" /tmp/runportal.sh 2>/dev/null; then
+  chmod +x /tmp/runportal.sh
+  cd /tmp || exit 1
+  exec sh /tmp/runportal.sh "$@"
+fi
+cd /tmp || exit 1
+
 SDCARD="${PORTAL_SDCARD:-/mnt/SDCARD}"
 PORTAL_DIR="${SDCARD}/PortalOS"
 BIN="${PORTAL_DIR}/bin/portal-xmb"
@@ -39,21 +49,30 @@ rm -f "${LAUNCH_FLAG}" "${POWER_FLAG}"
 exec >> "${PORTAL_DIR}/portal.log" 2>&1
 echo "[PortalOS] Starting portal-xmb at $(date 2>/dev/null || echo boot)"
 
-# When booting directly via .tmp_update/updater, Stock OS has not started trimui_inputd or Wi-Fi yet.
-if [ -x /usr/trimui/bin/trimui_inputd ] && ! pidof trimui_inputd >/dev/null 2>&1; then
-  echo "[PortalOS] Starting /usr/trimui/bin/trimui_inputd..."
-  /usr/trimui/bin/trimui_inputd >/dev/null 2>&1 &
-  sleep 1
-fi
+# Daemons are started from /tmp with a library path outside the SD card so
+# they never hold files on it (see the SD resize).
+SYS_LD_PATH="/usr/trimui/lib:/lib:/usr/lib"
 
-if [ -f "${PORTAL_DIR}/bin/portal-powerd" ] && ! pidof portal-powerd >/dev/null 2>&1; then
-  echo "[PortalOS] Starting portal-powerd..."
-  cp "${PORTAL_DIR}/bin/portal-powerd" /tmp/portal-powerd
-  chmod +x /tmp/portal-powerd
-  /tmp/portal-powerd >/dev/null 2>&1 &
-fi
+start_system_daemons() {
+  # When booting directly via .tmp_update/updater, Stock OS has not started trimui_inputd yet.
+  if [ -x /usr/trimui/bin/trimui_inputd ] && ! pidof trimui_inputd >/dev/null 2>&1; then
+    echo "[PortalOS] Starting /usr/trimui/bin/trimui_inputd..."
+    (cd /tmp && LD_LIBRARY_PATH="${SYS_LD_PATH}" /usr/trimui/bin/trimui_inputd </dev/null >/dev/null 2>&1 &)
+    sleep 1
+  fi
+  if [ -f "${PORTAL_DIR}/bin/portal-powerd" ] && ! pidof portal-powerd >/dev/null 2>&1; then
+    echo "[PortalOS] Starting portal-powerd..."
+    cp "${PORTAL_DIR}/bin/portal-powerd" /tmp/portal-powerd
+    chmod +x /tmp/portal-powerd
+    (cd /tmp && LD_LIBRARY_PATH="${SYS_LD_PATH}" /tmp/portal-powerd </dev/null >/dev/null 2>&1 &)
+  fi
+}
+
+start_system_daemons
 
 setup_wifi() {
+  cd /tmp || return 0
+  local LD_LIBRARY_PATH="${SYS_LD_PATH}"
   rfkill unblock wifi 2>/dev/null || true
   mkdir -p /var/run/wpa_supplicant
   if ! ip link show wlan0 >/dev/null 2>&1 && ! ifconfig wlan0 >/dev/null 2>&1; then
@@ -162,6 +181,9 @@ while true; do
       if [ -f /tmp/portal_expand_sdcard.sh ]; then
         PORTAL_EXPAND_IN_TMP=1 sh /tmp/portal_expand_sdcard.sh || true
       fi
+      # The resize stops input, power and Wi-Fi daemons to free the card.
+      start_system_daemons
+      setup_wifi
       touch /tmp/portal_sd_done
       wait "${UI_PID}" 2>/dev/null || true
       cp /tmp/portal_resize_ui.log "${PORTAL_DIR}/resize_ui.log" 2>/dev/null || true

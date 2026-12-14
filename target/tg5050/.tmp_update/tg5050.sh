@@ -3,6 +3,13 @@
 # Stock firmware executes /mnt/SDCARD/.tmp_update/tg5050.sh before launching MainUI.
 set -u
 
+# Run from RAM so this shell does not keep the SD card busy (see runportal.sh).
+if [ "$0" != "/tmp/portal_tg5050.sh" ] && cp "$0" /tmp/portal_tg5050.sh 2>/dev/null; then
+  cd /tmp || exit 1
+  exec sh /tmp/portal_tg5050.sh "$@"
+fi
+cd /tmp || exit 1
+
 SDCARD="/mnt/SDCARD"
 export LD_LIBRARY_PATH="/usr/trimui/lib:${LD_LIBRARY_PATH:-}"
 export PATH="/usr/trimui/bin:${PATH}"

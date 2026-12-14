@@ -109,7 +109,50 @@ cd /tmp || exit 0
 sync
 set_progress 15 "Unmounting SD card..."
 
-if ! umount "${SDCARD}"; then
+# Release the card: these daemons are started from the boot scripts and may
+# hold files or a working directory on it. runportal.sh restarts them after
+# the resize. The resize UI runs entirely from /tmp.
+log_sd_holders() {
+  echo "Processes still using ${SDCARD}:"
+  for d in /proc/[0-9]*; do
+    pid="${d#/proc/}"
+    [ "${pid}" = "$$" ] && continue
+    hit=""
+    case "$(readlink "${d}/cwd" 2>/dev/null)" in "${SDCARD}"*) hit="cwd" ;; esac
+    case "$(readlink "${d}/exe" 2>/dev/null)" in "${SDCARD}"*) hit="${hit} exe" ;; esac
+    for f in "${d}"/fd/*; do
+      case "$(readlink "${f}" 2>/dev/null)" in "${SDCARD}"*) hit="${hit} fd"; break ;; esac
+    done
+    if grep -q " ${SDCARD}" "${d}/maps" 2>/dev/null; then hit="${hit} map"; fi
+    [ -n "${hit}" ] && echo "  pid ${pid} ($(cat "${d}/comm" 2>/dev/null)):${hit}"
+  done
+}
+
+for name in portal-powerd trimui_inputd udhcpc wpa_supplicant; do
+  killall "${name}" 2>/dev/null || true
+done
+sleep 1
+for name in portal-powerd trimui_inputd udhcpc wpa_supplicant; do
+  killall -9 "${name}" 2>/dev/null || true
+done
+grep "^${SDCARD}/" /proc/swaps 2>/dev/null | while read -r sw _; do
+  swapoff "${sw}" 2>/dev/null || true
+done
+
+UNMOUNTED=0
+for attempt in 1 2 3 4 5; do
+  sync
+  if umount "${SDCARD}" 2>/dev/null; then
+    UNMOUNTED=1
+    break
+  fi
+  echo "umount attempt ${attempt} failed"
+  [ "${attempt}" = "1" ] && log_sd_holders
+  sleep 1
+done
+
+if [ "${UNMOUNTED}" != "1" ]; then
+  log_sd_holders
   echo "Could not unmount ${SDCARD} cleanly; skipping resize."
   echo "SD resize skipped (card busy)" > /tmp/portal_sd_expand_result
   set_progress 100 "SD resize skipped (card busy)"

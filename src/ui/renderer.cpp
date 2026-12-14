@@ -610,6 +610,22 @@ int Renderer::text_height(int size_px) {
   return f ? TTF_FontHeight(f) : size_px;
 }
 
+void Renderer::draw_glyph_centered(const std::string& ch, float cx, float cy, int size_px,
+                                   Color4 color) {
+  TTF_Font* f = font_for_size(size_px);
+  if (!f || ch.empty()) return;
+  int minx = 0, maxx = 0, miny = 0, maxy = 0, advance = 0;
+  if (TTF_GlyphMetrics(f, static_cast<Uint16>(static_cast<unsigned char>(ch[0])), &minx, &maxx, &miny, &maxy,
+                         &advance) != 0) {
+    draw_text(ch, cx, cy - text_height(size_px) * 0.5f, size_px, color, true);
+    return;
+  }
+  // draw_text places the line box at (x, y); the baseline is at y + ascent.
+  const float x = cx - static_cast<float>(minx + maxx) * 0.5f;
+  const float y = cy - static_cast<float>(TTF_FontAscent(f)) + static_cast<float>(maxy + miny) * 0.5f;
+  draw_text(ch, std::round(x), std::round(y), size_px, color);
+}
+
 void Renderer::draw_text(const std::string& text,
                          float x,
                          float y,
@@ -708,6 +724,13 @@ GLuint Renderer::load_image_texture(const std::string& path, int* out_w, int* ou
   glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, rgba->w, rgba->h, 0, GL_RGBA, GL_UNSIGNED_BYTE,
                rgba->pixels);
   SDL_FreeSurface(rgba);
+  // Icons are mostly drawn smaller than their source; mipmaps keep thin
+  // strokes clean. GLES2 only allows them for power-of-two sizes.
+  auto is_pot = [](int v) { return v > 0 && (v & (v - 1)) == 0; };
+  if (is_pot(img_w) && is_pot(img_h)) {
+    glGenerateMipmap(GL_TEXTURE_2D);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR);
+  }
 
   image_cache_[path] = CachedImage{tex, img_w, img_h};
   return tex;

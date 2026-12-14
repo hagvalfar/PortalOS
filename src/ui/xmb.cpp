@@ -1816,9 +1816,7 @@ void XmbApp::draw_bottom_bar(Renderer& r, const std::string& ok_label, const std
     }
     r.draw_rounded_rect_outline(bx, glyph_y, kGlyph, kGlyph, kGlyph * 0.5f, 1.6f,
                                 {1.0f, 1.0f, 1.0f, 0.95f});
-    const float letter_h = static_cast<float>(r.text_height(15));
-    r.draw_text(letter, bx + kGlyph * 0.5f, glyph_y + (kGlyph - letter_h) * 0.5f, 15, text_col,
-                true);
+    r.draw_glyph_centered(letter, bx + kGlyph * 0.5f, glyph_y + kGlyph * 0.5f, 15, text_col);
   };
 
   const char* ok_ps = cfg_.swap_xo ? "btn_circle.png" : "btn_cross.png";
@@ -1867,7 +1865,10 @@ void XmbApp::draw_icon_fit(Renderer& r, const std::string& path, float cx, float
     dw = static_cast<float>(w) * scale;
     dh = static_cast<float>(h) * scale;
   }
-  r.draw_texture(tex, cx - dw * 0.5f, cy - dh * 0.5f, dw, dh, alpha);
+  // Snap to whole pixels; drawn at its native size an icon stays 1:1 sharp.
+  dw = std::round(dw);
+  dh = std::round(dh);
+  r.draw_texture(tex, std::round(cx - dw * 0.5f), std::round(cy - dh * 0.5f), dw, dh, alpha);
 }
 
 void XmbApp::draw_status_bar(Renderer& r) {
@@ -1883,14 +1884,16 @@ void XmbApp::draw_status_bar(Renderer& r) {
     r.draw_text(bat_str, rx, 14.0f, 20, {1.0f, 1.0f, 1.0f, 0.95f}, false, true);
     rx -= static_cast<float>(r.measure_text_width(bat_str, 20)) + 10.0f;
   }
+  // Pre-scaled *_sm icons drawn at their native pixel size stay sharp; the
+  // 64 px originals blur when filtered down to ~20 px.
   const std::string icons = cfg_.assets_root + "/icons/";
-  const char* bat_icon = (bat > 65) ? "status_bat_full.png"
-                                    : (bat > 25 ? "status_bat_med.png" : "status_bat_low.png");
-  draw_icon_fit(r, icons + bat_icon, rx - 16.0f, cy, 32.0f, 16.0f, 0.95f);
+  const char* bat_icon = (bat > 65) ? "status_bat_full_sm.png"
+                                    : (bat > 25 ? "status_bat_med_sm.png" : "status_bat_low_sm.png");
+  draw_icon_fit(r, icons + bat_icon, rx - 16.0f, cy, 32.0f, 15.0f, 0.95f);
   rx -= 32.0f + 16.0f;
-  draw_icon_fit(r, icons + "status_bt.png", rx - 9.0f, cy, 18.0f, 22.0f, 0.95f);
-  rx -= 18.0f + 16.0f;
-  draw_icon_fit(r, icons + "status_wifi.png", rx - 12.0f, cy, 24.0f, 20.0f, 0.95f);
+  draw_icon_fit(r, icons + "status_bt_sm.png", rx - 8.0f, cy, 16.0f, 22.0f, 0.95f);
+  rx -= 16.0f + 16.0f;
+  draw_icon_fit(r, icons + "status_wifi_sm.png", rx - 12.0f, cy, 24.0f, 20.0f, 0.95f);
   rx -= 24.0f + 16.0f;
   if (cfg_.show_status_cpu) {
     r.draw_text(to_string(cfg_.cpu_profile), rx, 15.0f, 18, {1.0f, 1.0f, 1.0f, 0.85f}, false,

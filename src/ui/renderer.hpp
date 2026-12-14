@@ -79,6 +79,9 @@ class Renderer {
   int measure_text_width(const std::string& text, int size_px);
   // Height of a rendered line (the texture draw_text places at y).
   int text_height(int size_px);
+  // Draws a single character optically centred on (cx, cy) using its glyph
+  // box, not the line box (which includes descender space).
+  void draw_glyph_centered(const std::string& ch, float cx, float cy, int size_px, Color4 color);
 
   void draw_category_icon(CategoryIcon icon, float cx, float cy, float size, Color4 color);
 
