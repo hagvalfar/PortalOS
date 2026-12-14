@@ -21,7 +21,7 @@ PortalOS is designed around the physical Nintendo-style diamond layout of the **
 | **FN Switch** | Configurable quick action (Mute, Performance, RGB Off, etc.) | Configurable quick action |
 | **Power (Short Press)** | **Standby / Suspend** (blanks screen, turns off RGB rings and Wi-Fi, suspends SoC; press again to wake) | **Standby / Suspend** |
 | **Power (Hold ≥ 2.5s)** | **Clean Shutdown** | **Clean Shutdown** |
-| **Volume + / −** | Volume (20 steps, on-screen bar, remembered across reboots) | Volume (level shown by the system on-screen display) |
+| **Volume + / −** | Volume (20 steps, on-screen bar, remembered across reboots) | Volume (same bar as in the XMB) |
 
 > **Tip:** You can switch the bottom navigation bar symbols between **Trimui (`A / B / X / Y`)** and **PlayStation (`✕ / ○ / △ / □`)** under **Settings → Controls → Button Prompt Icons**.
 
@@ -82,7 +82,7 @@ Both utilities are located under **Game → Apps**:
 
 ## 6. Audio & Volume
 
-- The **volume keys** work everywhere. In the XMB a volume bar appears at the top; during games the system on-screen display shows the level (`n / 20`). The level is remembered across reboots.
+- The **volume keys** work everywhere. In the XMB a volume bar appears at the top; during games the same bar is shown over the game. The level is remembered across reboots.
 - Plugging in **headphones** turns the speaker off; unplugging turns it back on.
 
 ---

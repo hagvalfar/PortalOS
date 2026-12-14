@@ -3,6 +3,7 @@
 #include <poll.h>
 #include <sys/ioctl.h>
 #include <sys/reboot.h>
+#include <sys/stat.h>
 #include <sys/wait.h>
 #include <unistd.h>
 
@@ -155,7 +156,12 @@ void publish_volume(int level) {
 }
 
 // portal-xmb draws its own volume bar. While it is not running (a game is),
-// the stock OSD daemon shows the level instead, the way keymon does.
+// the stock OSD daemon (trimui_osdd) shows it on its overlay plane instead.
+// It gets a toast whose background is a pre-rendered copy of the XMB bar
+// (assets/osd, made by scripts/gen-volume-osd.sh); osdd loads it by its
+// absolute path. Without those images the stock volume toast is used.
+const char* const kPortalDir = "/mnt/SDCARD/PortalOS";
+
 bool xmb_running() {
   namespace fs = std::filesystem;
   std::error_code ec;
@@ -167,10 +173,48 @@ bool xmb_running() {
   return false;
 }
 
+std::string osd_language() {
+  std::ifstream f(std::string(kPortalDir) + "/portal.conf");
+  std::string line;
+  while (std::getline(f, line)) {
+    if (line.rfind("language=", 0) != 0) continue;
+    const std::string v = line.substr(9);
+    return (v.rfind("German", 0) == 0 || v.rfind("german", 0) == 0 || v.rfind("de", 0) == 0) ? "de" : "en";
+  }
+  return "en";
+}
+
 void show_volume_osd(int level) {
-  const char* script = "/usr/trimui/osd/show_volume_msg.sh";
-  if (access(script, R_OK) != 0 || xmb_running()) return;
-  run_quiet({"sh", script, std::to_string(level)});
+  if (xmb_running()) return;
+  char name[64];
+  std::snprintf(name, sizeof(name), "/assets/osd/vol_%s_%02d.png", osd_language().c_str(), level);
+  const std::string image = std::string(kPortalDir) + name;
+  if (access(image.c_str(), R_OK) != 0) {
+    const char* script = "/usr/trimui/osd/show_volume_msg.sh";
+    if (access(script, R_OK) == 0) run_quiet({"sh", script, std::to_string(level)});
+    return;
+  }
+  // Same id as the stock volume toast, so a new level replaces the old one.
+  // Centered at the top like the XMB bar: x = (1280 - 420) / 2, y = 64.
+  const std::string json =
+      "{\n"
+      "  \"type\":\"default\",\n"
+      "  \"id\":\"com.trimui.osd.msg.volumeglobal\",\n"
+      "  \"duration\":1500,\n"
+      "  \"size\":0,\n"
+      "  \"x\":430,\n"
+      "  \"y\":64,\n"
+      "  \"w\":420,\n"
+      "  \"h\":54,\n"
+      "  \"message\":\" \",\n"
+      "  \"font\":\"\",\n"
+      "  \"bg\":\"" + image + "\",\n"
+      "  \"icon\":\"\",\n"
+      "  \"fontsize\":17,\n"
+      "  \"fontcolor\":\"FFFFFFFF\"\n"
+      "}\n";
+  mkdir("/tmp/trimui_osd", 0755);
+  write_str("/tmp/trimui_osd/osd_toast_msg", json);
 }
 
 bool headphones_inserted(const std::vector<int>& fds) {
