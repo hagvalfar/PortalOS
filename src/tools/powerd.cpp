@@ -4,8 +4,10 @@
 #include <sys/reboot.h>
 #include <unistd.h>
 
+#include <cerrno>
 #include <csignal>
 #include <cstdio>
+#include <ctime>
 #include <cstdlib>
 #include <cstring>
 #include <filesystem>
@@ -19,6 +21,17 @@ volatile std::sig_atomic_t g_running = 1;
 
 void handle_sig(int) {
   g_running = 0;
+}
+
+// Power key events that arrive this long after resume belong to the wake-up
+// press itself and must not trigger another standby (or a hold-to-poweroff).
+constexpr long kResumeGraceMs = 1200;
+constexpr int kPoweroffHoldMs = 2500;
+
+long monotonic_ms() {
+  timespec ts {};
+  clock_gettime(CLOCK_MONOTONIC, &ts);
+  return static_cast<long>(ts.tv_sec) * 1000L + ts.tv_nsec / 1000000L;
 }
 
 bool has_key_power(int fd) {
@@ -113,17 +126,120 @@ void drain_events(const std::vector<int>& fds) {
   }
 }
 
-void enter_standby(const std::vector<int>& fds) {
-  const auto saved_bl = blank_backlights();
-  sync();
-  if (!write_str("/sys/power/state", "mem")) {
-    if (!write_str("/sys/power/state", "standby")) {
-      write_str("/sys/power/state", "freeze");
-    }
+// Writes a sysfs value with a raw write() so the kernel's error code survives
+// (std::ofstream hides EBUSY from an aborted suspend).
+bool write_sysfs_raw(const char* path, const char* value, int* err_out = nullptr) {
+  const int fd = open(path, O_WRONLY | O_CLOEXEC);
+  if (fd < 0) {
+    if (err_out) *err_out = errno;
+    return false;
   }
-  restore_backlights(saved_bl);
-  usleep(250000);
+  const ssize_t len = static_cast<ssize_t>(std::strlen(value));
+  const ssize_t n = write(fd, value, static_cast<std::size_t>(len));
+  const int err = errno;
+  close(fd);
+  if (n != len) {
+    if (err_out) *err_out = err;
+    return false;
+  }
+  return true;
+}
+
+// The RGB joystick rings stay lit during suspend unless they are switched off.
+struct LedBackup {
+  bool present = false;
+  std::string max_scale;
+  std::string effect_enable;
+  std::string rgb_lr;
+  std::string rgb_m;
+};
+
+LedBackup blank_led_rings() {
+  LedBackup b;
+  const std::filesystem::path dir("/sys/class/led_anim");
+  std::error_code ec;
+  if (!std::filesystem::exists(dir, ec)) return b;
+  b.present = true;
+  b.max_scale = read_trimmed(dir / "max_scale");
+  b.effect_enable = read_trimmed(dir / "effect_enable");
+  b.rgb_lr = read_trimmed(dir / "effect_rgb_hex_lr");
+  b.rgb_m = read_trimmed(dir / "effect_rgb_hex_m");
+  write_str(dir / "max_scale", "0");
+  write_str(dir / "effect_enable", "0");
+  return b;
+}
+
+void restore_led_rings(const LedBackup& b) {
+  if (!b.present) return;
+  const std::filesystem::path dir("/sys/class/led_anim");
+  if (!b.rgb_lr.empty()) write_str(dir / "effect_rgb_hex_lr", b.rgb_lr);
+  if (!b.rgb_m.empty()) write_str(dir / "effect_rgb_hex_m", b.rgb_m);
+  if (!b.max_scale.empty()) write_str(dir / "max_scale", b.max_scale);
+  if (!b.effect_enable.empty()) write_str(dir / "effect_enable", b.effect_enable);
+  if (b.effect_enable == "1") write_str(dir / "effect_lr", "1");
+}
+
+// Wi-Fi drivers on this SoC often do not survive suspend with the link up.
+// Take the interface down before suspend and bring it back afterwards;
+// wpa_supplicant reconnects on its own.
+bool wifi_link_down() {
+  std::error_code ec;
+  if (!std::filesystem::exists("/sys/class/net/wlan0", ec)) return false;
+  if (read_trimmed("/sys/class/net/wlan0/operstate") == "down") return false;
+  const int rc = std::system("ip link set wlan0 down >/dev/null 2>&1 || ifconfig wlan0 down >/dev/null 2>&1");
+  return rc == 0;
+}
+
+void wifi_link_up() {
+  const int rc = std::system("ip link set wlan0 up >/dev/null 2>&1 || ifconfig wlan0 up >/dev/null 2>&1");
+  (void)rc;
+}
+
+bool state_supported(const char* state) {
+  const std::string states = read_trimmed("/sys/power/state");
+  return states.find(state) != std::string::npos;
+}
+
+// Suspends to RAM. A suspend that the kernel aborts with EBUSY (a wakeup event
+// such as the power key release is still being processed) is retried instead
+// of falling back to "freeze": from s2idle the power key often cannot wake the
+// device cleanly. Returns true once the system has actually been suspended and
+// resumed.
+bool suspend_to_ram() {
+  const char* state = state_supported("mem") ? "mem" : (state_supported("standby") ? "standby" : nullptr);
+  if (!state) {
+    std::fprintf(stderr, "[powerd] no supported suspend state in /sys/power/state\n");
+    return false;
+  }
+  for (int attempt = 0; attempt < 5; ++attempt) {
+    int err = 0;
+    if (write_sysfs_raw("/sys/power/state", state, &err)) return true;
+    std::fprintf(stderr, "[powerd] suspend '%s' failed (attempt %d): %s\n", state, attempt + 1,
+                 std::strerror(err));
+    if (err != EBUSY && err != EAGAIN) return false;
+    usleep(300000);
+  }
+  return false;
+}
+
+// Blanks screen, LEDs and Wi-Fi, suspends, and restores everything on resume.
+// Returns the monotonic time until which power key events must be ignored.
+long enter_standby(const std::vector<int>& fds) {
   drain_events(fds);
+  const auto saved_bl = blank_backlights();
+  const LedBackup saved_leds = blank_led_rings();
+  const bool wifi_was_up = wifi_link_down();
+  sync();
+
+  suspend_to_ram();
+
+  // Give the display pipeline a moment to come back before lighting it.
+  usleep(150000);
+  restore_backlights(saved_bl);
+  restore_led_rings(saved_leds);
+  if (wifi_was_up) wifi_link_up();
+  drain_events(fds);
+  return monotonic_ms() + kResumeGraceMs;
 }
 
 void turn_off_all_leds() {
@@ -194,35 +310,39 @@ int main(int argc, char** argv) {
   }
 
   bool key_down = false;
-  int held_ms = 0;
+  long key_down_since = 0;
+  long ignore_until = 0;
 
   while (g_running) {
     const int timeout_ms = key_down ? 100 : 1000;
     const int ret = poll(pfds.data(), pfds.size(), timeout_ms);
     if (ret < 0) continue;
 
-    if (key_down && ret == 0) {
-      held_ms += 100;
-      if (held_ms >= 2500) {
-        trigger_poweroff();
-        break;
-      }
-      continue;
+    const long now = monotonic_ms();
+    if (key_down && now - key_down_since >= kPoweroffHoldMs) {
+      trigger_poweroff();
+      break;
     }
+    if (ret == 0) continue;
 
     for (std::size_t i = 0; i < pfds.size(); ++i) {
       if (!(pfds[i].revents & POLLIN)) continue;
       struct input_event ev {};
       while (read(pfds[i].fd, &ev, sizeof(ev)) == static_cast<ssize_t>(sizeof(ev))) {
-        if (ev.type == EV_KEY && ev.code == KEY_POWER) {
-          if (ev.value == 1) {
-            key_down = true;
-            held_ms = 0;
-          } else if (ev.value == 0 && key_down) {
-            key_down = false;
-            if (held_ms < 2500) {
-              enter_standby(fds);
-            }
+        if (ev.type != EV_KEY || ev.code != KEY_POWER) continue;
+        if (now < ignore_until) {
+          // Belongs to the press that woke the device up.
+          key_down = false;
+          continue;
+        }
+        if (ev.value == 1) {
+          key_down = true;
+          key_down_since = now;
+        } else if (ev.value == 0 && key_down) {
+          // Only a press that started after resume can put the device to sleep.
+          key_down = false;
+          if (now - key_down_since < kPoweroffHoldMs) {
+            ignore_until = enter_standby(fds);
           }
         }
       }
