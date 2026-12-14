@@ -166,6 +166,10 @@ const std::array<const char*, 3> kStoreSubKeys = {{
     "store.boot_sub",
 }};
 
+// With "Skip Coldboot" the coldboot starts here: the bootscreen is fully
+// visible (fade-in ends at 1.4 s) and fades out from 2.35 s to 3.0 s.
+constexpr float kColdbootSkipStart = 1.7f;
+
 // Bootscreens bundled in assets/boot/bootscreens (see scripts/gen-logo.py).
 // Names come from i18n ("boot.<id>", "boot.<id>_d"); unknown ids found on
 // disk are listed with their file name.
@@ -294,15 +298,25 @@ void XmbApp::init() {
   if (!cfg_.setup_completed) {
     reload_libraries();
     init_setup_wizard();
-  } else if (cfg_.skip_coldboot) {
-    // Returning from a game: render first XMB frame immediately, scan libraries on frame 2
+  } else if (fast_start_ || cfg_.skip_coldboot) {
+    // Render the first frame immediately, scan libraries on frame 2.
     pending_library_reload_ = true;
   } else {
     reload_libraries();
   }
-  screen_ = cfg_.skip_coldboot ? (cfg_.setup_completed ? AppScreen::MainXmb : AppScreen::SetupWizard)
-                               : AppScreen::Coldboot;
-  state_timer_ = 0.0f;
+  if (fast_start_) {
+    // Returning from a game or a resize.
+    screen_ = cfg_.setup_completed ? AppScreen::MainXmb : AppScreen::SetupWizard;
+    state_timer_ = 0.0f;
+  } else if (cfg_.skip_coldboot && cfg_.setup_completed) {
+    // "Skip Coldboot": no animation, but the bootscreen is still shown
+    // briefly (fully visible, then the coldboot's own fade-out).
+    screen_ = AppScreen::Coldboot;
+    state_timer_ = kColdbootSkipStart;
+  } else {
+    screen_ = cfg_.skip_coldboot ? AppScreen::SetupWizard : AppScreen::Coldboot;
+    state_timer_ = 0.0f;
+  }
 
   if (std::filesystem::exists("/tmp/portal_sd_expand_result")) {
     std::ifstream rf("/tmp/portal_sd_expand_result");

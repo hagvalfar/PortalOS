@@ -94,6 +94,7 @@ class XmbApp {
   void init();
   void set_input_manager(InputManager* mgr) { input_mgr_ = mgr; }
   void set_resize_ui_mode(bool enabled) { resize_ui_mode_ = enabled; }
+  void set_fast_start(bool enabled) { fast_start_ = enabled; }
   XmbUpdateResult update(float dt, const InputState& input);
   void render(Renderer& r);
 
@@ -241,6 +242,7 @@ class XmbApp {
   bool pending_library_reload_ = false;
 
   bool resize_ui_mode_ = false;
+  bool fast_start_ = false;  // --skip-coldboot: no coldboot, no bootscreen
   float resize_progress_ = 0.05f;
   float resize_target_progress_ = 0.05f;
   float resize_poll_timer_ = 0.0f;

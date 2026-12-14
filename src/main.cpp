@@ -40,7 +40,6 @@ int main(int argc, char* argv[]) {
   portal::load_config(config_path, cfg);
   if (!cli_data_root.empty()) cfg.data_root = cli_data_root;
   if (!cli_assets_root.empty()) cfg.assets_root = cli_assets_root;
-  if (skip_coldboot_override) cfg.skip_coldboot = true;
 
   const Uint32 sdl_flags =
       resize_ui ? SDL_INIT_VIDEO : (SDL_INIT_VIDEO | SDL_INIT_AUDIO | SDL_INIT_GAMECONTROLLER);
@@ -96,6 +95,9 @@ int main(int argc, char* argv[]) {
     portal::XmbApp app(cfg, config_path);
     app.set_input_manager(&input_mgr);
     if (resize_ui) app.set_resize_ui_mode(true);
+    // Restart after a game or a resize: straight into the XMB. Not stored in
+    // the config, unlike the "Skip Coldboot" setting.
+    if (skip_coldboot_override) app.set_fast_start(true);
     app.init();
 
     Uint64 prev_ticks = SDL_GetPerformanceCounter();
