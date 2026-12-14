@@ -27,6 +27,9 @@ if [[ -x "${TG_POWERD}" ]]; then
   chmod +x "${STAGE_DIR}/PortalOS/bin/portal-powerd"
 fi
 
+# CA bundle for HTTPS (the stock firmware ships none), see scripts/update-cacert.sh.
+mkdir -p "${STAGE_DIR}/PortalOS/certs"
+cp "${ROOT_DIR}/target/tg5050/certs/cacert.pem" "${STAGE_DIR}/PortalOS/certs/cacert.pem"
 # USB file transfer (MTP): uMTP-Responder, GPLv3, built by scripts/build-umtprd.sh.
 if [[ -f "${ROOT_DIR}/target/tg5050/umtprd/umtprd" ]]; then
   cp "${ROOT_DIR}/target/tg5050/umtprd/umtprd" "${STAGE_DIR}/PortalOS/bin/umtprd"
@@ -49,10 +52,12 @@ for script in runportal.sh launch_ppsspp.sh expand_sdcard.sh install_bootlogo.sh
   fi
 done
 
-if [[ -f "${ROOT_DIR}/target/tg5050/.tmp_update/updater" ]]; then
-  cp "${ROOT_DIR}/target/tg5050/.tmp_update/updater" "${STAGE_DIR}/.tmp_update/updater"
-  chmod +x "${STAGE_DIR}/.tmp_update/updater"
-fi
+for hook in updater tg5050.sh; do
+  if [[ -f "${ROOT_DIR}/target/tg5050/.tmp_update/${hook}" ]]; then
+    cp "${ROOT_DIR}/target/tg5050/.tmp_update/${hook}" "${STAGE_DIR}/.tmp_update/${hook}"
+    chmod +x "${STAGE_DIR}/.tmp_update/${hook}"
+  fi
+done
 
 if [[ -d "${ROOT_DIR}/target/tg5050/Apps/PortalOS" ]]; then
   cp -r "${ROOT_DIR}/target/tg5050/Apps/PortalOS/"* "${STAGE_DIR}/Apps/PortalOS/"

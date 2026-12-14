@@ -21,6 +21,12 @@ POWER_FLAG="/tmp/portal_power_action"
 export HOME="${SDCARD}"
 export PATH="/usr/trimui/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:${PATH:-}"
 export LD_LIBRARY_PATH="${PORTAL_DIR}/lib:/mnt/SDCARD/lib:/usr/trimui/lib:/lib:/usr/lib:${LD_LIBRARY_PATH:-}"
+# The stock firmware's /etc/ssl/certs is empty: point curl (and OpenSSL
+# users) at the bundled CA certificates so HTTPS works.
+if [ -f "${PORTAL_DIR}/certs/cacert.pem" ]; then
+  export CURL_CA_BUNDLE="${PORTAL_DIR}/certs/cacert.pem"
+  export SSL_CERT_FILE="${PORTAL_DIR}/certs/cacert.pem"
+fi
 export SDL_GAMECONTROLLERCONFIG_FILE="${SDCARD}/Emus/PPSSPP/assets/gamecontrollerdb.txt"
 
 setup_zram() {

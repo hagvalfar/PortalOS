@@ -25,6 +25,7 @@ PortalOS builds on top of, integrates, or takes inspiration from the following o
 - **[libsdl-org/SDL](https://github.com/libsdl-org/SDL)** & **[libsdl-org/SDL_ttf](https://github.com/libsdl-org/SDL_ttf)** — SDL2 (PortalOS XMB) and static SDL3 / SDL3_ttf (PPSSPP 2.0)
 - **[libretro-thumbnails/Sony_-_PlayStation_Portable](https://github.com/libretro-thumbnails/Sony_-_PlayStation_Portable)** — Automatic background PSP cover art scraping
 - **[ya-mouse/fatresize](https://github.com/ya-mouse/fatresize)** — Static `aarch64` FAT32 partition expansion after first-run setup
+- **[curl CA extract](https://curl.se/docs/caextract.html)** — Mozilla CA certificate bundle (`PortalOS/certs/cacert.pem`, MPL-2.0) for HTTPS; the stock firmware ships no CA certificates. Refreshed with `scripts/update-cacert.sh`
 - **[viveris/uMTP-Responder](https://github.com/viveris/uMTP-Responder)** — `umtprd`, the MTP responder behind USB file transfer. GPL-3.0; shipped unmodified as a separate program (`PortalOS/bin/umtprd`), built by `scripts/build-umtprd.sh`; license text and source revision in `PortalOS/licenses/`
 
 ### App Store Catalog & NextUI `.pak.zip` Ecosystem

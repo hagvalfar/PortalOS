@@ -64,6 +64,9 @@ if [[ -x "${ROOT_DIR}/build/tg5050/portal-powerd" ]]; then
   cp "${ROOT_DIR}/build/tg5050/portal-powerd" "${SD_STAGE}/PortalOS/bin/portal-powerd"
   chmod +x "${SD_STAGE}/PortalOS/bin/portal-powerd"
 fi
+# CA bundle for HTTPS (the stock firmware ships none), see scripts/update-cacert.sh.
+mkdir -p "${SD_STAGE}/PortalOS/certs"
+cp "${ROOT_DIR}/target/tg5050/certs/cacert.pem" "${SD_STAGE}/PortalOS/certs/cacert.pem"
 # USB file transfer (MTP): uMTP-Responder, GPLv3, built by scripts/build-umtprd.sh.
 if [[ -f "${ROOT_DIR}/target/tg5050/umtprd/umtprd" ]]; then
   cp "${ROOT_DIR}/target/tg5050/umtprd/umtprd" "${SD_STAGE}/PortalOS/bin/umtprd"

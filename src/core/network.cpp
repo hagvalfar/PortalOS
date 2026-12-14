@@ -8,6 +8,8 @@
 #include <fstream>
 #include <sstream>
 
+#include <sys/wait.h>
+
 namespace portal {
 namespace {
 
@@ -408,6 +410,32 @@ std::string select_ota_asset_url(const std::string& release_json,
   return best_url;
 }
 
+namespace {
+// Turns a failed curl run (pclose status) into a message that says what
+// actually went wrong instead of a generic "not reachable".
+std::string describe_curl_failure(int status, long http_code) {
+  const int code = (status >= 0 && WIFEXITED(status)) ? WEXITSTATUS(status) : -1;
+  switch (code) {
+    case 6: return "No internet: GitHub could not be resolved (check Wi-Fi)";
+    case 7:
+    case 28: return "GitHub did not respond (check Wi-Fi / internet access)";
+    case 35:
+    case 51:
+    case 53:
+    case 58:
+    case 60:
+    case 77:
+    case 83: return "Secure connection failed (CA certificates missing or clock wrong)";
+    case 22:
+      if (http_code == 404) return "Update repository or release not found (404)";
+      if (http_code == 403) return "GitHub rate limit reached, try again later (403)";
+      return "GitHub returned HTTP " + std::to_string(http_code);
+    case 127: return "curl is not available on this system";
+    default: return "Could not reach GitHub releases (curl error " + std::to_string(code) + ")";
+  }
+}
+}  // namespace
+
 UpdateInfo check_github_update(const std::string& repo_slug, const std::string& current_ver) {
   UpdateInfo info;
   info.current_version = current_ver;
@@ -418,12 +446,23 @@ UpdateInfo check_github_update(const std::string& repo_slug, const std::string& 
 
   const std::string url = "https://api.github.com/repos/" + repo_slug + "/releases/latest";
   int rc = 0;
-  const std::string json = run_capture(
-      "curl -fsSL --connect-timeout 6 --max-time 15 -H 'User-Agent: PortalOS-Updater' " +
+  // -w appends the HTTP status on its own line after the body.
+  std::string json = run_capture(
+      "curl -fsSL --connect-timeout 6 --max-time 15 -H 'User-Agent: PortalOS-Updater' "
+      "-H 'Accept: application/vnd.github+json' -w '\\n%{http_code}' " +
           shell_quote(url) + " 2>/dev/null",
       &rc);
+  long http_code = 0;
+  const auto nl = json.find_last_of('\n');
+  if (nl != std::string::npos) {
+    http_code = std::strtol(json.c_str() + nl + 1, nullptr, 10);
+    json.erase(nl);
+  } else {
+    http_code = std::strtol(json.c_str(), nullptr, 10);
+    json.clear();
+  }
   if (rc != 0 || json.empty()) {
-    info.error = "Could not reach GitHub releases (check Wi-Fi connection)";
+    info.error = describe_curl_failure(rc, http_code);
     return info;
   }
 
