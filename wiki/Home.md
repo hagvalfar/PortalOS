@@ -12,16 +12,16 @@ It transforms the Trimui Smart Pro S into a sleek, dedicated PSP gaming and medi
 
 ---
 
-## Official Editions (`v0.42`)
+## Official Editions (`v0.43`)
 
 PortalOS ships in **two official SD card editions** so you can choose between Trimui's stock PPSSPP build or the latest PPSSPP 2.0 release:
 
 | Edition | Image Asset | PPSSPP Backend | Highlights |
 |---|---|---|---|
-| **PPSSPP 1.19.3** | `PortalOS-v0.42-TG5050-PPSSPP-1.19.3.img.xz` | Stock TG5050 PPSSPP 1.19.3 (SDL2) | Proven stock stability, Vulkan & OpenGL ES |
-| **PPSSPP 2.0** | `PortalOS-v0.42-TG5050-PPSSPP-2.0.img.xz` | Cross-compiled PPSSPP v2.0 (static SDL3) | Latest PPSSPP 2.0 fixes & features, KMSDRM/Mali Vulkan & OpenGL ES |
+| **PPSSPP 1.19.3** | `PortalOS-v0.43-TG5050-PPSSPP-1.19.3.img.xz` | Stock TG5050 PPSSPP 1.19.3 (SDL2) | Proven stock stability, Vulkan & OpenGL ES |
+| **PPSSPP 2.0** | `PortalOS-v0.43-TG5050-PPSSPP-2.0.img.xz` | Cross-compiled PPSSPP v2.0 (static SDL3) | Latest PPSSPP 2.0 fixes & features, KMSDRM/Mali Vulkan & OpenGL ES |
 
-> **Upgrading from `v0.2.1` or earlier:** Earlier builds lacked the HTTPS CA certificate bundle (`PortalOS/certs/cacert.pem`), so `v0.42` must be flashed once onto your SD card. Starting from **`v0.42`**, future updates can be installed directly over Wi-Fi via **Settings → System Update** using `PortalOS-TG5050-OTA.tar.gz`.
+> **Upgrading from `v0.42` or earlier:** Earlier builds lacked either the HTTPS CA bundle (`v0.2.1`) or the boot-time DHCP client (`v0.42`), so flashing **`v0.43`** once gives you working Wi-Fi DNS, large-card SD auto-resize, power-on logo switching, and reliable OTA updates going forward.
 
 Download both editions from **[GitHub Releases](https://github.com/hagvalfar/PortalOS/releases)**.
 

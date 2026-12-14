@@ -1,6 +1,6 @@
 # PortalOS Patch Notes
 
-## v0.42.2 (OTA Update)
+## v0.43 (Full SD Images + OTA Update)
 
 ### SD card resize on large cards
 - **The resize was skipped on a 256 GB card** with "card busy". Two shell processes, the clock sync loop and its ntpd watchdog, had inherited open files on the SD card from the boot scripts, so the card could not be unmounted. The 32 GB test passed because it ran before the clock sync existed.

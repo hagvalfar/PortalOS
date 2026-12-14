@@ -61,8 +61,8 @@ PORTAL_PPSSPP_DIR=build/tg5050-ppsspp2 ./scripts/build-sd-image.sh
 
 ### Compressing for Distribution (`.img.xz`)
 ```bash
-xz -T0 -3 -c dist/PortalOS-TG5050-PPSSPP-1.19.3-SD.img > dist/PortalOS-v0.42-TG5050-PPSSPP-1.19.3.img.xz
-xz -T0 -3 -c dist/PortalOS-TG5050-PPSSPP-2.0-SD.img > dist/PortalOS-v0.42-TG5050-PPSSPP-2.0.img.xz
+xz -T0 -3 -c dist/PortalOS-TG5050-PPSSPP-1.19.3-SD.img > dist/PortalOS-v0.43-TG5050-PPSSPP-1.19.3.img.xz
+xz -T0 -3 -c dist/PortalOS-TG5050-PPSSPP-2.0-SD.img > dist/PortalOS-v0.43-TG5050-PPSSPP-2.0.img.xz
 ```
 
 ### Logo, Bootscreens and Website
