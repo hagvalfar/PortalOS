@@ -23,6 +23,9 @@ mkdir -p "${SD_STAGE}"
 7z x -y -o"${SD_STAGE}" "${STOCK_BASE}" >/dev/null
 rm -rf "${SD_STAGE}/Apps/user_guide" "${SD_STAGE}/Apps/BootRetroArch"
 chmod +x "${SD_STAGE}/Emus/PPSSPP/PPSSPPSDL" "${SD_STAGE}/Emus/PPSSPP/"*.sh 2>/dev/null || true
+if [[ -f "${SD_STAGE}/.config/ppsspp/PSP/SYSTEM/ppsspp.ini" ]]; then
+  sed -i 's/^Language = zh_CN/Language = en_US/' "${SD_STAGE}/.config/ppsspp/PSP/SYSTEM/ppsspp.ini"
+fi
 
 mkdir -p "${SD_STAGE}/PortalOS/bin" \
          "${SD_STAGE}/Apps/PortalOS" \

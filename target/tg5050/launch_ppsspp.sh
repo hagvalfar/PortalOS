@@ -29,6 +29,7 @@ CPU_PROFILE="$(read_conf cpu_profile Balanced)"
 FAN_MODE="$(read_conf fan_mode Auto)"
 BACKEND="$(read_conf ppsspp_backend Vulkan)"
 RES="$(read_conf ppsspp_resolution 2)"
+PORTAL_LANG="$(read_conf language English)"
 
 apply_cpu_cluster() {
   gov="$1"
@@ -77,6 +78,13 @@ if [ -f "${PPSSPP_INI}" ]; then
     sed -i 's/^GraphicsBackend = .*/GraphicsBackend = 3 (VULKAN)/' "${PPSSPP_INI}"
   fi
   sed -i "s/^InternalResolution = .*/InternalResolution = ${RES}/" "${PPSSPP_INI}"
+  if [ "${PORTAL_LANG}" = "German" ]; then
+    sed -i 's/^Language = [a-z][a-z]_[A-Z][A-Z].*/Language = de_DE/' "${PPSSPP_INI}"
+    sed -i 's/^Language = [0-9][0-9]*/Language = 4/' "${PPSSPP_INI}"
+  else
+    sed -i 's/^Language = [a-z][a-z]_[A-Z][A-Z].*/Language = en_US/' "${PPSSPP_INI}"
+    sed -i 's/^Language = [0-9][0-9]*/Language = 1/' "${PPSSPP_INI}"
+  fi
 fi
 
 CONTROLS_INI="${SDCARD}/.config/ppsspp/PSP/SYSTEM/controls.ini"
