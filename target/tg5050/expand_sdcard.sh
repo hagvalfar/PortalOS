@@ -114,7 +114,11 @@ PART_START="$(cat "${SYS_PART}/start")"
 # end lies PART_START sectors past the end of the card. libparted then rejects
 # it with "The location ... is outside of the device" and nothing is resized.
 # Instead pass an explicit size so the partition ends on the last full MiB.
-TARGET_SECTORS=$(( ((DISK_SECTORS - PART_START) / 2048) * 2048 - 1 ))
+# The end must also stay below the card's last sector: libparted's FAT
+# resize constraint only allows ends up to sector (length - 2), so on cards
+# whose size is a multiple of 1 MiB (practically all) an end on the very last
+# sector makes fatresize give up silently with exit code 1.
+TARGET_SECTORS=$(( ((DISK_SECTORS - 1 - PART_START) / 2048) * 2048 - 1 ))
 TARGET_BYTES=$(( TARGET_SECTORS * 512 ))
 echo "Disk: ${DISK_SECTORS} sectors, partition ${PART_NUM}: start ${PART_START}, ${PART_SECTORS} sectors"
 echo "Target partition end: sector $(( PART_START + TARGET_SECTORS )) (${TARGET_BYTES} bytes)"
