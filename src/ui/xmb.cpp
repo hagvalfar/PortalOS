@@ -188,7 +188,7 @@ std::vector<std::string> discover_bootscreens(const std::string& assets_root) {
   std::vector<std::string> extra;
   for (const auto& e : fs::directory_iterator(dir, ec)) {
     const std::string stem = e.path().stem().string();
-    if (e.path().extension() != ".png" || stem.size() >= 6 && stem.compare(stem.size() - 6, 6, "_thumb") == 0) {
+    if (e.path().extension() != ".png" || (stem.size() >= 6 && stem.compare(stem.size() - 6, 6, "_thumb") == 0)) {
       continue;
     }
     if (std::find(ids.begin(), ids.end(), stem) == ids.end()) extra.push_back(stem);
@@ -573,6 +573,55 @@ void XmbApp::render_wifi_osk(Renderer& r, float top_y) const {
   }
   r.draw_text(tr(cfg_.language, "wifi.osk_hint"), 180.0f,
               grid_y + 4 * (key_h + gap) + 10.0f, 16, {0.80f, 0.80f, 0.80f, 0.86f});
+}
+
+// The logo the bootloader shows at power-on lives on the internal
+// boot-resource partition; target/tg5050/install_bootlogo.sh changes it with
+// a backup and verification.
+std::string XmbApp::bootlogo_state() {
+#ifdef PORTAL_TARGET_TG5050
+  if (bootlogo_state_.empty()) {
+    const std::string cmd = "PORTAL_SDCARD='" + cfg_.data_root + "' sh '" + cfg_.data_root +
+                            "/PortalOS/install_bootlogo.sh' status 2>/dev/null";
+    std::string out;
+    if (FILE* p = popen(cmd.c_str(), "r")) {
+      char buf[64];
+      while (std::fgets(buf, sizeof(buf), p)) out += buf;
+      pclose(p);
+    }
+    while (!out.empty() && (out.back() == '\n' || out.back() == ' ')) out.pop_back();
+    bootlogo_state_ = out.empty() ? "n/a" : out;
+  }
+  return bootlogo_state_;
+#else
+  return "n/a";
+#endif
+}
+
+void XmbApp::toggle_device_bootlogo() {
+#ifdef PORTAL_TARGET_TG5050
+  const std::string st = bootlogo_state();
+  if (st == "n/a") {
+    show_toast(tr(cfg_.language, "toast.bootlogo_err"));
+    return;
+  }
+  if (time_sec_ > bootlogo_confirm_until_) {
+    bootlogo_confirm_until_ = time_sec_ + 4.0f;
+    show_toast(tr(cfg_.language, st == "portalos" ? "toast.bootlogo_confirm_stock"
+                                                  : "toast.bootlogo_confirm_portal"));
+    return;
+  }
+  bootlogo_confirm_until_ = -1.0f;
+  const std::string cmd = "PORTAL_SDCARD='" + cfg_.data_root + "' sh '" + cfg_.data_root +
+                          "/PortalOS/install_bootlogo.sh' " +
+                          (st == "portalos" ? "restore" : "install") + " >/dev/null 2>&1";
+  const int rc = std::system(cmd.c_str());
+  bootlogo_state_.clear();
+  play_sfx(rc == 0 ? sfx_select_ : sfx_back_);
+  show_toast(tr(cfg_.language, rc == 0 ? "toast.bootlogo_ok" : "toast.bootlogo_err"));
+#else
+  show_toast(tr(cfg_.language, "toast.bootlogo_err"));
+#endif
 }
 
 std::string XmbApp::bootscreen_name(const std::string& id) const {
@@ -1977,6 +2026,15 @@ std::vector<SettingRow> XmbApp::build_settings_rows(SettingsEntry page) {
                       {}});
       rows.push_back({t("set.mtp"), mtp_busy_ ? t("mtp.busy") : on_off(usb_mtp_active()),
                       [this](int) { toggle_usb_mtp(); }, {}});
+      {
+        const std::string st = bootlogo_state();
+        const std::string val = st == "portalos" ? "PortalOS"
+                                : st == "stock"  ? t("bootlogo.stock")
+                                : st == "unknown" ? t("bootlogo.custom")
+                                                  : std::string("—");
+        // Rows with a value react to A through change(), not activate().
+        rows.push_back({t("set.bootlogo"), val, [this](int) { toggle_device_bootlogo(); }, {}});
+      }
       rows.push_back({t("set.sysinfo"), "", {}, [this] { open_system_info(); }});
       rows.push_back({t("set.rescan"), "", {}, [this] {
                         reload_libraries();

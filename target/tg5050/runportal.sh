@@ -138,6 +138,14 @@ setup_wifi() {
         wpa_supplicant -B -D nl80211 -i wlan0 -c /tmp/wpa_supplicant.conf >/dev/null 2>&1 || true
     fi
   fi
+  # DHCP: the stock firmware's Wi-Fi service, which PortalOS does not run,
+  # normally gets the address and DNS servers. Without it wlan0 associated
+  # but had no IP and no /tmp/resolv.conf, so every download failed with
+  # "could not resolve host". udhcpc keeps retrying in the background until
+  # the network is up and renews the lease itself.
+  if ! pidof udhcpc >/dev/null 2>&1; then
+    (close_inherited_fds; cd /tmp && udhcpc -i wlan0 -b -t 5 -T 3 -A 10 -p /var/run/udhcpc.wlan0.pid </dev/null >/dev/null 2>&1 &)
+  fi
   echo "[PortalOS] Wi-Fi interface: $(ip -o link show wlan0 2>/dev/null || ifconfig wlan0 2>/dev/null | head -n 1 || echo unavailable)"
 }
 
@@ -174,6 +182,51 @@ apply_pending_ota() {
   fi
 }
 
+# One-shot, read-only look at the internal boot partition, where the
+# bootloader reads its logo (bootlogo.bmp on /dev/mmcblk0p1, FAT). Nothing is
+# written to internal storage: the partition is mounted read-only. The
+# report and a copy of the stock logo go to the SD card. Delete
+# PortalOS/bootpart.log to run it again.
+probe_boot_partition() {
+  REPORT="${PORTAL_DIR}/bootpart.log"
+  [ -f "${REPORT}" ] && return 0
+  PROBE=/tmp/portal_bootprobe
+  {
+    echo "== $(date '+%Y-%m-%d %H:%M:%S') boot partition probe (read-only)"
+    echo "== /proc/partitions"; cat /proc/partitions
+    echo "== partition names"
+    for d in /sys/class/block/mmcblk0p*; do
+      [ -e "${d}/uevent" ] || continue
+      echo "$(basename "${d}") $(grep '^PARTNAME=' "${d}/uevent") sectors=$(cat "${d}/size" 2>/dev/null)"
+    done
+    echo "== /dev/by-name"; ls -l /dev/by-name/ 2>&1
+    echo "== mounts of mmcblk0"; grep mmcblk0 /proc/mounts
+    echo "== kernel cmdline"; tr ' ' '\n' < /proc/cmdline | grep -E '^(partitions|root|boot_type|disp|fb|lcd)' 2>/dev/null
+    mkdir -p "${PROBE}"
+    if mount -t vfat -o ro /dev/mmcblk0p1 "${PROBE}"; then
+      echo "== mmcblk0p1 mounted read-only"
+      ls -la "${PROBE}"
+      df -k "${PROBE}"
+      for f in "${PROBE}"/*.bmp "${PROBE}"/*.BMP; do
+        [ -f "${f}" ] || continue
+        echo "-- ${f}: $(wc -c < "${f}") bytes, header:"
+        od -A d -t u1 -N 54 "${f}"
+      done
+      if [ -f "${PROBE}/bootlogo.bmp" ]; then
+        mkdir -p "${PORTAL_DIR}/backup"
+        [ -f "${PORTAL_DIR}/backup/bootlogo.stock.bmp" ] || cp "${PROBE}/bootlogo.bmp" "${PORTAL_DIR}/backup/bootlogo.stock.bmp"
+        echo "stock logo copied to PortalOS/backup/bootlogo.stock.bmp"
+      fi
+      umount "${PROBE}"
+    else
+      echo "== could not mount /dev/mmcblk0p1 as vfat (read-only)"
+      od -A d -t x1 -N 96 /dev/mmcblk0p1 2>&1
+    fi
+    rmdir "${PROBE}" 2>/dev/null
+  } > "${REPORT}" 2>&1
+  sync
+}
+
 # Time zone and clock sync (see time_sync.sh). Until the clock was synced
 # once it still holds the stock firmware's local time, so no zone is applied.
 setup_time() {
@@ -191,6 +244,7 @@ setup_time() {
 
 setup_wifi
 setup_time
+probe_boot_partition || true
 apply_pending_ota || true
 
 EXTRA_ARGS=""

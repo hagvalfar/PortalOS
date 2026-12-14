@@ -243,6 +243,10 @@ class XmbApp {
 
   bool resize_ui_mode_ = false;
   bool fast_start_ = false;  // --skip-coldboot: no coldboot, no bootscreen
+  // Device boot logo (internal boot-resource partition): "portalos", "stock",
+  // "unknown"; empty until first asked. Changing it needs a second press.
+  std::string bootlogo_state_;
+  float bootlogo_confirm_until_ = -1.0f;
   float resize_progress_ = 0.05f;
   float resize_target_progress_ = 0.05f;
   float resize_poll_timer_ = 0.0f;
@@ -256,6 +260,8 @@ class XmbApp {
   void init_setup_wizard();
   void show_toast(const std::string& msg);
   std::string bootscreen_name(const std::string& id) const;
+  std::string bootlogo_state();
+  void toggle_device_bootlogo();
   std::string bootscreen_desc(const std::string& id) const;
   void draw_bottom_bar(Renderer& r, const std::string& ok_label, const std::string& back_label,
                        const std::string& tri_label, const std::string& right_label);

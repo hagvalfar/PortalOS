@@ -300,7 +300,12 @@ bool connect_wifi(const std::string& ssid, const std::string& password, std::str
     run_quiet("wpa_cli -i wlan0 enable_network " + sid + " >/dev/null 2>&1");
     run_quiet("wpa_cli -i wlan0 select_network " + sid + " >/dev/null 2>&1");
     run_quiet("wpa_cli -i wlan0 save_config >/dev/null 2>&1");
-    run_quiet("udhcpc -i wlan0 -n -q >/dev/null 2>&1 &");
+    // A background udhcpc (started by runportal.sh) picks the new network up
+    // by itself; ask it to renew now, or start one that retries until the
+    // association is complete.
+    run_quiet("if pidof udhcpc >/dev/null 2>&1; then killall -USR1 udhcpc; else "
+              "(cd /tmp && udhcpc -i wlan0 -b -t 5 -T 3 -A 10 -p /var/run/udhcpc.wlan0.pid "
+              "</dev/null >/dev/null 2>&1 &); fi");
     out_msg = "Connecting to " + ssid;
     return true;
   }
