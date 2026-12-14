@@ -65,6 +65,11 @@ xz -T0 -3 -c dist/PortalOS-TG5050-PPSSPP-1.19.3-SD.img > dist/PortalOS-v0.42-TG5
 xz -T0 -3 -c dist/PortalOS-TG5050-PPSSPP-2.0-SD.img > dist/PortalOS-v0.42-TG5050-PPSSPP-2.0.img.xz
 ```
 
+### Logo, Bootscreens and Website
+
+- `scripts/gen-logo.py` renders the logo set: emblem, launcher icon, README logos, `bootlogo.bmp`, and with `--bootscreens` the five bootscreens. It needs ImageMagick 7 and Firefox (headless screenshots).
+- `scripts/build-site.sh` assembles the GitHub Pages site from `site/index.html`, `docs/screenshots/` and the logo; `--publish` pushes it to the `gh-pages` branch.
+
 ### Bundled Third-Party Files
 ```bash
 # uMTP-Responder (USB file transfer, GPL-3.0) -> target/tg5050/umtprd/
@@ -82,6 +87,7 @@ Both are committed, so you only need these scripts to update them. The SD image 
 - **Main runtime log:** `/mnt/SDCARD/PortalOS/portal.log` — records boot flow, audio setup, SDL/GLES initialization, Wi-Fi/Bluetooth calls, NTP time sync, and PPSSPP launch exit codes.
 - **SD auto-resize log:** `/mnt/UDISK/portal_sd_expand.log` (internal storage, survives unmount/power-off) — automatically copied to `/mnt/SDCARD/PortalOS/sd_expand.log` on the next boot.
 - **USB MTP log:** `/mnt/SDCARD/PortalOS/usb_mtp.log` — records configfs gadget setup and `umtprd` startup steps.
+- **OTA update log:** `/mnt/SDCARD/PortalOS/ota.log` — every update check, download, checksum, staging and apply step with curl exit code, HTTP status and error text.
 - **Clock sync log:** `/tmp/portal_time_sync.log` (lost at reboot).
 - **Returning to Stock OS:** Power off and remove the MicroSD card. PortalOS's boot hook in `/usr/trimui/bin/runtrimui.sh` then starts the original launcher (`runtrimui-original.sh`). The internal rootfs is only touched by that small hook.
 - **Game fails to start with Vulkan:** PortalOS automatically retries with **OpenGL ES** if Vulkan exits within 3 seconds, or you can switch the default backend in **VSH Menu (`SELECT`) → PPSSPP Backend**.

@@ -1,10 +1,30 @@
-# PortalOS
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/img/logo-dark.png">
+    <img src="docs/img/logo-light.png" alt="PortalOS" width="320">
+  </picture>
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/game.png" alt="PortalOS XMB, Game category" width="720">
+</p>
 
 **PortalOS** is a lightweight, native C++20 / OpenGL ES **PSP-style XMB (XrossMediaBar)** operating environment built specifically for the **Trimui Smart Pro S (`TG5050`)**.
 
 Designed to turn the Trimui Smart Pro S into a sleek, dedicated modern PSP & media handheld, PortalOS replaces the stock interface while keeping the official `TG5050` Linux kernel and hardware drivers (Mali-G57 Vulkan, Wi-Fi 6, Bluetooth 5.4, active cooling fan, and RGB joystick rings).
 
-📖 **[Full Documentation & Guides in the PortalOS Wiki](https://github.com/hagvalfar/PortalOS/wiki)** · 📦 **[Download Latest Release (`v0.42.1`)](https://github.com/hagvalfar/PortalOS/releases)** · 📝 **[Patch Notes](docs/PATCHNOTES.md)**
+🌐 **[Website](https://hagvalfar.github.io/PortalOS/)** · 📖 **[Full Documentation & Guides in the PortalOS Wiki](https://github.com/hagvalfar/PortalOS/wiki)** · 📦 **[Download Latest Release (`v0.42.1`)](https://github.com/hagvalfar/PortalOS/releases)** · 📝 **[Patch Notes](docs/PATCHNOTES.md)**
+
+---
+
+## Screenshots
+
+| | | |
+|---|---|---|
+| ![Settings](docs/screenshots/settings.png) | ![VSH quick menu](docs/screenshots/vsh.png) | ![Music](docs/screenshots/music.png) |
+| Settings | VSH quick menu (MENU / SELECT) | Music |
+| ![Theme Store](docs/screenshots/themestore.png) | ![Bootscreens](docs/screenshots/bootscreens.png) | ![December Crimson theme](docs/screenshots/theme-december.png) |
+| Theme Store with the PSP month colours | Bootscreen selection | PSP December Crimson theme |
 
 ---
 
@@ -21,7 +41,7 @@ Designed to turn the Trimui Smart Pro S into a sleek, dedicated modern PSP & med
 
 - **Authentic PSP XMB Experience:**
   - Smooth anti-aliased icons, [M PLUS 1p](https://github.com/coz-m/MPLUS_FONTS) typography (SIL OFL), procedural GLSL flowing ribbon waves, and classic XMB navigation sounds.
-  - PSP-inspired **Coldboot** and **Gameboot** animations plus a custom `1280×720` `bootlogo.bmp`.
+  - PSP-inspired **Coldboot** and **Gameboot** animations with five selectable bootscreens (*Store → Bootscreens*) and a `1280×720` `bootlogo.bmp` with the PortalOS handheld emblem.
   - Clean 6-category layout: **Settings**, **Photo**, **Music**, **Video**, **Game**, and **Store** (with zero legacy PSN/UMD clutter).
 - **Dedicated PSP Gaming — Two Official Editions (`PPSSPP 1.19.3` & `PPSSPP 2.0`):**
   - **PPSSPP 1.19.3 Edition:** Uses Trimui's stock Vulkan/OpenGL ES build (`SDL2`).

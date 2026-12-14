@@ -1,4 +1,10 @@
+<p align="center"><img src="https://hagvalfar.github.io/PortalOS/img/logo-dark.png" alt="PortalOS" width="280"></p>
+
 # Welcome to the PortalOS Wiki
+
+<p align="center"><img src="https://hagvalfar.github.io/PortalOS/img/screenshots/game.png" alt="PortalOS XMB" width="720"></p>
+
+🌐 **[PortalOS website](https://hagvalfar.github.io/PortalOS/)**
 
 **PortalOS** is a lightweight, native C++20 / OpenGL ES **PSP-style XMB (XrossMediaBar)** operating environment built specifically for the **Trimui Smart Pro S (`TG5050`)**.
 
@@ -23,7 +29,16 @@ Download both editions from **[GitHub Releases](https://github.com/hagvalfar/Por
 
 ## What's New
 
-See **[docs/PATCHNOTES.md](https://github.com/hagvalfar/PortalOS/blob/main/docs/PATCHNOTES.md)** for everything since v0.2.1: working SD auto-resize, sound and volume keys, USB file transfer (MTP), HTTPS/OTA fix, automatic time sync, clean standby wake, the XMB restyle and new PSP color themes.
+See **[docs/PATCHNOTES.md](https://github.com/hagvalfar/PortalOS/blob/main/docs/PATCHNOTES.md)** for everything since v0.2.1: working SD auto-resize, sound and volume keys, USB file transfer (MTP), HTTPS/OTA fix, automatic time sync, clean standby wake, the XMB restyle new PSP color themes, the new logo with selectable bootscreens, and the resize fix for large SD cards.
+
+---
+
+## Screenshots
+
+| | | |
+|---|---|---|
+| ![Settings](https://hagvalfar.github.io/PortalOS/img/screenshots/settings.png) | ![VSH menu](https://hagvalfar.github.io/PortalOS/img/screenshots/vsh.png) | ![Music](https://hagvalfar.github.io/PortalOS/img/screenshots/music.png) |
+| ![Theme Store](https://hagvalfar.github.io/PortalOS/img/screenshots/themestore.png) | ![Bootscreens](https://hagvalfar.github.io/PortalOS/img/screenshots/bootscreens.png) | ![Coldboot](https://hagvalfar.github.io/PortalOS/img/screenshots/coldboot.png) |
 
 ---
 
