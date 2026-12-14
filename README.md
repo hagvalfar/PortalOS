@@ -98,7 +98,7 @@ Many early milestones (in-place GitHub OTA updates with CA bundle, working SD au
 
 - **Bug Fixes & Hardware Verification (`TG5050`):** Confirming all `v0.42.1` hardware features on device (in-game OSD, volume/headphones, background MTP, NTP sync, live OTA) and tuning PPSSPP 2.0 (SDL3).
 - **More Languages (i18n):** Expanding beyond English and German (Spanish, French, Italian, Portuguese, Polish, Japanese, Chinese, etc.).
-- **Quality of Life:** Per-game PPSSPP profiles, `.cso`/`.chd` `PARAM.SFO`/`ICON0` extraction, and more community `.ptheme` packs.
+- **Quality of Life & CFW Features:** Quick-brightness hotkeys (`START + Vol+/-`), Favorites / Recently Played & playtime tracking, Auto-Sleep/Deep-Sleep timers, In-Game Screenshots, Quick Resume, PSP Saved Data Utility, Per-Game Options (`X`), RetroAchievements sync into `ppsspp.ini`, external Bluetooth controllers, ambient XMB BGM themes, and `.cso`/`.chd` metadata extraction.
 - **New 16:9 ARM Linux Handheld Ports:**
   - **Flagship `v1.0` Milestone:** **Anbernic RG Vita Pro (`RK3576`, 5.5" 1080p 16:9, official 64-bit Linux SD boot, 3×–4× PSP)**.
   - **Tier 1 (Primary):** **Trimui Smart Pro (`TG5040`)**, **Powkiddy X55** & **RGB10 Max 3 (`RK3566`)**, and **Powkiddy RGB10 Max 3 Pro (`A311D`)**.

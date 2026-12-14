@@ -30,8 +30,17 @@ This roadmap tracks what has already shipped and outlines the planned milestones
 - Planned additions: **Spanish, French, Italian, Portuguese, Polish, Japanese, Chinese** (and community-contributed translations).
 - Keep PPSSPP's language automatically synced with the active PortalOS UI language.
 
-### 3. Quality-of-Life Features
-- **Per-Game PPSSPP Settings:** Override graphics backend, resolution, and CPU profile per game.
+### 3. Quality-of-Life & CFW-Inspired Features
+- **Quick Brightness & Night Mode Hotkeys:** `START + Vol+/Vol-` for display brightness (with PortalOS OSD bar everywhere, including in-game) and optional warm color temperature mode.
+- **Favorites, Recently Played & Playtime Tracker:** Quick-access Favorites / Recent list under **Game** with per-title playtime tracking.
+- **Auto-Sleep & Deep-Sleep Timer:** Configurable screen dim, idle standby, and deep-sleep power-off timers under *Settings → Power* to prevent battery drain.
+- **In-Game & XMB Screenshot Hotkey:** Save PNG screenshots straight to `/Pictures/Screenshots/` (immediately viewable in **Photo** and usable as wallpapers).
+- **Quick Resume:** Optional auto-boot straight back into the last played PSP game (with PPSSPP savestate) on power-on.
+- **PSP Saved Data Utility & Cloud Backup:** Authentic PSP-style `/PSP/SAVEDATA/` manager under **Game** (showing game icon, title, size, delete/backup, and Syncthing sync).
+- **Per-Game Options Menu (`X` on any game):** PSP-style context menu for Favorite, Vulkan/GLES backend, 1×–3× resolution, CPU profile, manual cover scrape, and game info.
+- **RetroAchievements Integration:** Enter RetroAchievements credentials once in Settings and sync them automatically into `ppsspp.ini`.
+- **External Bluetooth Controllers & Docking Mode:** Seamless pairing and auto-switching for DualShock/DualSense/8BitDo controllers (especially valuable for 1080p devices like the RG Vita Pro).
+- **Ambient XMB BGM & Custom Theme Soundpacks:** Optional background music (`.ogg`/`.mp3`) inside `.ptheme` packs that fades out automatically when launching a game or playing music.
 - **`.cso` / `.chd` Metadata Extraction:** Read `PARAM.SFO` and `ICON0.PNG` directly from compressed PSP images without requiring uncompressed `.iso`.
 - **Expanded Theme Store:** Add PSP Firmware 6.00 extra XMB colors (once verified) and community-created `.ptheme` packs.
 
