@@ -11,7 +11,7 @@ Outputs:
   assets/boot/emblem.png                 white emblem for the XMB (transparent)
   assets/icons/app_portalos.png          launcher icon for the stock Apps menu
   assets/boot/bootscreens/<id>.png       rendered bootscreens + <id>_thumb.png
-  assets/boot/bootlogo.bmp               the default bootscreen as 24-bit BMP
+  assets/boot/bootlogo.bmp               bootloader logo (448x252, 24-bit BMP like the stock one)
   docs/img/logo-dark.png, logo-light.png wordmark lockups for README / site
   docs/img/emblem.svg                    favicon / web emblem
 
@@ -204,9 +204,28 @@ def render_bootscreens(r: Renderer) -> None:
         print(f"bootscreen {bid}")
 
 
+# The bootloader logo, shown centred on black right after power-on. It
+# replaces bootlogo.bmp on the boot-resource partition (see
+# target/tg5050/install_bootlogo.sh) and uses the stock file's format: the
+# TG5050 ships a 396x66 Windows BMP, 40-byte header, 24 bpp, uncompressed,
+# rows bottom-up.
+UBOOT_LOGO_SIZE = (448, 252)
+
+
 def write_bootlogo() -> None:
-    run("magick", str(ROOT / "assets/boot/bootscreens/emblem.png"), "-alpha", "off",
-        "-type", "TrueColor", f"BMP3:{ROOT / 'assets/boot/bootlogo.bmp'}")
+    import struct
+    w, h = UBOOT_LOGO_SIZE
+    src = ROOT / "assets/boot/bootscreens/emblem.png"
+    raw = subprocess.run(["magick", str(src), "-crop", "640x360+320+170", "+repage",
+                          "-resize", f"{w}x{h}!", "-alpha", "off", "-depth", "8", "bgr:-"],
+                         check=True, stdout=subprocess.PIPE).stdout
+    assert len(raw) == w * h * 3, len(raw)
+    row = w * 3
+    pad = b"\0" * ((4 - row % 4) % 4)
+    pixels = b"".join(raw[y * row:(y + 1) * row] + pad for y in range(h - 1, -1, -1))
+    header = struct.pack("<2sIHHI", b"BM", 54 + len(pixels), 0, 0, 54)
+    info = struct.pack("<IiiHHIIiiII", 40, w, h, 1, 24, 0, 0, 2834, 2834, 0, 0)
+    (ROOT / "assets/boot/bootlogo.bmp").write_bytes(header + info + pixels)
 
 
 if __name__ == "__main__":
