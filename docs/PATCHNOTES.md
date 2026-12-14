@@ -1,8 +1,10 @@
 # PortalOS Patch Notes
 
-## Unreleased (after v0.43)
+## v0.43.2 (OTA fix — install once by hand)
 
-> **Devices on v0.42 to v0.43 cannot install this version over the air** (see below). Install it once from the release archive or the SD image; later updates then work over the air again.
+> **Devices on v0.42 to v0.43 cannot install this version over the air** (see below). Install it once by hand, then later updates work over the air again:
+> - **Keep your SD card:** extract `PortalOS-TG5050-OTA.tar.gz` into the root of the SD card (over USB file transfer or a card reader) and overwrite existing files, then restart. Games, saves and settings stay.
+> - **Or flash a fresh SD image** (erases the card).
 
 ### OTA updates
 - **Fix: "Invalid OTA package archive".** The stock busybox `tar` cannot unpack gzip archives (it has no `-z`), so every downloaded package failed the check, and unpacking would have failed as well. PortalOS now decompresses with `gzip` first; gzip errors go to `ota.log`. Tested on device: update from a build with this fix to v0.43 worked.
