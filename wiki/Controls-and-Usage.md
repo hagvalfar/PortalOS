@@ -21,6 +21,7 @@ PortalOS is designed around the physical Nintendo-style diamond layout of the **
 | **FN Switch** | Configurable quick action (Mute, Performance, RGB Off, etc.) | Configurable quick action |
 | **Power (Short Press)** | **Standby / Suspend** (blanks screen, turns off RGB rings and Wi-Fi, suspends SoC; press again to wake) | **Standby / Suspend** |
 | **Power (Hold ≥ 2.5s)** | **Clean Shutdown** | **Clean Shutdown** |
+| **Volume + / −** | Volume (20 steps, on-screen bar, remembered across reboots) | Volume |
 
 > **Tip:** You can switch the bottom navigation bar symbols between **Trimui (`A / B / X / Y`)** and **PlayStation (`✕ / ○ / △ / □`)** under **Settings → Controls → Button Prompt Icons**.
 

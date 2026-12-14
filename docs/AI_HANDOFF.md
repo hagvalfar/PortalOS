@@ -1,0 +1,56 @@
+# Handoff: work since v0.2.1 (branch `feature/settings-xmb-style-standby`)
+
+This is a briefing for an AI assistant that continues work on PortalOS. It explains what changed after v0.2.1 and why, and what is still open. For the details, read the commit messages on this branch. They explain the reasoning behind each change. For the user-facing summary, see `docs/PATCHNOTES.md`.
+
+## Device facts these fixes depend on (TG5050 stock firmware)
+
+These were found by reading the stock rootfs and binaries. Check any new idea against them first.
+
+- **`/mnt/SDCARD` is a symlink.** mdev mounts the card at `/mnt/sdcard/mmcblk1p1` (`/etc/mdev/sdcard_insert`) and links `/mnt/SDCARD` to it. `/proc/mounts` only lists the real path.
+- **mdev card scripts.** On a remove event, mdev runs `umount -l` and then `rm -rf /mnt/sdcard/<dev>*`. Never trigger a partition re-read while the card is mounted.
+- **PortalOS replaces the stock launcher.** On first boot, `trimui/app/MainUI` swaps `/usr/trimui/bin/runtrimui.sh` for our own. As a result, none of the stock daemons start, including `keymon` and `hardwareservice`, and the stock audio init never runs. Anything stock did there, PortalOS has to do itself.
+- **Audio.**
+  - At boot, stock runs `tinymix set 23 1`, `tinymix set 18 23` and `tinymix set 26..29 1`, and writes `echo 0 > /sys/class/speaker/mute`.
+  - `keymon` sets the volume as level 0..20 on card 0, control 12, with value `0` or `24 + level*39/20` (found by disassembling it).
+  - `keymon` also handles the power key and suspend. Do not start it next to `portal-powerd`.
+- **No CA certificates.** `/etc/ssl/certs` is empty, and curl 7.83.1 verifies against it. PortalOS sets `CURL_CA_BUNDLE` to `PortalOS/certs/cacert.pem`.
+- **The system clock holds local time.** The stock firmware keeps local time in the system clock and labels it UTC. `/etc/localtime` links to `/tmp/localtime`, which does not exist.
+- **Tools available:** ISC `ntpd` 4.2.8, busybox (`hwclock`, `nslookup`, `ip`, `killall`, and `sleep` with fractions), `tinymix`, `fuser`, `lsof` and `mountpoint`.
+- **Tools missing:** there is **no `timeout` binary**.
+- **`/bin/sh` is bash.**
+- **Persistent internal storage:** `/mnt/UDISK` (ext4) stays mounted while the SD card is not.
+
+## What changed, by area
+
+| Area | Files | Summary |
+|---|---|---|
+| Standby | `src/tools/powerd.cpp` | Clean resume: grace period after wake, `mem` retry instead of falling back to `freeze`, LED, Wi-Fi and backlight restore. Long press shuts down. Standby is skipped while `/tmp/portal_mtp_active` exists. |
+| Volume and headphones | `src/tools/powerd.cpp`, `runportal.sh` (`setup_audio`) | powerd opens all input devices that have the power key, the volume keys or `SW_HEADPHONE_INSERT`. Volume uses keymon's scale and is stored in `/mnt/UDISK/portal_volume`. powerd writes `/tmp/portal_volume`, and the XMB polls it for the on-screen volume bar. |
+| SD resize | `target/tg5050/expand_sdcard.sh`, `runportal.sh` | Resolves the symlink, frees the card, keeps the partition end ≤ length−2 (libparted constraint), runs a robust remount with `mdev -s` and reboots if that fails. Logs go to `/mnt/UDISK/portal_sd_expand.log`. The resize screen has no time limit. |
+| Boot scripts | `runportal.sh`, `.tmp_update/tg5050.sh` | Both re-exec from `/tmp` so they do not hold the SD card. Daemons start with cwd `/tmp`. |
+| MTP | `target/tg5050/usb_mtp.sh`, `target/tg5050/umtprd/`, `scripts/build-umtprd.sh`, `src/ui/xmb.cpp` (`toggle_usb_mtp` / `poll_usb_mtp`) | configfs gadget `g1` with `ffs.mtp`, MS OS descriptors and umtprd. The UI runs the script in the background and reads `/tmp/portal_mtp_result`. The script logs to `PortalOS/usb_mtp.log`. |
+| HTTPS / OTA | `target/tg5050/certs/cacert.pem`, `scripts/update-cacert.sh`, `src/core/network.cpp` | CA bundle, curl error classification and complete OTA package contents. |
+| Clock | `target/tg5050/time_sync.sh`, `runportal.sh` (`setup_time`), `src/ui/xmb.cpp` (`apply_timezone`), `config.timezone` | NTP loop with a watchdog. The zone is applied only once `/mnt/UDISK/portal_clock_utc` exists. |
+| UI | `src/ui/renderer.*`, `src/ui/style.hpp`, `src/ui/xmb.*`, `src/ui/vsh_menu.cpp`, `assets/` | xmb-menu-es-de style. Settings are table-driven (`kSettingsEntries`, `build_settings_rows`). New font M PLUS 1p (OFL). New icons, with sources in `assets-src/icons/`. |
+
+## Conventions
+
+- **Device builds:** `scripts/build-tg5050.sh`, which uses the docker toolchain `ghcr.io/loveretro/tg5050-toolchain`. The build output is owned by root.
+- **SD image:** `PORTAL_OUT_IMG=... scripts/build-sd-image.sh`.
+- **GLES2 on the device:** mipmaps only work for power-of-two textures.
+- **Shell scripts that unmount or resize the card** must run from `/tmp`, must not inherit SD file descriptors, and must log somewhere that survives the unmount.
+- **Long shell actions must not block the UI thread.** Run them in the background and poll a result file, as the MTP toggle does.
+- **i18n:** every UI string goes into `src/core/i18n.cpp` in English and German.
+
+## Status and open points
+
+- **Tested on device:** standby and wake, sound, SD resize (32 GB), MTP connection, UI style, icons.
+- **Not yet confirmed on device:**
+  - volume keys and headphone switching
+  - the background MTP toggle (the previous synchronous version could freeze the UI)
+  - the NTP clock sync and time zone
+  - an OTA update with the CA bundle
+- **The version is still `0.2.1`** (`src/core/network.hpp`). Bump it before the next release, otherwise the updater reports "up to date".
+- **Devices on v0.2.1 cannot fetch updates over the air.** They have no CA bundle, so the new image has to be flashed once.
+- **Why the old synchronous MTP script stalled is still unknown.** If it happens again, `PortalOS/usb_mtp.log` shows the last step reached.
+- **The FN action "Mute"** is still a stub (`hardware.cpp`). It could use the powerd volume path, for example a command file that powerd reads.
