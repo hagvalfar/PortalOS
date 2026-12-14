@@ -17,6 +17,8 @@ These were found by reading the stock rootfs and binaries. Check any new idea ag
 - **The system clock holds local time.** The stock firmware keeps local time in the system clock and labels it UTC. `/etc/localtime` links to `/tmp/localtime`, which does not exist.
 - **Tools available:** ISC `ntpd` 4.2.8, busybox (`hwclock`, `nslookup`, `ip`, `killall`, and `sleep` with fractions), `tinymix`, `fuser`, `lsof` and `mountpoint`.
 - **Tools missing:** there is **no `timeout` binary**.
+- **busybox `tar` has no gzip support** (usage `c|x|t [-ahvokO]`): never use `tar -z`; use `gzip -dc file | tar -xf -`. This broke every OTA up to v0.42.2.
+- **No DHCP client runs unless PortalOS starts one** (`udhcpc`, started in `runportal.sh` `setup_wifi`).
 - **`/bin/sh` is bash.**
 - **Stock on-screen display:** `/usr/trimui/osd/trimui_osdd` draws a volume bar over any running app. `/usr/trimui/osd/show_volume_msg.sh <level>` writes `/tmp/trimui_osd/osd_toast_msg`, which osdd displays. Its quick menu opens only when `keymon` touches `/tmp/show_osdd`, so with keymon not running it never appears.
 - **Persistent internal storage:** `/mnt/UDISK` (ext4) stays mounted while the SD card is not.
@@ -58,7 +60,7 @@ These were found by reading the stock rootfs and binaries. Check any new idea ag
   - volume keys and headphone switching
   - the background MTP toggle (the previous synchronous version could freeze the UI)
   - the NTP clock sync and time zone
-  - an OTA update with the CA bundle: **OTA from v0.42 failed**: `ota.log` showed curl exit 6 (could not resolve host). Cause: no DHCP client at boot, so no IP/`/tmp/resolv.conf`. `runportal.sh` `setup_wifi` now starts a persistent `udhcpc -b` (fds closed); `network.cpp` connect sends it USR1 or starts it. Not yet confirmed on device.
+  - an OTA update with the CA bundle: **OTA from v0.42 failed**: `ota.log` showed curl exit 6 (could not resolve host). Cause: no DHCP client at boot, so no IP/`/tmp/resolv.conf`. `runportal.sh` `setup_wifi` now starts a persistent `udhcpc -b` (fds closed); `network.cpp` connect sends it USR1 or starts it. Confirmed on device (update check works).
   - the resize fix on a 256 GB card
   - the bootscreens on the device
   - the power-on logo switch (install and restore)
