@@ -2032,7 +2032,8 @@ std::vector<SettingRow> XmbApp::build_settings_rows(SettingsEntry page) {
                                 : st == "stock"  ? t("bootlogo.stock")
                                 : st == "unknown" ? t("bootlogo.custom")
                                                   : std::string("—");
-        rows.push_back({t("set.bootlogo"), val, {}, [this] { toggle_device_bootlogo(); }});
+        // Rows with a value react to A through change(), not activate().
+        rows.push_back({t("set.bootlogo"), val, [this](int) { toggle_device_bootlogo(); }, {}});
       }
       rows.push_back({t("set.sysinfo"), "", {}, [this] { open_system_info(); }});
       rows.push_back({t("set.rescan"), "", {}, [this] {
