@@ -65,6 +65,16 @@ xz -T0 -3 -c dist/PortalOS-TG5050-PPSSPP-1.19.3-SD.img > dist/PortalOS-v0.42-TG5
 xz -T0 -3 -c dist/PortalOS-TG5050-PPSSPP-2.0-SD.img > dist/PortalOS-v0.42-TG5050-PPSSPP-2.0.img.xz
 ```
 
+### Bundled Third-Party Files
+```bash
+# uMTP-Responder (USB file transfer, GPL-3.0) -> target/tg5050/umtprd/
+./scripts/build-umtprd.sh
+
+# Mozilla CA bundle for HTTPS (stock firmware ships none) -> target/tg5050/certs/cacert.pem
+./scripts/update-cacert.sh
+```
+Both are committed, so you only need these scripts to update them. The SD image and OTA package include them automatically.
+
 ---
 
 ## 4. Troubleshooting & Logs
@@ -72,6 +82,7 @@ xz -T0 -3 -c dist/PortalOS-TG5050-PPSSPP-2.0-SD.img > dist/PortalOS-v0.42-TG5050
 - **Main runtime log:** `/mnt/SDCARD/PortalOS/portal.log` — records boot flow, audio setup, SDL/GLES initialization, Wi-Fi/Bluetooth calls, NTP time sync, and PPSSPP launch exit codes.
 - **SD auto-resize log:** `/mnt/UDISK/portal_sd_expand.log` (internal storage, survives unmount/power-off) — automatically copied to `/mnt/SDCARD/PortalOS/sd_expand.log` on the next boot.
 - **USB MTP log:** `/mnt/SDCARD/PortalOS/usb_mtp.log` — records configfs gadget setup and `umtprd` startup steps.
-- **Returning to Stock OS:** Simply power off and remove the MicroSD card — PortalOS never modifies the internal eMMC rootfs.
+- **Clock sync log:** `/tmp/portal_time_sync.log` (lost at reboot).
+- **Returning to Stock OS:** Power off and remove the MicroSD card. PortalOS's boot hook in `/usr/trimui/bin/runtrimui.sh` then starts the original launcher (`runtrimui-original.sh`). The internal rootfs is only touched by that small hook.
 - **Game fails to start with Vulkan:** PortalOS automatically retries with **OpenGL ES** if Vulkan exits within 3 seconds, or you can switch the default backend in **VSH Menu (`SELECT`) → PPSSPP Backend**.
 - **Linux SD card permissions after flashing:** Unplug and re-plug the SD card after flashing with balenaEtcher so your desktop automounter mounts the FAT32 partition with normal user write permissions.

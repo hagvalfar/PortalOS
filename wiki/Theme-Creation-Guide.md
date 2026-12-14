@@ -91,4 +91,8 @@ my-theme.ptheme  (standard .zip archive)
    }
    ```
 4. Users can press **`X` / `△`** inside **Store → Theme Store** to refresh the online catalog and install the theme in one click.
-5. To point PortalOS to your own catalog repository, set `theme_store_url` in `/mnt/SDCARD/PortalOS/portal.conf`.
+5. The default online catalog is `assets/theme_store/catalog.json` on the `main` branch of this repository, so a theme merged there appears in every device's store without an OTA update. Online entries add to the catalog bundled with PortalOS and replace bundled entries with the same `id`.
+6. To point PortalOS to your own catalog repository, set `theme_store_url` in `/mnt/SDCARD/PortalOS/portal.conf`.
+
+### Example: the PSP monthly color themes
+The bundled catalog contains 12 themes (`psp-january` … `psp-december`) in the original PSP monthly system colors. They use the same derivation as the XMB's monthly mode: `wave_secondary` is the month color, `wave_primary` is 42 % of it, and `accent_color` is the month color mixed 55 % towards white.

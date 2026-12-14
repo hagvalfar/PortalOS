@@ -26,7 +26,9 @@ PortalOS boots directly from your MicroSD card on top of Trimui's official `TG50
    - `PortalOS-v0.42-TG5050-PPSSPP-2.0.img.xz`
 2. Open **[balenaEtcher](https://etcher.balena.io/)**, select the `.img.xz` file directly (no need to extract it first), select your MicroSD card, and click **Flash**.
 3. **Linux Users:** Unplug and re-plug the SD card after flashing so your desktop automounter mounts the FAT32 partition with normal user write permissions (no `sudo` required to copy ROMs/media).
-4. Insert the SD card into your Trimui Smart Pro S and power it on — PortalOS boots automatically via `.tmp_update/updater` (removing the SD card returns cleanly to Stock OS with zero brick risk).
+4. Insert the SD card into your Trimui Smart Pro S and power it on. PortalOS boots automatically via `.tmp_update/updater`.
+   - On the first boot PortalOS installs a small boot hook as `/usr/trimui/bin/runtrimui.sh` (the original is kept as `runtrimui-original.sh`). Without a PortalOS card, the hook starts the original stock launcher, so removing the card returns to Stock OS.
+   - PortalOS also stores the volume level and the clock-sync marker in the internal `/mnt/UDISK` storage.
 
 ---
 
@@ -49,6 +51,7 @@ Immediately after finishing the Setup Wizard, PortalOS displays a visual progres
 - **Symlink & libparted-safe sizing:** Automatically resolves `/mnt/SDCARD` → `/mnt/sdcard/mmcblkXp1` and aligns the partition end to the last full MiB strictly below the last sector of the card.
 - **No timeout on large cards:** The progress overlay stays visible until `fatresize` finishes (even on 256 GB cards where writing the new FAT takes longer). Do **not** power off during resize!
 - **Robust remount & persistent log:** After resizing, PortalOS recreates the device node (`mdev -s`), retries mounting up to 10 times, and reboots cleanly if the kernel needs a fresh partition table read. During unmount, the log is written to internal storage (`/mnt/UDISK/portal_sd_expand.log`) and copied to `/mnt/SDCARD/PortalOS/sd_expand.log` on the next boot.
+- **Re-running the resize:** The result is logged to `PortalOS/sd_expand.log`. To run it again (e.g. after moving to a bigger card), delete `PortalOS/.sd_expanded` and run **Settings → System → Run First-Time Setup**.
 
 ---
 

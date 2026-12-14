@@ -1,6 +1,6 @@
-# Handoff: work since v0.2.1 (branch `feature/settings-xmb-style-standby`)
+# Handoff: work since v0.2.1 (v0.42 released, newer work on `feature/settings-xmb-style-standby`)
 
-This is a briefing for an AI assistant that continues work on PortalOS. It explains what changed after v0.2.1 and why, and what is still open. For the details, read the commit messages on this branch. They explain the reasoning behind each change. For the user-facing summary, see `docs/PATCHNOTES.md`.
+This is a briefing for an AI assistant that continues work on PortalOS. It explains what changed after v0.2.1 and why, and what is still open. v0.42 contains everything up to the clock sync. The Theme Store themes, the in-game volume bar and SELECT → VSH came after v0.42 and are not released yet (see *Latest round* below). For the details, read the commit messages on this branch. They explain the reasoning behind each change. For the user-facing summary, see `docs/PATCHNOTES.md`.
 
 ## Device facts these fixes depend on (TG5050 stock firmware)
 
@@ -18,6 +18,7 @@ These were found by reading the stock rootfs and binaries. Check any new idea ag
 - **Tools available:** ISC `ntpd` 4.2.8, busybox (`hwclock`, `nslookup`, `ip`, `killall`, and `sleep` with fractions), `tinymix`, `fuser`, `lsof` and `mountpoint`.
 - **Tools missing:** there is **no `timeout` binary**.
 - **`/bin/sh` is bash.**
+- **Stock on-screen display:** `/usr/trimui/osd/trimui_osdd` draws a volume bar over any running app. `/usr/trimui/osd/show_volume_msg.sh <level>` writes `/tmp/trimui_osd/osd_toast_msg`, which osdd displays. Its quick menu opens only when `keymon` touches `/tmp/show_osdd`, so with keymon not running it never appears.
 - **Persistent internal storage:** `/mnt/UDISK` (ext4) stays mounted while the SD card is not.
 
 ## What changed, by area
@@ -32,6 +33,8 @@ These were found by reading the stock rootfs and binaries. Check any new idea ag
 | HTTPS / OTA | `target/tg5050/certs/cacert.pem`, `scripts/update-cacert.sh`, `src/core/network.cpp` | CA bundle, curl error classification and complete OTA package contents. |
 | Clock | `target/tg5050/time_sync.sh`, `runportal.sh` (`setup_time`), `src/ui/xmb.cpp` (`apply_timezone`), `config.timezone` | NTP loop with a watchdog. The zone is applied only once `/mnt/UDISK/portal_clock_utc` exists. |
 | Theme Store | `assets/theme_store/catalog.json`, `src/ui/theme_store.cpp`, `config.theme_store_url` | 12 themes from the PSP monthly colors (primary = 0.42 × color, as the renderer does for monthly mode). The bundled catalog is merged with the online one by id. The online catalog is this repository's `assets/theme_store/catalog.json` on `main`. The store list scrolls 4 rows at a time. |
+| In-game volume bar | `src/tools/powerd.cpp` (`xmb_running`, `show_volume_osd`), `runportal.sh` (`start_system_daemons`) | runportal starts `trimui_osdd` (cwd `/usr/trimui/osd`, system library path). After each volume change powerd checks `/proc/*/comm` for `portal-xmb`; if the XMB is not running, it calls `show_volume_msg.sh <level>`. The XMB keeps drawing its own bar. |
+| SELECT → VSH | `src/ui/xmb.cpp` (global input handler), `src/core/i18n.cpp` (`help.sub_right`) | `Action::Menu` and `Action::VshMenu` (SELECT) both toggle the VSH menu on every screen. The help bar shows *MENU / SELECT: VSH*. |
 | UI | `src/ui/renderer.*`, `src/ui/style.hpp`, `src/ui/xmb.*`, `src/ui/vsh_menu.cpp`, `assets/` | xmb-menu-es-de style. Settings are table-driven (`kSettingsEntries`, `build_settings_rows`). New font M PLUS 1p (OFL). New icons, with sources in `assets-src/icons/`. |
 
 ## Conventions
@@ -47,13 +50,22 @@ These were found by reading the stock rootfs and binaries. Check any new idea ag
 
 - **Tested on device:** standby and wake, sound, SD resize (32 GB), MTP connection, UI style, icons.
 - **Not yet confirmed on device:**
+  - the in-game volume bar
   - volume keys and headphone switching
   - the background MTP toggle (the previous synchronous version could freeze the UI)
   - the NTP clock sync and time zone
   - an OTA update with the CA bundle
-- **The version is still `0.2.1`** (`src/core/network.hpp`). Bump it before the next release, otherwise the updater reports "up to date".
+- **The version is `0.42`** (`kPortalOsVersion`). The post-v0.42 work needs a bump (for example 0.43) and a release before OTA devices see it.
+- **In-game volume bar via `trimui_osdd`** is not yet confirmed on device. If the bar does not appear, check that `trimui_osdd` runs (`ps`) and that `/tmp/trimui_osd/` exists.
 - **Devices on v0.2.1 cannot fetch updates over the air.** They have no CA bundle, so the new image has to be flashed once.
 - **Why the old synchronous MTP script stalled is still unknown.** If it happens again, `PortalOS/usb_mtp.log` shows the last step reached.
 - **The App Store catalog URL** (`PortalOS-Handheld/PortalOS-Apps`) returns 404; it needs a real catalog or a URL in this repository.
 - **The firmware 6.00 extra XMB colors** are not in the Theme Store yet; no verified RGB values were available.
 - **The FN action "Mute"** is still a stub (`hardware.cpp`). It could use the powerd volume path, for example a command file that powerd reads.
+
+## Latest round (after v0.42, not released)
+
+1. **Theme Store:** 12 PSP monthly color themes, a scrolling store list, the catalog URL moved to this repository and the bundled and online catalogs merged.
+2. **Volume bar in games:** done through the stock `trimui_osdd`, see the table above.
+3. **SELECT opens the VSH menu everywhere,** and the help bar mentions it.
+4. **Docs:** the patch notes have an *Unreleased (after v0.42)* section. The wiki (`wiki/` and the GitHub wiki) covers audio, MTP, date and time, and resize reruns.

@@ -21,6 +21,12 @@ Download both editions from **[GitHub Releases](https://github.com/hagvalfar/Por
 
 ---
 
+## What's New
+
+See **[docs/PATCHNOTES.md](https://github.com/hagvalfar/PortalOS/blob/main/docs/PATCHNOTES.md)** for everything since v0.2.1: working SD auto-resize, sound and volume keys, USB file transfer (MTP), HTTPS/OTA fix, automatic time sync, clean standby wake, the XMB restyle and new PSP color themes.
+
+---
+
 ## Hardware Target (`TG5050`)
 
 - **Device:** Trimui Smart Pro S (`TG5050`) — *do not flash `TG5040` images on the Smart Pro S!*
@@ -34,7 +40,7 @@ Download both editions from **[GitHub Releases](https://github.com/hagvalfar/Por
 
 1. **[Installation & Flashing](Installation-and-Flashing)** — eMMC recovery (if your TSPS has no OS), flashing `.img.xz` with balenaEtcher, Setup Wizard, automatic SD resize, folder structure, and custom bootlogo.
 2. **[Supported File Formats](Supported-File-Formats)** — Complete list of supported PSP ROM formats (`.iso`, `.cso`, `.chd`, `EBOOT.PBP`), media formats (Photo, Music, Video), themes, and apps.
-3. **[Controls & Daily Usage](Controls-and-Usage)** — Trimui Smart Pro S button mapping (`A / B / X / Y` & PlayStation icons), XMB categories, VSH Menu, Standby/Power, Input Tester, Button Remapper, Media Players, Wi-Fi, Bluetooth, and OTA Updates.
+3. **[Controls & Daily Usage](Controls-and-Usage)** — Trimui Smart Pro S button mapping (`A / B / X / Y` & PlayStation icons), XMB categories, VSH Menu, Standby/Power, volume, USB file transfer (MTP), date & time, Input Tester, Button Remapper, Media Players, Wi-Fi, Bluetooth, and OTA Updates.
 4. **[Theme Creation Guide](Theme-Creation-Guide)** — Creating custom `.ptheme` packs (`theme.json`), wave colors, local testing, and publishing to the Theme Store.
 5. **[App Store & App Packaging](App-Store-and-Packaging)** — Installing PortMaster, RetroArch, Moonlight, Grout, PICO-8, FTP/SSH servers & more, plus packaging your own apps and `.pak.zip` bundles.
 6. **[Building from Source](Building-from-Source)** — Ubuntu PC preview, Docker TG5050 cross-compilation, building PPSSPP v2.0 (SDL3), building both SD images, and troubleshooting with `portal.log`.

@@ -1,5 +1,21 @@
 # PortalOS Patch Notes
 
+## Unreleased (after v0.42)
+
+### Volume bar in games *(not yet tested on device)*
+- Changing the volume in PPSSPP or another app now shows the volume bar. Before, the keys changed the volume but nothing appeared, because the bar was drawn only by the XMB.
+- PortalOS now starts the stock on-screen display service (`trimui_osdd`) at boot. `portal-powerd` sends it the new level whenever the XMB is not running. In the XMB the bar looks as before.
+
+### VSH menu on SELECT
+- SELECT opens and closes the VSH menu from every screen, like MENU. Before, it only worked on the main menu.
+- The help bar at the bottom now says *MENU / SELECT: VSH*.
+
+### Theme Store: PSP color themes
+- **12 new themes based on the original PSP system colors**, one per month, from *PSP January Silver* to *PSP December Crimson*. Each keeps its month's color all year round. Background and wave are derived the same way the XMB does for the monthly colors. Only the colors are taken over; no Sony theme graphics.
+- **The store list scrolls.** Before, entries beyond the fourth ran off the panel and the selection was not visible. A position indicator shows how far down you are.
+- **Online catalog.** The catalog URL pointed to a repository that does not exist. It now points to `assets/theme_store/catalog.json` in this repository, so themes added there appear without an OTA update; existing configs are migrated. Online entries now add to the bundled catalog instead of replacing it.
+- Note: the App Store catalog URL (`PortalOS-Handheld/PortalOS-Apps`) also returns 404 and still needs a real catalog.
+
 ## v0.42 (Release after v0.2.1)
 
 All changes below were tested on a Trimui Smart Pro S (TG5050) unless marked *not yet tested on device*.
@@ -62,12 +78,6 @@ Also:
 - **Status bar:** sharp Wi-Fi, Bluetooth and battery icons; the letters in the help-bar buttons are centred.
 - **New 128 px Wi-Fi and Bluetooth icons** in Settings, matching the other icons. Before, they were upscaled status bar icons, blurry and cut off.
 - The theme is now applied at startup.
-
-### Theme Store
-- **12 new themes based on the original PSP system colors**, one per month, from *PSP January Silver* to *PSP December Crimson*. Each keeps its month's color all year round. Background and wave are derived the same way the XMB does for the monthly colors. Only the colors are taken over; no Sony theme graphics.
-- **The store list scrolls.** Before, entries beyond the fourth ran off the panel and the selection was not visible. A position indicator shows how far down you are.
-- **Online catalog.** The catalog URL pointed to a repository that does not exist. It now points to `assets/theme_store/catalog.json` in this repository, so themes added there appear without an OTA update; existing configs are migrated. Online entries now add to the bundled catalog instead of replacing it.
-- Note: the App Store catalog URL (`PortalOS-Handheld/PortalOS-Apps`) also returns 404 and still needs a real catalog.
 
 ### For developers
 - `scripts/build-umtprd.sh` cross-builds uMTP-Responder at a pinned revision.
