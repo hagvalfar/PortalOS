@@ -71,6 +71,7 @@ if [[ -n "${PORTAL_SD_SIZE_GB:-}" ]]; then
   IMG_MB=$((PORTAL_SD_SIZE_GB * 1024 - 64))
 else
   IMG_MB=$((USED_MB + 512))
+  if (( IMG_MB < 2200 )); then IMG_MB=2200; fi
 fi
 PART_OFFSET=$((1024 * 1024)) # 1 MiB alignment
 
@@ -86,7 +87,7 @@ if command -v mcopy >/dev/null 2>&1 && command -v mkfs.vfat >/dev/null 2>&1; the
   PART_IMG="${ROOT_DIR}/dist/part_fat32.img"
   rm -f "${PART_IMG}"
   truncate -s "$((PART_LEN_SECTORS * 512))" "${PART_IMG}"
-  mkfs.vfat -F 32 -n PORTALOS "${PART_IMG}" >/dev/null
+  mkfs.vfat -F 32 -s 64 -n PORTALOS "${PART_IMG}" >/dev/null
   shopt -s dotglob nullglob
   MTOOLS_SKIP_CHECK=1 mcopy -s -i "${PART_IMG}" "${SD_STAGE}/"* ::/
   shopt -u dotglob nullglob

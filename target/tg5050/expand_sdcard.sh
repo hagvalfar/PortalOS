@@ -93,7 +93,11 @@ fi
 partprobe "${DISK_DEV}" 2>/dev/null || blockdev --rereadpt "${DISK_DEV}" 2>/dev/null || true
 sleep 1
 
-"${FATRESIZE_BIN}" -s max "${PART_DEV}" || true
+if command -v timeout >/dev/null 2>&1; then
+  timeout 240 "${FATRESIZE_BIN}" -f -v -s max "${PART_DEV}" </dev/null || true
+else
+  "${FATRESIZE_BIN}" -f -v -s max "${PART_DEV}" </dev/null || true
+fi
 blockdev --rereadpt "${DISK_DEV}" 2>/dev/null || true
 sleep 1
 mount -t vfat -o rw,utf8 "${PART_DEV}" "${SDCARD}" || mount "${PART_DEV}" "${SDCARD}" || true
