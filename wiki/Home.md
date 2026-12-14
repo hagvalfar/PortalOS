@@ -31,7 +31,14 @@ Download both editions from **[GitHub Releases](https://github.com/hagvalfar/Por
 ## Documentation Index
 
 1. **[Installation & Flashing](Installation-and-Flashing)** — eMMC recovery (if your TSPS has no OS), flashing `.img.xz` with balenaEtcher, Setup Wizard, automatic SD resize, folder structure, and custom bootlogo.
-2. **[Controls & Daily Usage](Controls-and-Usage)** — Trimui Smart Pro S button mapping (`A / B / X / Y` & PlayStation icons), XMB categories, VSH Menu, Standby/Power, Input Tester, Button Remapper, Media Players, Wi-Fi, Bluetooth, and OTA Updates.
-3. **[Theme Creation Guide](Theme-Creation-Guide)** — Creating custom `.ptheme` packs (`theme.json`), wave colors, local testing, and publishing to the Theme Store.
-4. **[App Store & App Packaging](App-Store-and-Packaging)** — Installing PortMaster, RetroArch, Moonlight, Grout, PICO-8, FTP/SSH servers & more, plus packaging your own apps and `.pak.zip` bundles.
-5. **[Building from Source](Building-from-Source)** — Ubuntu PC preview, Docker TG5050 cross-compilation, building PPSSPP v2.0 (SDL3), building both SD images, and troubleshooting with `portal.log`.
+2. **[Supported File Formats](Supported-File-Formats)** — Complete list of supported PSP ROM formats (`.iso`, `.cso`, `.chd`, `EBOOT.PBP`), media formats (Photo, Music, Video), themes, and apps.
+3. **[Controls & Daily Usage](Controls-and-Usage)** — Trimui Smart Pro S button mapping (`A / B / X / Y` & PlayStation icons), XMB categories, VSH Menu, Standby/Power, Input Tester, Button Remapper, Media Players, Wi-Fi, Bluetooth, and OTA Updates.
+4. **[Theme Creation Guide](Theme-Creation-Guide)** — Creating custom `.ptheme` packs (`theme.json`), wave colors, local testing, and publishing to the Theme Store.
+5. **[App Store & App Packaging](App-Store-and-Packaging)** — Installing PortMaster, RetroArch, Moonlight, Grout, PICO-8, FTP/SSH servers & more, plus packaging your own apps and `.pak.zip` bundles.
+6. **[Building from Source](Building-from-Source)** — Ubuntu PC preview, Docker TG5050 cross-compilation, building PPSSPP v2.0 (SDL3), building both SD images, and troubleshooting with `portal.log`.
+7. **[Roadmap](Roadmap)** — Planned milestones (bug fixes, more languages, Trimui Smart Pro `TG5040` port, and future QoL features).
+8. **[Credits & Sources](Credits-and-Sources)** — Upstream open-source repositories, credits, and AI-assisted development note.
+
+---
+
+> **Development Note:** PortalOS was developed collaboratively with AI assistance and tested directly on real Trimui Smart Pro S (`TG5050`) hardware. Contributions, bug reports, translations, and custom themes are welcome!

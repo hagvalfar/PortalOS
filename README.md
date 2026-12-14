@@ -86,3 +86,46 @@ newgrp docker
 ./scripts/build-ppsspp2-tg5050.sh
 PORTAL_PPSSPP_DIR=build/tg5050-ppsspp2 ./scripts/build-sd-image.sh
 ```
+
+---
+
+## Roadmap
+
+Planned milestones for upcoming releases (see the full [Roadmap in the Wiki](https://github.com/hagvalfar/PortalOS/wiki/Roadmap)):
+
+- **Bug Fixes & Hardware Polish:** Continued testing and stability fixes on real `TG5050` hardware (power/shutdown edge cases, Wi-Fi/Bluetooth reliability, PPSSPP 2.0 SDL3/KMSDRM tuning, and UI polish).
+- **More Languages (i18n):** Expanding localization beyond English and German (e.g., Spanish, French, Italian, Portuguese, Japanese, Chinese, Polish) with community translation support.
+- **Trimui Smart Pro (`TG5040`) Port:** Adapting PortalOS for the original **Trimui Smart Pro (`TG5040` / Allwinner A133P)** alongside the `TG5050` Smart Pro S.
+- **Additional Planned Improvements:** One-click in-place OTA updates, per-game PPSSPP profiles, and more community `.ptheme` packs.
+
+---
+
+## Development Note (AI-Assisted Project)
+
+For full transparency: **PortalOS was developed collaboratively with AI** — covering architecture, C++20/OpenGL ES implementation, TG5050 cross-compilation, packaging, and documentation — and tested iteratively on real Trimui Smart Pro S hardware. Bug reports, custom themes, translations, and pull requests from the community are very welcome!
+
+---
+
+## Credits & Upstream Sources
+
+PortalOS builds on top of and draws inspiration or packages from these awesome open-source projects:
+
+- **UI Design, Icons & Inspiration:**
+  - [xmb-menu-es-de](https://github.com/anthonycaccese/xmb-menu-es-de) — XMB icon design, status bar iconography, and classic/emerald/sunset/duotone color themes
+  - [ARK-4 (PSP CFW)](https://github.com/PSP-Archive/ARK-4) — Inspiration for the CFW VSH Menu design and controls
+- **Trimui Smart Pro S (`TG5050`) Base & Toolchain:**
+  - [trimui/firmware_smartpro_s](https://github.com/trimui/firmware_smartpro_s) & [trimui/assets_smartpro_s](https://github.com/trimui/assets_smartpro_s) — Official `TG5050` base OS, kernel/drivers, and stock SD assets
+  - [LoveRetro/tg5050-toolchain](https://github.com/LoveRetro/tg5050-toolchain) — Docker `aarch64` cross-compilation toolchain (`ghcr.io/loveretro/tg5050-toolchain`)
+- **Emulation, Media & Core Tools:**
+  - [hrydgard/ppsspp](https://github.com/hrydgard/ppsspp) — PPSSPP emulator (`v2.0` cross-compiled for the PPSSPP 2.0 edition)
+  - [libsdl-org/SDL](https://github.com/libsdl-org/SDL) & [libsdl-org/SDL_ttf](https://github.com/libsdl-org/SDL_ttf) — SDL2 (XMB) & static SDL3/SDL3_ttf (PPSSPP 2.0)
+  - [libretro-thumbnails/Sony_-_PlayStation_Portable](https://github.com/libretro-thumbnails/Sony_-_PlayStation_Portable) — Automatic background PSP boxart scraper
+  - [ya-mouse/fatresize](https://github.com/ya-mouse/fatresize) — Automatic post-setup FAT32 SD card partition expansion
+- **App Store Catalog & `.pak.zip` Ecosystem:**
+  - [NextUI Pak Store](https://nextui.loveretro.games/pak-store/) — Inspiration and `.pak.zip` compatibility
+  - [PortsMaster/PortMaster-GUI](https://github.com/PortsMaster/PortMaster-GUI) — PortMaster for Trimui
+  - [josegonzalez](https://github.com/josegonzalez) — [FTP Server](https://github.com/josegonzalez/minui-ftpserver-pak), [Moonlight](https://github.com/josegonzalez/trimui-brick-moonlight-pak), [PICO-8](https://github.com/josegonzalez/minui-pico-8-pak), [HTTP Filebrowser](https://github.com/josegonzalez/minui-filebrowser-pak), [HTTP Server (dufs)](https://github.com/josegonzalez/minui-dufs-server-pak), [Syncthing](https://github.com/josegonzalez/minui-syncthing-pak), [SSH Server (Dropbear)](https://github.com/josegonzalez/minui-dropbear-server-pak)
+  - [ExpandedPlum](https://github.com/ExpandedPlum) — [Another Cheat Downloader](https://github.com/ExpandedPlum/another-nextui-cheat-downloader), [Audiobookshelf](https://github.com/ExpandedPlum/ABS-NextUi)
+  - [rommapp/grout](https://github.com/rommapp/grout) — Grout (RomM client)
+  - [carroarmato0/NextUI-Itchio-Pak](https://github.com/carroarmato0/NextUI-Itchio-Pak) — itch.io client
+  - [fnune/pocket-controller](https://github.com/fnune/pocket-controller) — Pocket Controller
