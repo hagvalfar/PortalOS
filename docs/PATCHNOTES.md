@@ -17,6 +17,11 @@
 - The bootscreen appears on every boot. With *Skip Coldboot* on, the animation is skipped but the bootscreen is shown for about a second.
 - **Fix:** *Skip Coldboot* turned itself on. After every game PortalOS restarts the XMB with a skip flag, and that flag was saved into `portal.conf`. It now only applies to that one restart. Turn *Skip Coldboot* off again in *Settings → Theme & Display* if you want the full animation.
 
+### Power-on logo
+- **Settings → System → Power-On Logo** replaces the TRIMUI logo shown right after switching on with the PortalOS logo, and back (press A twice). *Not yet tested on device.*
+- A read-only check on the device showed where it lives: `bootlogo.bmp` on the internal boot-resource partition, a 396×66 24-bit image. The PortalOS logo uses the same format (448×252).
+- The stock logo is backed up to `PortalOS/backup/bootlogo.stock.bmp` first; the new file is verified before it replaces the old one. The old install script, which expected a 1280×720 image and never ran, is replaced.
+
 ### Setup wizard
 - **The theme list scrolls.** With 16 themes it ran out of the panel and the selection disappeared. Five rows are shown, with a position indicator.
 

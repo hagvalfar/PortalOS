@@ -90,10 +90,13 @@ Copy your games, media, and custom themes into the following folders on the SD c
 
 **PortalOS bootscreen (no setup needed):** *Store → Bootscreens* chooses the screen PortalOS shows during its coldboot: *Emblem* (default), *Silhouette*, *Glass*, *Wave* or *Classic*. The choice is stored as `bootscreen=` in `portal.conf`. It is not shown when *Skip Coldboot* is on.
 
-**Device boot logo (optional, advanced):** the very first logo after power-on comes from the device's internal boot partition, not from the SD card. PortalOS ships its logo as a `1280×720` BMP (`assets/boot/bootlogo.bmp`, the Emblem design) but does not install it automatically, because the script writes to internal storage. To install it, run this from a shell on the device:
+**Power-on logo (optional):** the very first logo after switching on comes from the bootloader, not from PortalOS. It is `bootlogo.bmp` on the internal **boot-resource** partition (`/dev/mmcblk0p1`, FAT); the stock one is the 396×66 TRIMUI logo. **Settings → System → Power-On Logo** switches between *PortalOS* and *Original (Trimui)*; press **A** twice to confirm. The new logo appears at the next power-on.
 
-```sh
-sh /mnt/SDCARD/PortalOS/install_bootlogo.sh /mnt/SDCARD/PortalOS/assets/boot/bootlogo.bmp
-```
+What the switch does (`PortalOS/install_bootlogo.sh install | restore | status`):
+- touches only `bootlogo.bmp` and only on the partition named `boot-resource`
+- copies the stock logo to `PortalOS/backup/bootlogo.stock.bmp` on the SD card before the first change
+- accepts only 24-bit uncompressed BMPs up to 1280×720 (the PortalOS logo is 448×252)
+- writes the new file next to the old one, verifies it, then renames it; if anything is off, nothing is changed
+- logs to `PortalOS/bootlogo.log`
 
-The script verifies the BMP format/dimensions, backs up the original logo automatically, and writes `bootlogo.bmp` safely to the boot partition.
+Keep the backup file: it is what *Original* restores. A logo the bootloader cannot show only leaves the screen black for a moment; the device still boots.
