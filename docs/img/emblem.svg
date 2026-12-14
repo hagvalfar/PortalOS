@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-16 -16 1032 452" width="1032" height="452">
+  <path d="M120,20 H880 Q990,20 995,130 L1000,300 Q1002,410 890,410 Q820,410 780,370 H220 Q180,410 110,410 Q-2,410 0,300 L5,130 Q10,20 120,20 Z" fill="none" stroke="#ffffff" stroke-width="16" />
+  <path d="M150,20 Q160,6 260,6 H330 Q350,6 352,20" fill="none" stroke="#ffffff" stroke-width="11.2"/>
+  <path d="M648,20 Q650,6 670,6 H740 Q840,6 850,20" fill="none" stroke="#ffffff" stroke-width="11.2"/>
+  <rect x="245" y="62" width="510" height="287" rx="14" fill="none" stroke="#ffffff" stroke-width="12.8"/>
+  <path d="M110,112 h30 v30 h30 v30 h-30 v30 h-30 v-30 h-30 v-30 h30 z" fill="none" stroke="#ffffff" stroke-width="11.2" stroke-linejoin="round"/>
+  <circle cx="125" cy="295" r="46" fill="none" stroke="#ffffff" stroke-width="11.2"/>
+  <circle cx="125" cy="295" r="26" fill="none" stroke="#ffffff" stroke-width="8"/>
+  <circle cx="875" cy="110" r="19" fill="none" stroke="#ffffff" stroke-width="11.2"/><circle cx="915" cy="150" r="19" fill="none" stroke="#ffffff" stroke-width="11.2"/><circle cx="875" cy="190" r="19" fill="none" stroke="#ffffff" stroke-width="11.2"/><circle cx="835" cy="150" r="19" fill="none" stroke="#ffffff" stroke-width="11.2"/>
+  <circle cx="875" cy="295" r="46" fill="none" stroke="#ffffff" stroke-width="11.2"/>
+  <circle cx="875" cy="295" r="26" fill="none" stroke="#ffffff" stroke-width="8"/>
+  <rect x="440" y="372" width="40" height="10" rx="5" fill="#ffffff"/>
+  <rect x="520" y="372" width="40" height="10" rx="5" fill="#ffffff"/></svg>

@@ -79,6 +79,8 @@ struct PortalConfig {
   bool show_status_cpu = false;
 
   std::string active_theme = "default";
+  // Bootscreen shown during the coldboot (assets/boot/bootscreens/<id>.png).
+  std::string bootscreen = "emblem";
   std::string custom_wallpaper;
   std::string data_root = "./portal_data";
   std::string assets_root = "./assets";

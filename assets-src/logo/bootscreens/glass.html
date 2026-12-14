@@ -1,0 +1,37 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><style>
+@font-face { font-family: PB; src: url("../../../assets/fonts/PortalSans-Bold.ttf"); }
+@font-face { font-family: PR; src: url("../../../assets/fonts/PortalSans.ttf"); }
+html,body { margin:0; width:1280px; height:720px; overflow:hidden; background:#000; }
+svg { display:block; } text { font-family: PB; } .sub { font-family: PR; letter-spacing: 6px; }
+</style></head><body>
+<svg width="1280" height="720" viewBox="0 0 1280 720" xmlns="http://www.w3.org/2000/svg"><defs>
+  <linearGradient id="sheen" x1="0" x2="1"><stop offset="0" stop-color="#58B4FF" stop-opacity="0"/>
+    <stop offset=".5" stop-color="#fff" stop-opacity=".9"/><stop offset="1" stop-color="#58B4FF" stop-opacity="0"/></linearGradient>
+  <linearGradient id="body" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1d2533"/><stop offset="1" stop-color="#07090d"/></linearGradient>
+  <linearGradient id="scr" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#0b2a55"/><stop offset="1" stop-color="#02060d"/></linearGradient>
+  <linearGradient id="rim" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#58B4FF" stop-opacity=".15"/>
+    <stop offset=".5" stop-color="#9fd3ff" stop-opacity=".8"/><stop offset="1" stop-color="#58B4FF" stop-opacity=".15"/></linearGradient>
+  <radialGradient id="halo" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#3898FF" stop-opacity=".35"/><stop offset="1" stop-color="#3898FF" stop-opacity="0"/></radialGradient>
+  <filter id="glow" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="6" result="b"/>
+    <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+</defs>
+
+<ellipse cx="640" cy="360" rx="620" ry="300" fill="url(#halo)"/>
+<g transform="translate(140,150)">
+  <path d="M120,20 H880 Q990,20 995,130 L1000,300 Q1002,410 890,410 Q820,410 780,370 H220 Q180,410 110,410 Q-2,410 0,300 L5,130 Q10,20 120,20 Z" fill="url(#body)" stroke="url(#rim)" stroke-width="4" />
+  <path d="M150,20 Q160,6 260,6 H330 Q350,6 352,20" fill="none" stroke="#4a6c93" stroke-width="2.8"/>
+  <path d="M648,20 Q650,6 670,6 H740 Q840,6 850,20" fill="none" stroke="#4a6c93" stroke-width="2.8"/>
+  <rect x="245" y="62" width="510" height="287" rx="14" fill="url(#scr)" stroke="#4a6c93" stroke-width="3.2"/>
+  <path d="M110,112 h30 v30 h30 v30 h-30 v30 h-30 v-30 h-30 v-30 h30 z" fill="none" stroke="#4a6c93" stroke-width="2.8" stroke-linejoin="round"/>
+  <circle cx="125" cy="295" r="46" fill="none" stroke="#4a6c93" stroke-width="2.8"/>
+  <circle cx="125" cy="295" r="26" fill="none" stroke="#4a6c93" stroke-width="2"/>
+  <circle cx="875" cy="110" r="19" fill="none" stroke="#4a6c93" stroke-width="2.8"/><circle cx="915" cy="150" r="19" fill="none" stroke="#4a6c93" stroke-width="2.8"/><circle cx="875" cy="190" r="19" fill="none" stroke="#4a6c93" stroke-width="2.8"/><circle cx="835" cy="150" r="19" fill="none" stroke="#4a6c93" stroke-width="2.8"/>
+  <circle cx="875" cy="295" r="46" fill="none" stroke="#4a6c93" stroke-width="2.8"/>
+  <circle cx="875" cy="295" r="26" fill="none" stroke="#4a6c93" stroke-width="2"/>
+  <rect x="440" y="372" width="40" height="10" rx="5" fill="#4a6c93"/>
+  <rect x="520" y="372" width="40" height="10" rx="5" fill="#4a6c93"/></g>
+<path d="M385,330 C520,280 640,380 895,300" fill="none" stroke="#9fd3ff" stroke-opacity=".35" stroke-width="3"/>
+<path d="M385,345 C530,300 650,395 895,318" fill="none" stroke="#9fd3ff" stroke-opacity=".18" stroke-width="2"/>
+<text x="640" y="370" font-size="64" fill="#fff" text-anchor="middle" filter="url(#glow)">PortalOS</text>
+<text class="sub" x="640" y="610" font-size="17" fill="#9EC8F0" text-anchor="middle">TRIMUI SMART PRO S  •  PORTABLE SYSTEM</text>
+</svg></body></html>

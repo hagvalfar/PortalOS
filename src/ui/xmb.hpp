@@ -39,6 +39,7 @@ enum class AppScreen {
   PhotoViewer,
   MusicPlayer,
   ThemeStoreView,
+  BootscreenStoreView,
   AppStoreView,
   SettingsPageView,
   WifiSettingsView,
@@ -114,6 +115,10 @@ class XmbApp {
   std::vector<ThemeSpec> installed_themes_;
   std::vector<ThemeSpec> store_catalog_;
   int store_cursor_ = 0;
+
+  // Bootscreens: assets/boot/bootscreens/<id>.png, shown during the coldboot.
+  std::vector<std::string> bootscreen_ids_;
+  int bootscreen_cursor_ = 0;
 
   std::vector<AppEntry> app_catalog_;
   std::vector<AppEntry> installed_apps_;
@@ -248,6 +253,8 @@ class XmbApp {
   void apply_active_theme();
   void init_setup_wizard();
   void show_toast(const std::string& msg);
+  std::string bootscreen_name(const std::string& id) const;
+  std::string bootscreen_desc(const std::string& id) const;
   void draw_bottom_bar(Renderer& r, const std::string& ok_label, const std::string& back_label,
                        const std::string& tri_label, const std::string& right_label);
   void render_home_confirm(Renderer& r);

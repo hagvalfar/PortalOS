@@ -154,15 +154,45 @@ const SettingsEntryInfo* find_settings_entry(SettingsEntry id) {
   return nullptr;
 }
 
-const std::array<const char*, 2> kStoreKeys = {{
+const std::array<const char*, 3> kStoreKeys = {{
     "store.themes",
     "store.apps",
+    "store.boot",
 }};
 
-const std::array<const char*, 2> kStoreSubKeys = {{
+const std::array<const char*, 3> kStoreSubKeys = {{
     "store.themes_sub",
     "store.apps_sub",
+    "store.boot_sub",
 }};
+
+// Bootscreens bundled in assets/boot/bootscreens (see scripts/gen-logo.py).
+// Names come from i18n ("boot.<id>", "boot.<id>_d"); unknown ids found on
+// disk are listed with their file name.
+const std::array<const char*, 5> kBundledBootscreens = {{
+    "emblem", "silhouette", "glass", "wave", "classic",
+}};
+
+std::vector<std::string> discover_bootscreens(const std::string& assets_root) {
+  namespace fs = std::filesystem;
+  std::vector<std::string> ids;
+  const fs::path dir = fs::path(assets_root) / "boot" / "bootscreens";
+  std::error_code ec;
+  for (const char* id : kBundledBootscreens) {
+    if (fs::exists(dir / (std::string(id) + ".png"), ec)) ids.emplace_back(id);
+  }
+  std::vector<std::string> extra;
+  for (const auto& e : fs::directory_iterator(dir, ec)) {
+    const std::string stem = e.path().stem().string();
+    if (e.path().extension() != ".png" || stem.size() >= 6 && stem.compare(stem.size() - 6, 6, "_thumb") == 0) {
+      continue;
+    }
+    if (std::find(ids.begin(), ids.end(), stem) == ids.end()) extra.push_back(stem);
+  }
+  std::sort(extra.begin(), extra.end());
+  ids.insert(ids.end(), extra.begin(), extra.end());
+  return ids;
+}
 
 // Layout after xmb-menu-es-de (16:9, scaled to 1280x720): category icons and
 // the item column share a vertical axis at x = 288, a hairline runs at
@@ -531,6 +561,18 @@ void XmbApp::render_wifi_osk(Renderer& r, float top_y) const {
               grid_y + 4 * (key_h + gap) + 10.0f, 16, {0.80f, 0.80f, 0.80f, 0.86f});
 }
 
+std::string XmbApp::bootscreen_name(const std::string& id) const {
+  const std::string key = "boot." + id;
+  const char* t = tr(cfg_.language, key.c_str());
+  return key == t ? id : std::string(t);
+}
+
+std::string XmbApp::bootscreen_desc(const std::string& id) const {
+  const std::string key = "boot." + id + "_d";
+  const char* t = tr(cfg_.language, key.c_str());
+  return key == t ? std::string() : std::string(t);
+}
+
 void XmbApp::show_toast(const std::string& msg) {
   toast_msg_ = msg;
   toast_timer_ = 2.8f;
@@ -815,7 +857,7 @@ std::string XmbApp::item_icon_path(XmbCategory cat, int idx, bool& is_wide_thumb
       }
       return icons + "sub_app.png";
     case XmbCategory::Store:
-      return icons + ((idx == 0) ? "sub_theme_store.png" : "sub_app_store.png");
+      return icons + ((idx == 1) ? "sub_app_store.png" : "sub_theme_store.png");
     default:
       return {};
   }
@@ -1387,6 +1429,26 @@ XmbUpdateResult XmbApp::update(float dt, const InputState& input) {
     return res;
   }
 
+  if (screen_ == AppScreen::BootscreenStoreView) {
+    if (input.is_pressed(Action::Cancel)) {
+      screen_ = AppScreen::MainXmb;
+      return res;
+    }
+    const int n = static_cast<int>(bootscreen_ids_.size());
+    if (n > 0) {
+      if (input.is_pressed(Action::Up)) bootscreen_cursor_ = (bootscreen_cursor_ - 1 + n) % n;
+      if (input.is_pressed(Action::Down)) bootscreen_cursor_ = (bootscreen_cursor_ + 1) % n;
+      if (input.is_pressed(Action::Confirm)) {
+        const std::string& id = bootscreen_ids_[bootscreen_cursor_];
+        cfg_.bootscreen = id;
+        save_config(config_path_, cfg_);
+        play_sfx(sfx_select_);
+        show_toast(std::string(tr(cfg_.language, "toast.boot_ok")) + bootscreen_name(id));
+      }
+    }
+    return res;
+  }
+
   if (screen_ == AppScreen::AppStoreView) {
     if (input.is_pressed(Action::Cancel)) {
       screen_ = AppScreen::MainXmb;
@@ -1688,6 +1750,13 @@ XmbUpdateResult XmbApp::update(float dt, const InputState& input) {
                                                     cfg_.theme_store_url, false);
           store_cursor_ = 0;
           screen_ = AppScreen::ThemeStoreView;
+        } else if (idx == 2) {
+          bootscreen_ids_ = discover_bootscreens(cfg_.assets_root);
+          bootscreen_cursor_ = 0;
+          for (std::size_t i = 0; i < bootscreen_ids_.size(); ++i) {
+            if (bootscreen_ids_[i] == cfg_.bootscreen) bootscreen_cursor_ = static_cast<int>(i);
+          }
+          screen_ = AppScreen::BootscreenStoreView;
         } else {
           app_catalog_ = load_app_store_catalog(cfg_.data_root, cfg_.assets_root,
                                                 cfg_.app_store_url, false);
@@ -2209,6 +2278,13 @@ void XmbApp::render_active_screen(Renderer& r) {
                                ? std::clamp(1.0f - (state_timer_ - 2.35f) / 0.65f, 0.0f, 1.0f)
                                : 1.0f;
     const float logo_alpha = fade_in * fade_out;
+    // The chosen bootscreen (Store > Bootscreens) fades in over the waves.
+    const GLuint boot = r.load_image_texture(cfg_.assets_root + "/boot/bootscreens/" + cfg_.bootscreen + ".png");
+    if (boot) {
+      r.draw_texture(boot, 0.0f, 0.0f, static_cast<float>(Renderer::kWidth),
+                     static_cast<float>(Renderer::kHeight), logo_alpha);
+      return;
+    }
     r.draw_text("PortalOS", Renderer::kWidth * 0.5f, 304.0f, 66,
                 {1.0f, 1.0f, 1.0f, logo_alpha}, true);
     r.draw_text("PORTABLE SYSTEM  •  TRIMUI SMART PRO S", Renderer::kWidth * 0.5f, 388.0f, 17,
@@ -2314,9 +2390,18 @@ void XmbApp::render_active_screen(Renderer& r) {
       draw_ui_button(r, Renderer::kWidth * 0.5f, 560.0f, 240.0f, 46.0f,
                      tr(cfg_.language, "common.next"), setup_cursor_ == 6);
     } else if (setup_step_ == 4) {
-      for (size_t i = 0; i < store_catalog_.size(); ++i) {
-        const float ry = 196.0f + static_cast<float>(i) * 92.0f;
-        const bool sel = (static_cast<int>(i) == setup_cursor_);
+      // Five rows fit in the panel; scroll so the cursor stays visible.
+      const int total = static_cast<int>(store_catalog_.size());
+      constexpr int kVisible = 5;
+      const int first = std::clamp(setup_cursor_ - kVisible + 1, 0, std::max(0, total - kVisible));
+      const int last = std::min(total, first + kVisible);
+      if (total > kVisible) {
+        r.draw_text(std::to_string(setup_cursor_ + 1) + " / " + std::to_string(total), 1120.0f, 134.0f,
+                    18, {0.80f, 0.80f, 0.80f, 0.95f}, false, true);
+      }
+      for (int i = first; i < last; ++i) {
+        const float ry = 184.0f + static_cast<float>(i - first) * 88.0f;
+        const bool sel = (i == setup_cursor_);
         if (sel) {
           r.draw_rounded_rect(160.0f, ry - 6.0f, 960.0f, 78.0f, style::kRadius, style::kFocus);
         }
@@ -2683,6 +2768,45 @@ void XmbApp::render_active_screen(Renderer& r) {
     }
     draw_bottom_bar(r, tr(cfg_.language, "help.confirm"), tr(cfg_.language, "help.back"),
                     tr(cfg_.language, "help.options"), tr(cfg_.language, "help.sub_right"));
+    return;
+  }
+
+  if (screen_ == AppScreen::BootscreenStoreView) {
+    r.draw_rounded_rect(110.0f, 86.0f, 1060.0f, 560.0f, style::kRadius, style::kSurface);
+    r.draw_text(tr(cfg_.language, "bstore.title"), 150.0f, 114.0f, 28, {1.0f, 1.0f, 1.0f, 1.0f});
+    r.draw_text(tr(cfg_.language, "bstore.hint"), 150.0f, 152.0f, 17, {0.80f, 0.80f, 0.80f, 0.9f});
+    const int total = static_cast<int>(bootscreen_ids_.size());
+    constexpr int kMaxVisible = 4;
+    const int win_start =
+        std::clamp(bootscreen_cursor_ - kMaxVisible + 1, 0, std::max(0, total - kMaxVisible));
+    const int win_end = std::min(total, win_start + kMaxVisible);
+    if (total > kMaxVisible) {
+      r.draw_text(std::to_string(bootscreen_cursor_ + 1) + " / " + std::to_string(total), 1130.0f,
+                  114.0f, 17, {0.80f, 0.80f, 0.80f, 0.9f}, false, true);
+    }
+    const std::string dir = cfg_.assets_root + "/boot/bootscreens/";
+    for (int i = win_start; i < win_end; ++i) {
+      const float ry = 200.0f + static_cast<float>(i - win_start) * 94.0f;
+      if (i == bootscreen_cursor_) {
+        r.draw_rounded_rect(142.0f, ry - 6.0f, 996.0f, 82.0f, style::kRadius, style::kFocus);
+      }
+      const std::string& id = bootscreen_ids_[i];
+      GLuint thumb = r.load_image_texture(dir + id + "_thumb.png");
+      if (!thumb) thumb = r.load_image_texture(dir + id + ".png");
+      if (thumb) {
+        r.draw_texture(thumb, 160.0f, ry, 124.0f, 70.0f);
+      } else {
+        r.draw_rounded_rect(160.0f, ry, 124.0f, 70.0f, 6.0f, {0.0f, 0.0f, 0.0f, 1.0f});
+      }
+      const std::string status = (id == cfg_.bootscreen)
+                                     ? (std::string("  [") + tr(cfg_.language, "common.active") + "]")
+                                     : "";
+      r.draw_text(bootscreen_name(id) + status, 304.0f, ry + 6.0f, 22, {1.0f, 1.0f, 1.0f, 1.0f});
+      r.draw_text(fit_text(r, bootscreen_desc(id), 17, 820.0f), 304.0f, ry + 38.0f, 17,
+                  {0.82f, 0.90f, 0.98f, 0.85f});
+    }
+    draw_bottom_bar(r, tr(cfg_.language, "help.confirm"), tr(cfg_.language, "help.back"), "",
+                    tr(cfg_.language, "help.sub_right"));
     return;
   }
 
