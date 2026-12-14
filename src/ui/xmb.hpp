@@ -129,6 +129,10 @@ class XmbApp {
   void open_settings_page(SettingsEntry page);
   void open_system_info();
   void toggle_usb_mtp();
+  void apply_timezone();
+  void sync_time_now();
+  bool clock_utc_ = false;
+  float clock_check_ = 0.0f;
   void poll_usb_mtp(float dt);
   bool mtp_busy_ = false;
   bool mtp_stopping_ = false;

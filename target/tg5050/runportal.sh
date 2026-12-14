@@ -152,7 +152,23 @@ apply_pending_ota() {
   fi
 }
 
+# Time zone and clock sync (see time_sync.sh). Until the clock was synced
+# once it still holds the stock firmware's local time, so no zone is applied.
+setup_time() {
+  TZ_NAME="$(sed -n 's/^timezone=//p' "${PORTAL_DIR}/portal.conf" 2>/dev/null | head -n 1)"
+  [ -n "${TZ_NAME}" ] || TZ_NAME="Europe/Berlin"
+  if [ -f /mnt/UDISK/portal_clock_utc ] && [ -f "/usr/share/zoneinfo/${TZ_NAME}" ]; then
+    ln -sf "/usr/share/zoneinfo/${TZ_NAME}" /tmp/localtime 2>/dev/null || true
+    export TZ=":/usr/share/zoneinfo/${TZ_NAME}"
+  fi
+  if [ -f "${PORTAL_DIR}/time_sync.sh" ]; then
+    cp "${PORTAL_DIR}/time_sync.sh" /tmp/portal_time_sync.sh
+    (cd /tmp && sh /tmp/portal_time_sync.sh loop </dev/null >/dev/null 2>&1 &)
+  fi
+}
+
 setup_wifi
+setup_time
 apply_pending_ota || true
 
 EXTRA_ARGS=""

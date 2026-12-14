@@ -195,6 +195,7 @@ bool load_config(const std::string& path, PortalConfig& out) {
     } else if (key == "show_battery_percent") {
       out.show_battery_percent = parse_bool(val, out.show_battery_percent);
     } else if (key == "clock_12h") out.clock_12h = parse_bool(val, out.clock_12h);
+    else if (key == "timezone" && !val.empty()) out.timezone = val;
     else if (key == "show_status_cpu") out.show_status_cpu = parse_bool(val, out.show_status_cpu);
     else if (key == "active_theme") out.active_theme = val;
     else if (key == "custom_wallpaper") out.custom_wallpaper = val;
@@ -238,6 +239,7 @@ bool save_config(const std::string& path, const PortalConfig& cfg) {
   out << "auto_scrape_boxart=" << (cfg.auto_scrape_boxart ? "true" : "false") << "\n";
   out << "show_battery_percent=" << (cfg.show_battery_percent ? "true" : "false") << "\n";
   out << "clock_12h=" << (cfg.clock_12h ? "true" : "false") << "\n";
+  out << "timezone=" << cfg.timezone << "\n";
   out << "show_status_cpu=" << (cfg.show_status_cpu ? "true" : "false") << "\n";
   out << "active_theme=" << cfg.active_theme << "\n";
   out << "custom_wallpaper=" << cfg.custom_wallpaper << "\n";

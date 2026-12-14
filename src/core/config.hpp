@@ -75,6 +75,7 @@ struct PortalConfig {
   bool auto_scrape_boxart = true;
   bool show_battery_percent = true;
   bool clock_12h = false;
+  std::string timezone = "Europe/Berlin";  // IANA name, used once the clock was synced
   bool show_status_cpu = false;
 
   std::string active_theme = "default";

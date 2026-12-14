@@ -9,6 +9,7 @@
 #endif
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
@@ -259,6 +260,7 @@ void XmbApp::init() {
 #endif
   apply_active_theme();
   apply_rgb_leds(cfg_, current_theme_);
+  apply_timezone();
   if (!cfg_.setup_completed) {
     reload_libraries();
     init_setup_wizard();
@@ -566,6 +568,71 @@ void XmbApp::stop_music() {
   music_paused_ = false;
 }
 
+// ---- Clock / time zone ----------------------------------------------------
+// The stock firmware keeps local time in the system clock. time_sync.sh sets
+// real UTC via NTP and leaves /mnt/UDISK/portal_clock_utc; only from then on
+// is the configured zone applied, so an unsynced clock is shown unchanged.
+namespace {
+struct TimeZoneChoice {
+  const char* id;
+  const char* label;
+};
+constexpr std::array<TimeZoneChoice, 24> kTimeZones = {{
+    {"Europe/Berlin", "Berlin / Wien / Zürich"},
+    {"Europe/London", "London / Lisboa"},
+    {"Europe/Paris", "Paris / Madrid / Roma"},
+    {"Europe/Amsterdam", "Amsterdam / Brussels"},
+    {"Europe/Warsaw", "Warszawa / Praha"},
+    {"Europe/Stockholm", "Stockholm / Oslo"},
+    {"Europe/Helsinki", "Helsinki / Athens"},
+    {"Europe/Istanbul", "Istanbul"},
+    {"Europe/Moscow", "Moscow"},
+    {"Asia/Dubai", "Dubai"},
+    {"Asia/Kolkata", "India"},
+    {"Asia/Bangkok", "Bangkok / Jakarta"},
+    {"Asia/Shanghai", "China / Singapore"},
+    {"Asia/Tokyo", "Tokyo / Seoul"},
+    {"Australia/Sydney", "Sydney / Melbourne"},
+    {"Pacific/Auckland", "Auckland"},
+    {"America/Sao_Paulo", "São Paulo"},
+    {"America/New_York", "New York / Toronto"},
+    {"America/Chicago", "Chicago / Mexico City"},
+    {"America/Denver", "Denver"},
+    {"America/Los_Angeles", "Los Angeles / Vancouver"},
+    {"America/Anchorage", "Anchorage"},
+    {"Pacific/Honolulu", "Honolulu"},
+    {"UTC", "UTC"},
+}};
+
+int timezone_index(const std::string& id) {
+  for (std::size_t i = 0; i < kTimeZones.size(); ++i) {
+    if (id == kTimeZones[i].id) return static_cast<int>(i);
+  }
+  return 0;
+}
+
+bool clock_is_utc() { return std::filesystem::exists("/mnt/UDISK/portal_clock_utc"); }
+}  // namespace
+
+void XmbApp::apply_timezone() {
+  clock_utc_ = clock_is_utc();
+  if (clock_utc_) {
+    const std::string tz = ":/usr/share/zoneinfo/" + cfg_.timezone;
+    setenv("TZ", tz.c_str(), 1);
+  } else {
+    setenv("TZ", "UTC0", 1);
+  }
+  tzset();
+}
+
+void XmbApp::sync_time_now() {
+  const std::string script = cfg_.data_root + "/PortalOS/time_sync.sh";
+  if (!std::filesystem::exists(script)) return;
+  const std::string cmd =
+      "(cd /tmp && sh " + shell_quote(script) + " once) </dev/null >/dev/null 2>&1 &";
+  if (std::system(cmd.c_str()) == 0) show_toast(tr(cfg_.language, "toast.time_sync"));
+}
+
 static bool usb_mtp_active() { return std::filesystem::exists("/tmp/portal_mtp_active"); }
 
 // Starts or stops the MTP gadget (target/tg5050/usb_mtp.sh) in the
@@ -767,6 +834,12 @@ XmbUpdateResult XmbApp::update(float dt, const InputState& input) {
   }
   poll_volume_indicator(dt);
   poll_usb_mtp(dt);
+  // Switch to the time zone as soon as the first NTP sync has happened.
+  clock_check_ -= dt;
+  if (clock_check_ <= 0.0f) {
+    clock_check_ = 2.0f;
+    if (!clock_utc_ && clock_is_utc()) apply_timezone();
+  }
   if (input.quit_requested) {
     res.should_quit = true;
     return res;
@@ -1746,6 +1819,16 @@ std::vector<SettingRow> XmbApp::build_settings_rows(SettingsEntry page) {
       rows.push_back({t("cfw.skip_game"), yes_no(cfg_.skip_gameboot), toggle(cfg_.skip_gameboot), {}});
       rows.push_back({t("status.clock"), t(cfg_.clock_12h ? "status.clock_12" : "status.clock_24"),
                       toggle(cfg_.clock_12h), {}});
+      rows.push_back({t("set.timezone"), kTimeZones[timezone_index(cfg_.timezone)].label,
+                      [this](int dir) {
+                        const int n = static_cast<int>(kTimeZones.size());
+                        const int i = (timezone_index(cfg_.timezone) + dir + n) % n;
+                        cfg_.timezone = kTimeZones[i].id;
+                        config_dirty_ = true;
+                        apply_timezone();
+                      },
+                      {}});
+      rows.push_back({t("set.time_sync"), "", {}, [this] { sync_time_now(); }});
       rows.push_back({t("status.battery"), on_off(cfg_.show_battery_percent),
                       toggle(cfg_.show_battery_percent), {}});
       rows.push_back({t("status.cpu"), on_off(cfg_.show_status_cpu), toggle(cfg_.show_status_cpu), {}});
