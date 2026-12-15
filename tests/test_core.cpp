@@ -564,6 +564,27 @@ void test_robustness_helpers(const fs::path& tmp) {
   assert(none_marker);
 }
 
+void test_ports(const fs::path& tmp) {
+  const fs::path ports = tmp / "proot" / "Data" / "ports";
+  fs::create_directories(ports / "celeste");
+  { std::ofstream(ports / "Celeste.sh") << "#!/bin/bash\n"; }
+  { std::ofstream(ports / "Zork.sh") << "#!/bin/bash\n"; }
+  { std::ofstream(ports / "celeste" / "cover.png") << "png"; }
+  {
+    std::ofstream(ports / "celeste" / "gameinfo.xml")
+        << "<?xml version=\"1.0\"?>\n<gameList>\n  <game>\n    <path>./Celeste.sh</path>\n"
+           "    <name>Celeste &amp; Friends</name>\n    <image>./celeste/cover.png</image>\n  </game>\n"
+           "  <game><path>../../evil.sh</path><name>x</name></game>\n</gameList>\n";
+  }
+  const auto list = portal::scan_ports((tmp / "proot").string());
+  assert(list.size() == 2);
+  assert(list[0].title == "Celeste & Friends");
+  assert(list[0].format == "Port");
+  assert(list[0].icon_path == (ports / "celeste" / "cover.png").string());
+  assert(list[1].title == "Zork" && list[1].icon_path.empty());
+  assert(portal::scan_ports((tmp / "nothing").string()).empty());
+}
+
 int main() {
   const fs::path tmp = fs::temp_directory_path() / "portalos_core_tests";
   std::error_code ec;
@@ -580,6 +601,7 @@ int main() {
   test_app_manifest();
   test_app_install_and_services(tmp);
   test_robustness_helpers(tmp);
+  test_ports(tmp);
 
   fs::remove_all(tmp, ec);
   std::cout << "[PortalOS] All core tests passed!\n";

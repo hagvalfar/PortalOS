@@ -29,6 +29,8 @@ Download both editions from **[GitHub Releases](https://github.com/hagvalfar/Por
 
 ## What's New
 
+**v0.45.5:** PortMaster in the App Store; installed ports start from the Game list.
+
 **v0.45.4:** new apps Moonlight, Pocket Controller and PICO-8; apps can show a message when they return.
 
 **v0.45.3:** much faster scan of large music folders.

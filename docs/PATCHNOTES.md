@@ -1,5 +1,11 @@
 # PortalOS Patch Notes
 
+## v0.45.5 (PortMaster)
+
+- **PortMaster in the App Store.** It installs the official TrimUI edition of PortMaster to `/Apps/PortMaster` on first start and adds the files it expects from the TrimUI firmware (`/System/etc/ex_config`). Install ports there as usual; PortMaster keeps itself up to date.
+- **Ports in the Game list:** installed ports (`/Data/ports`) appear after the PSP games, with name and picture from the port. Confirm starts them; PortalOS unloads itself while a port runs and comes back afterwards. Output goes to `PortalOS/logs/ports.log`.
+- *My Apps* no longer lists the PortMaster folder in `/Apps` as an old app.
+
 ## v0.45.4 (New Apps)
 
 - **Three new apps in the App Store:**

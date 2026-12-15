@@ -349,6 +349,87 @@ std::unordered_map<std::string, IndexedGame> load_game_index(const std::filesyst
 
 }  // namespace
 
+namespace {
+
+// Text of the first <tag>...</tag> in [from, to), trimmed; empty if none.
+std::string xml_child(const std::string& xml, std::size_t from, std::size_t to, const std::string& tag) {
+  const std::string open = "<" + tag + ">", close = "</" + tag + ">";
+  const auto a = xml.find(open, from);
+  if (a == std::string::npos || a >= to) return {};
+  const auto b = xml.find(close, a);
+  if (b == std::string::npos || b > to) return {};
+  std::string v = xml.substr(a + open.size(), b - a - open.size());
+  const auto first = v.find_first_not_of(" \t\r\n");
+  const auto last = v.find_last_not_of(" \t\r\n");
+  if (first == std::string::npos) return {};
+  v = v.substr(first, last - first + 1);
+  // The few entities gameinfo files use.
+  const std::pair<const char*, const char*> ents[] = {
+      {"&amp;", "&"}, {"&apos;", "'"}, {"&quot;", "\""}, {"&lt;", "<"}, {"&gt;", ">"}};
+  for (const auto& [from_s, to_s] : ents) {
+    for (std::size_t p = v.find(from_s); p != std::string::npos; p = v.find(from_s, p + 1)) {
+      v.replace(p, std::strlen(from_s), to_s);
+    }
+  }
+  return v;
+}
+
+std::string strip_dot_slash(std::string s) {
+  if (s.rfind("./", 0) == 0) s.erase(0, 2);
+  return s;
+}
+
+}  // namespace
+
+std::vector<PspGameEntry> scan_ports(const std::string& data_root) {
+  namespace fs = std::filesystem;
+  std::vector<PspGameEntry> ports;
+  const fs::path dir = fs::path(data_root) / "Data" / "ports";
+  std::error_code ec;
+  if (!fs::is_directory(dir, ec)) return ports;
+
+  // script file name -> (title, image path)
+  std::unordered_map<std::string, std::pair<std::string, std::string>> info;
+  std::vector<fs::path> scripts;
+  for (fs::directory_iterator it(dir, ec), end; it != end; it.increment(ec)) {
+    const fs::path p = it->path();
+    std::error_code tec;
+    if (it->is_directory(tec)) {
+      std::ifstream in(p / "gameinfo.xml", std::ios::binary);
+      if (!in.is_open()) continue;
+      std::stringstream ss;
+      ss << in.rdbuf();
+      const std::string xml = ss.str();
+      for (std::size_t g = xml.find("<game>"); g != std::string::npos; g = xml.find("<game>", g + 1)) {
+        const std::size_t ge = xml.find("</game>", g);
+        if (ge == std::string::npos) break;
+        const std::string script = strip_dot_slash(xml_child(xml, g, ge, "path"));
+        if (script.empty() || script.find('/') != std::string::npos) continue;
+        std::string image = strip_dot_slash(xml_child(xml, g, ge, "image"));
+        if (!image.empty() && (image.find("..") != std::string::npos || !path_exists(dir / image))) image.clear();
+        info[script] = {xml_child(xml, g, ge, "name"), image.empty() ? "" : (dir / image).string()};
+      }
+    } else if (p.extension() == ".sh" && it->is_regular_file(tec)) {
+      scripts.push_back(p);
+    }
+  }
+  for (const auto& script : scripts) {
+    PspGameEntry e;
+    e.path = script.string();
+    e.format = "Port";
+    e.title = script.stem().string();
+    if (auto it = info.find(script.filename().string()); it != info.end()) {
+      if (!it->second.first.empty()) e.title = it->second.first;
+      e.icon_path = it->second.second;
+    }
+    ports.push_back(std::move(e));
+  }
+  std::sort(ports.begin(), ports.end(), [](const PspGameEntry& a, const PspGameEntry& b) {
+    return a.title < b.title;
+  });
+  return ports;
+}
+
 std::vector<PspGameEntry> scan_psp_games(const std::string& data_root) {
   namespace fs = std::filesystem;
   std::vector<PspGameEntry> games;

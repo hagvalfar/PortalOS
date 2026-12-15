@@ -19,7 +19,7 @@ PortalOS has its own app catalog and package format. Apps come in two kinds:
 3. Select an app and press **Confirm**. It downloads in the background, its checksum is verified, and it appears in **My Apps** when done.
 4. An installed app with a newer version in the catalog shows **Update vX.Y**. Confirm installs the update; the app's data is kept.
 
-Apps marked *Coming soon* are listed but have no package yet (PortMaster and Cheat Downloader: both need parts of NextUI or the TrimUI launcher that the stock firmware does not have).
+Apps marked *Coming soon* are listed but have no package yet (Cheat Downloader needs NextUI libraries the stock firmware does not have).
 
 If an app cannot start, for example because files are missing, it can leave a short message that PortalOS shows when you return to *My Apps*.
 
@@ -36,9 +36,25 @@ If an app cannot start, for example because files are missing, it can leave a sh
 | Grout (RomM), itch.io, Audiobookshelf, RetroArch | app | — |
 | Moonlight | app | starts the Moonlight client built into the TrimUI firmware |
 | Pocket Controller | app | handheld as a USB gamepad for a PC; quit with SELECT + START (stops USB file transfer while it runs) |
+| PortMaster | app | installs ports (Stardew Valley, Celeste, …); see *PortMaster* below |
 | PICO-8 | app | needs your own PICO-8: `pico8_64` and `pico8.dat` (Raspberry Pi version from lexaloffle.com) in `/Bios/PICO`; carts in `/Roms/PICO8`; quit via START → *shutdown pico-8* |
 
 The services log in with user **`portal`** (SSH: **`root`**) and a password that is generated on first start. *My Apps* shows it next to the address while the service runs; it is stored in `PortalOS/appdata/<id>/password`. Write your own password into that file and restart the service to change it. Audiobookshelf downloads the app from its author on the first start (Wi-Fi needed once).
+
+### PortMaster
+
+PortMaster comes in its official **TrimUI edition**, which needs fixed places on the SD card:
+
+| Path | Content |
+|---|---|
+| `/Apps/PortMaster` | PortMaster itself, unpacked on the first start (it updates itself; *My Apps* shows it as the PortMaster app) |
+| `/Data/ports` | installed ports: one folder and one `.sh` launch script each |
+| `/Roms/PORTS`, `/Ports` | copies of the launch scripts PortMaster makes for the TrimUI launcher |
+| `/System/etc/ex_config`, `/System/resources` | small files from the TrimUI firmware layout that PortMaster reads, created by PortalOS |
+
+Installed ports appear in **Game** after the PSP games. Confirm starts a port; most quit with **SELECT + START**. Their output goes to `PortalOS/logs/ports.log`, PortMaster's own log to `/Apps/PortMaster/PortMaster/log.txt`. The Smart Pro S is not on PortMaster's official device list; PortMaster treats it as a TrimUI Smart Pro (same screen, same glibc), so most ports for that device work, but not all are tested.
+
+Uninstalling the PortMaster app keeps `/Apps/PortMaster` and your ports; delete those folders over USB to remove them completely.
 
 ## 2. My Apps
 

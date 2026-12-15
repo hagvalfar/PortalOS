@@ -3,6 +3,33 @@
   "apps": [
     {
       "schema": 1,
+      "id": "portmaster",
+      "version": "2026.12.14",
+      "type": "app",
+      "name": {
+        "en": "PortMaster",
+        "de": "PortMaster"
+      },
+      "description": {
+        "en": "Install native Linux ports (Stardew Valley, Celeste, Balatro & more). Installed ports appear under Game.",
+        "de": "Native Linux-Ports installieren (Stardew Valley, Celeste, Balatro & mehr). Installierte Ports erscheinen unter Spiel."
+      },
+      "author": "PortsMaster Team, set up by PortalOS",
+      "category": "Games",
+      "homepage": "https://portmaster.games",
+      "min_portalos": "0.45.5",
+      "launch": "launch.sh",
+      "license": "MIT (PortMaster GUI); ports have their own licenses",
+      "download": {
+        "url": "https://github.com/hagvalfar/PortalOS-Apps/releases/download/portmaster-v2026.12.14/portmaster-2026.12.14.zip",
+        "sha256": "58faf095aeca474eeeb111bcdad62dbbf11ec48fbfa8667cab1a5a82c61b60a3",
+        "size": 24100677
+      },
+      "icon_url": "https://github.com/hagvalfar/PortalOS-Apps/releases/download/portmaster-v2026.12.14/icon-portmaster.png",
+      "featured": true
+    },
+    {
+      "schema": 1,
       "id": "retroarch",
       "version": "1.0.0",
       "type": "app",
@@ -90,24 +117,6 @@
         "size": 1911343
       },
       "icon_url": "https://github.com/hagvalfar/PortalOS-Apps/releases/download/dufs-v0.47.0/icon-dufs.png",
-      "featured": true
-    },
-    {
-      "schema": 1,
-      "id": "portmaster",
-      "version": "0.0.0",
-      "type": "app",
-      "name": {
-        "en": "PortMaster",
-        "de": "PortMaster"
-      },
-      "description": {
-        "en": "Install native Linux ports (Stardew Valley, Celeste, Balatro & more).",
-        "de": "Native Linux-Ports installieren (Stardew Valley, Celeste, Balatro & mehr)."
-      },
-      "author": "PortsMaster Team",
-      "category": "Games",
-      "homepage": "https://portmaster.games",
       "featured": true
     },
     {

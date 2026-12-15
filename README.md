@@ -13,7 +13,7 @@
 
 Designed to turn the Trimui Smart Pro S into a sleek, dedicated modern PSP & media handheld, PortalOS replaces the stock interface while keeping the official `TG5050` Linux kernel and hardware drivers (Mali-G57 Vulkan, Wi-Fi 6, Bluetooth 5.4, active cooling fan, and RGB joystick rings).
 
-🌐 **[Website](https://hagvalfar.github.io/PortalOS/)** · 📖 **[Full Documentation & Guides in the PortalOS Wiki](https://github.com/hagvalfar/PortalOS/wiki)** · 📦 **[Download Latest Release (`v0.45.4`)](https://github.com/hagvalfar/PortalOS/releases)** · 📝 **[Patch Notes](docs/PATCHNOTES.md)**
+🌐 **[Website](https://hagvalfar.github.io/PortalOS/)** · 📖 **[Full Documentation & Guides in the PortalOS Wiki](https://github.com/hagvalfar/PortalOS/wiki)** · 📦 **[Download Latest Release (`v0.45.5`)](https://github.com/hagvalfar/PortalOS/releases)** · 📝 **[Patch Notes](docs/PATCHNOTES.md)**
 
 ---
 
@@ -157,7 +157,8 @@ PortalOS builds on top of and draws inspiration or packages from these awesome o
   - [rommapp/grout](https://github.com/rommapp/grout) (RomM client), [carroarmato0/NextUI-Itchio-Pak](https://github.com/carroarmato0/NextUI-Itchio-Pak) (itch.io) and [ExpandedPlum/ABS-NextUi](https://github.com/ExpandedPlum/ABS-NextUi) (Audiobookshelf, downloaded from its author on first start)
   - [josegonzalez](https://github.com/josegonzalez)'s MinUI paks and the [NextUI Pak Store](https://nextui.loveretro.games/pak-store/) — the apps of the first App Store and the inspiration for it
   - [fnune/pocket-controller](https://github.com/fnune/pocket-controller) (Pocket Controller, AGPL-3.0), Moonlight (launcher for the client in the TrimUI firmware, idea from [josegonzalez/trimui-brick-moonlight-pak](https://github.com/josegonzalez/trimui-brick-moonlight-pak)), PICO-8 launcher with settings from [josegonzalez/minui-pico-8-pak](https://github.com/josegonzalez/minui-pico-8-pak)
-  - Planned: [PortMaster](https://github.com/PortsMaster/PortMaster-GUI), [Another Cheat Downloader](https://github.com/ExpandedPlum/another-nextui-cheat-downloader)
+  - [PortsMaster/PortMaster-GUI](https://github.com/PortsMaster/PortMaster-GUI) (PortMaster, TrimUI edition, MIT; ports keep their own licenses)
+  - Planned: [Another Cheat Downloader](https://github.com/ExpandedPlum/another-nextui-cheat-downloader)
 
 ---
 

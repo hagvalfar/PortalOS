@@ -356,6 +356,9 @@ std::vector<InstalledApp> discover_installed_apps(const std::string& data_root) 
           name == "KeyMapper" || name.empty() || name[0] == '.') {
         continue;
       }
+      // Installed and started by a package (e.g. PortMaster, which needs
+      // this fixed place): listed as that package, not as an old app.
+      if (fs::exists(entry.path() / ".portalos-managed", ec)) continue;
       std::string script;
       if (fs::exists(entry.path() / "launch.sh", ec)) script = "launch.sh";
       else if (fs::exists(entry.path() / "PortMaster.sh", ec)) script = "PortMaster.sh";

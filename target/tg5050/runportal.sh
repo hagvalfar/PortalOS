@@ -358,6 +358,29 @@ setup_time() {
 
 # Services the user set to start at boot (My Apps -> Options -> Autostart).
 # PortalOS/apps/autostart.list: one "<app id> <start script>" per line.
+# Runs a PortMaster port (launch script in Data/ports, TrimUI layout of the
+# PortMaster package). XDG_DATA_HOME makes the port scripts find PortMaster's
+# control.txt in /Apps/PortMaster/PortMaster without TrimUI's /roms link.
+run_port() {
+  port_script="$1"
+  PM_TOOLS="${SDCARD}/Apps/PortMaster"
+  mkdir -p "${PORTAL_DIR}/logs" "${SDCARD}/Data/home"
+  echo "=== $(date '+%Y-%m-%d %H:%M:%S') ${port_script}" >> "${PORTAL_DIR}/logs/ports.log"
+  if [ ! -f "${PM_TOOLS}/PortMaster/control.txt" ]; then
+    echo "PortMaster is not installed (${PM_TOOLS})" >> "${PORTAL_DIR}/logs/ports.log"
+    printf '%s\n' "PortMaster is not installed." "Install it in the App Store and start it once." > /tmp/portal_app_message
+    return 1
+  fi
+  echo 1 > /tmp/stay_awake
+  ( cd "$(dirname "${port_script}")" &&
+    XDG_DATA_HOME="${PM_TOOLS}" HOME="${SDCARD}/Data/home" LD_LIBRARY_PATH="${SYS_LD_PATH}" \
+      bash "${port_script}" ) </dev/null >> "${PORTAL_DIR}/logs/ports.log" 2>&1
+  echo "=== exit $?" >> "${PORTAL_DIR}/logs/ports.log"
+  rm -f /tmp/stay_awake
+  # Ports may leave gptokeyb behind (it maps buttons to keys for the next app).
+  killall gptokeyb gptokeyb2 2>/dev/null || true
+}
+
 # Stops every running app service (flags of app_runner.sh), so nothing on
 # the card is open when it is unmounted for shutdown or reboot.
 stop_running_services() {
@@ -408,7 +431,10 @@ while true; do
   if [ "${rc}" -eq 42 ] && [ -f "${LAUNCH_FLAG}" ]; then
     GAME_PATH="$(cat "${LAUNCH_FLAG}")"
     rm -f "${LAUNCH_FLAG}"
-    sh "${PORTAL_DIR}/launch_ppsspp.sh" "${GAME_PATH}"
+    case "${GAME_PATH}" in
+      *.sh) run_port "${GAME_PATH}" ;;
+      *) sh "${PORTAL_DIR}/launch_ppsspp.sh" "${GAME_PATH}" ;;
+    esac
     EXTRA_ARGS="--skip-coldboot"
     continue
   fi

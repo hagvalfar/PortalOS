@@ -470,7 +470,7 @@ void XmbApp::start_background_scraper() {
     }
     for (std::size_t i = 0; i < snapshot.size(); ++i) {
       if (scrape_stop_.load()) break;
-      if (!snapshot[i].icon_path.empty()) continue;
+      if (!snapshot[i].icon_path.empty() || snapshot[i].format == "Port") continue;
       if (scrape_psp_boxart(snapshot[i], data_root, false, &scrape_stop_)) {
         std::lock_guard<std::mutex> lock(games_mutex_);
         if (i < games_.size() && games_[i].path == snapshot[i].path) {
@@ -520,6 +520,11 @@ void XmbApp::reload_libraries() {
           std::chrono::duration_cast<std::chrono::milliseconds>(clock::now() - t).count());
     };
     library_games_ = scan_psp_games(root);
+    {
+      auto ports = scan_ports(root);  // PortMaster ports follow the PSP games
+      library_games_.insert(library_games_.end(), std::make_move_iterator(ports.begin()),
+                            std::make_move_iterator(ports.end()));
+    }
     const long long games_ms = ms_since(started);
     const std::size_t n_games = library_games_.size();
     library_games_ready_.store(true);
@@ -1145,6 +1150,7 @@ std::string XmbApp::item_sublabel(XmbCategory cat, int idx) const {
                              : format_size_mb(media_size(videos_[idx]));
     case XmbCategory::Game: {
       if (games_.empty()) return tr(cfg_.language, "empty.game_sub");
+      if (games_[idx].format == "Port") return "PortMaster";
       return games_[idx].format + "  •  " +
              (games_[idx].disc_id.empty() ? "PSP" : games_[idx].disc_id) + "  •  " +
              format_size_mb(games_[idx].size_bytes);
@@ -2074,7 +2080,7 @@ XmbUpdateResult XmbApp::update_frame(float dt, const InputState& input) {
   smooth_item_ = exp_approach(smooth_item_, static_cast<float>(idx), 14.0f, dt);
 
   if (input.is_pressed(Action::Options) && cat == XmbCategory::Game &&
-      idx < static_cast<int>(games_.size())) {
+      idx < static_cast<int>(games_.size()) && games_[idx].format != "Port") {
     // Up to a few curl downloads: in the background, see poll_cover_search().
     if (!cover_busy_) {
       if (cover_thread_.joinable()) cover_thread_.join();

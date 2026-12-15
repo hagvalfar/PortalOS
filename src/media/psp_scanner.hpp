@@ -38,6 +38,11 @@ bool extract_iso_metadata(const std::string& iso_path,
 // Scans <data_root>/ISO and <data_root>/PSP/GAME for PSP games.
 std::vector<PspGameEntry> scan_psp_games(const std::string& data_root);
 
+// PortMaster ports (TrimUI layout): the launch scripts in
+// <data_root>/Data/ports/*.sh, named and pictured from the gameinfo.xml of
+// each port folder. format is "Port"; path is the script. Sorted by title.
+std::vector<PspGameEntry> scan_ports(const std::string& data_root);
+
 // Normalizes a game title for Libretro Thumbnails naming conventions.
 std::string normalize_libretro_title(const std::string& title);
 
