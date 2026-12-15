@@ -105,6 +105,7 @@ PortalOS runs every script through `PortalOS/app_runner.sh`, which sets:
 | `PATH` | `<app>/bin` first |
 | `LD_LIBRARY_PATH` | `<app>/lib` first, then the system libraries |
 | `CURL_CA_BUNDLE`, `SSL_CERT_FILE` | the CA bundle PortalOS ships (the stock firmware has none) |
+| `PORTAL_MESSAGE_FILE` | a file the app can write up to 3 lines to (UTF-8, up to 120 characters each); PortalOS shows them for 8 s when the app returns, e.g. which files are missing. Since 0.45.4. |
 
 Output (stdout and stderr) goes to `PORTAL_LOG_FILE`. The log starts over when it passes 512 KB. Users can read it over USB file transfer, so log what helps you debug.
 

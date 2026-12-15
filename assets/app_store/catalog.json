@@ -252,6 +252,84 @@
     },
     {
       "schema": 1,
+      "id": "moonlight",
+      "version": "1.0.0",
+      "type": "app",
+      "name": {
+        "en": "Moonlight",
+        "de": "Moonlight"
+      },
+      "description": {
+        "en": "Stream games from your PC (Sunshine / GameStream) with the Moonlight client built into the device.",
+        "de": "Spiele vom PC streamen (Sunshine / GameStream) mit dem im Gerät eingebauten Moonlight-Client."
+      },
+      "author": "Moonlight / TrimUI, launcher by PortalOS",
+      "category": "Streaming",
+      "homepage": "https://moonlight-stream.org",
+      "min_portalos": "0.45",
+      "launch": "launch.sh",
+      "license": "Launcher MIT; Moonlight is part of the device firmware",
+      "download": {
+        "url": "https://github.com/hagvalfar/PortalOS-Apps/releases/download/moonlight-v1.0.0/moonlight-1.0.0.zip",
+        "sha256": "9b5c69ada53ba233f9b0215384f1583ee13e326aff6ef2c2aa773c456732dd41",
+        "size": 11316
+      },
+      "icon_url": "https://github.com/hagvalfar/PortalOS-Apps/releases/download/moonlight-v1.0.0/icon-moonlight.png"
+    },
+    {
+      "schema": 1,
+      "id": "pico8",
+      "version": "1.0.0",
+      "type": "app",
+      "name": {
+        "en": "PICO-8",
+        "de": "PICO-8"
+      },
+      "description": {
+        "en": "Splore and your PICO-8 carts. Needs your own PICO-8 (pico8_64 + pico8.dat in /Bios/PICO).",
+        "de": "Splore und deine PICO-8-Carts. Braucht dein eigenes PICO-8 (pico8_64 + pico8.dat in /Bios/PICO)."
+      },
+      "author": "Lexaloffle; launcher by PortalOS, settings from josegonzalez/minui-pico-8-pak",
+      "category": "Emulation",
+      "homepage": "https://www.lexaloffle.com/pico-8.php",
+      "min_portalos": "0.45",
+      "launch": "launch.sh",
+      "license": "Launcher MIT; PICO-8 is not included (bring your own copy)",
+      "download": {
+        "url": "https://github.com/hagvalfar/PortalOS-Apps/releases/download/pico8-v1.0.0/pico8-1.0.0.zip",
+        "sha256": "f4be7734c9e3073e3f2f9d3780f93b551758599084a1e15aa181e8d832952d34",
+        "size": 16457
+      },
+      "icon_url": "https://github.com/hagvalfar/PortalOS-Apps/releases/download/pico8-v1.0.0/icon-pico8.png"
+    },
+    {
+      "schema": 1,
+      "id": "pocket-controller",
+      "version": "0.3.0",
+      "type": "app",
+      "name": {
+        "en": "Pocket Controller",
+        "de": "Pocket Controller"
+      },
+      "description": {
+        "en": "Use the handheld as a wired USB gamepad for a PC. Quit: hold SELECT + START.",
+        "de": "Den Handheld als USB-Gamepad am PC nutzen. Beenden: SELECT + START halten."
+      },
+      "author": "fnune",
+      "category": "Tools",
+      "homepage": "https://github.com/fnune/pocket-controller",
+      "min_portalos": "0.45",
+      "launch": "launch.sh",
+      "license": "AGPL-3.0",
+      "download": {
+        "url": "https://github.com/hagvalfar/PortalOS-Apps/releases/download/pocket-controller-v0.3.0/pocket-controller-0.3.0.zip",
+        "sha256": "5a88554dfe3c9e5a534d89b4b131d108b17890e2be77dd40510818002e3ba79e",
+        "size": 641107
+      },
+      "icon_url": "https://github.com/hagvalfar/PortalOS-Apps/releases/download/pocket-controller-v0.3.0/icon-pocket-controller.png"
+    },
+    {
+      "schema": 1,
       "id": "ssh-server",
       "version": "2024.86",
       "type": "service",
@@ -328,57 +406,6 @@
       "author": "ExpandedPlum",
       "category": "ROM Management",
       "homepage": "https://github.com/ExpandedPlum/another-nextui-cheat-downloader"
-    },
-    {
-      "schema": 1,
-      "id": "moonlight",
-      "version": "0.0.0",
-      "type": "app",
-      "name": {
-        "en": "Moonlight",
-        "de": "Moonlight"
-      },
-      "description": {
-        "en": "Stream PC games from Sunshine / GameStream.",
-        "de": "PC-Spiele per Sunshine / GameStream streamen."
-      },
-      "author": "Moonlight",
-      "category": "Streaming",
-      "homepage": "https://moonlight-stream.org"
-    },
-    {
-      "schema": 1,
-      "id": "pico8",
-      "version": "0.0.0",
-      "type": "app",
-      "name": {
-        "en": "PICO-8",
-        "de": "PICO-8"
-      },
-      "description": {
-        "en": "Run PICO-8 carts & Splore (needs your own PICO-8 copy).",
-        "de": "PICO-8-Carts & Splore starten (eigene PICO-8-Kopie nötig)."
-      },
-      "author": "Lexaloffle",
-      "category": "Emulation",
-      "homepage": "https://www.lexaloffle.com/pico-8.php"
-    },
-    {
-      "schema": 1,
-      "id": "pocket-controller",
-      "version": "0.0.0",
-      "type": "app",
-      "name": {
-        "en": "Pocket Controller",
-        "de": "Pocket Controller"
-      },
-      "description": {
-        "en": "Use the handheld as a gamepad for your PC.",
-        "de": "Den Handheld als Gamepad für den PC nutzen."
-      },
-      "author": "fnune",
-      "category": "Tools",
-      "homepage": "https://github.com/fnune/pocket-controller"
     }
   ]
 }

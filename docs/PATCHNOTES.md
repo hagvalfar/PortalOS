@@ -1,5 +1,14 @@
 # PortalOS Patch Notes
 
+## v0.45.4 (New Apps)
+
+- **Three new apps in the App Store:**
+  - **Moonlight:** stream games from your PC (Sunshine / GameStream) with the client built into the TrimUI firmware.
+  - **Pocket Controller:** use the handheld as a USB gamepad for a PC (quit with SELECT + START).
+  - **PICO-8:** Splore and your carts with your own PICO-8 (`pico8_64` and `pico8.dat` in `/Bios/PICO`).
+- **App messages:** an app that cannot start (for example because files are missing) can leave up to three lines that PortalOS shows when you return to *My Apps* (`PORTAL_MESSAGE_FILE`, see `docs/APP_FORMAT.md`). Toasts can now have several lines.
+- The bundled app catalog lists the new apps.
+
 ## v0.45.3 (Music Scan)
 
 - **Large music folders scan much faster.** The size of each song is no longer read during the scan, only when the song is shown. On FAT/exFAT every size lookup searches the whole folder, which made folders with thousands of files slow (a test device spent 4.8 s on 2,788 songs in one folder).

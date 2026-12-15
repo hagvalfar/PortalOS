@@ -47,6 +47,10 @@ PORTAL_VERSION="$(cat "${PORTAL_DIR}/version.txt" 2>/dev/null || echo unknown)"
 mkdir -p "${PORTAL_DATA_DIR}" "${PORTAL_LOG_DIR}" 2>/dev/null
 export PORTAL_SDCARD="${SDCARD}" PORTAL_LANG PORTAL_APP_ID PORTAL_APP_DIR PORTAL_DATA_DIR \
   PORTAL_LOG_DIR PORTAL_LOG_FILE PORTAL_PLATFORM PORTAL_VERSION
+# An app can leave a message (up to 3 lines) for PortalOS to show when it
+# returns, e.g. which files are missing.
+PORTAL_MESSAGE_FILE="/tmp/portal_app_message"
+export PORTAL_MESSAGE_FILE
 export HOME="${PORTAL_DATA_DIR}"
 export PATH="${APP_DIR}/bin:${PATH:-/usr/bin:/bin}"
 export LD_LIBRARY_PATH="${APP_DIR}/lib:${LD_LIBRARY_PATH:-}"
@@ -74,6 +78,7 @@ cd "${APP_DIR}" || exit 1
 
 case "${MODE}" in
   run)
+    rm -f "${PORTAL_MESSAGE_FILE}"
     echo "=== $(date '+%Y-%m-%d %H:%M:%S') run ${SCRIPT}" >>"${PORTAL_LOG_FILE}"
     sh "./${SCRIPT}" >>"${PORTAL_LOG_FILE}" 2>&1
     rc=$?

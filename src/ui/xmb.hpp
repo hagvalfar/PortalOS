@@ -372,7 +372,7 @@ class XmbApp {
   void stop_background_scraper();
   void apply_active_theme();
   void init_setup_wizard();
-  void show_toast(const std::string& msg);
+  void show_toast(const std::string& msg, float seconds = 2.8f);
   std::string bootscreen_name(const std::string& id) const;
   std::string bootlogo_state();
   void toggle_device_bootlogo();

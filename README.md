@@ -13,7 +13,7 @@
 
 Designed to turn the Trimui Smart Pro S into a sleek, dedicated modern PSP & media handheld, PortalOS replaces the stock interface while keeping the official `TG5050` Linux kernel and hardware drivers (Mali-G57 Vulkan, Wi-Fi 6, Bluetooth 5.4, active cooling fan, and RGB joystick rings).
 
-🌐 **[Website](https://hagvalfar.github.io/PortalOS/)** · 📖 **[Full Documentation & Guides in the PortalOS Wiki](https://github.com/hagvalfar/PortalOS/wiki)** · 📦 **[Download Latest Release (`v0.45.3`)](https://github.com/hagvalfar/PortalOS/releases)** · 📝 **[Patch Notes](docs/PATCHNOTES.md)**
+🌐 **[Website](https://hagvalfar.github.io/PortalOS/)** · 📖 **[Full Documentation & Guides in the PortalOS Wiki](https://github.com/hagvalfar/PortalOS/wiki)** · 📦 **[Download Latest Release (`v0.45.4`)](https://github.com/hagvalfar/PortalOS/releases)** · 📝 **[Patch Notes](docs/PATCHNOTES.md)**
 
 ---
 
@@ -156,7 +156,8 @@ PortalOS builds on top of and draws inspiration or packages from these awesome o
   - [sigoden/dufs](https://github.com/sigoden/dufs), [filebrowser/filebrowser](https://github.com/filebrowser/filebrowser), [syncthing/syncthing](https://github.com/syncthing/syncthing), [fclairamb/ftpserver](https://github.com/fclairamb/ftpserver), [tsl0922/ttyd](https://github.com/tsl0922/ttyd) and [Dropbear](https://matt.ucc.asn.au/dropbear/dropbear.html) (build from [josegonzalez/minui-dropbear-server-pak](https://github.com/josegonzalez/minui-dropbear-server-pak)) — the services
   - [rommapp/grout](https://github.com/rommapp/grout) (RomM client), [carroarmato0/NextUI-Itchio-Pak](https://github.com/carroarmato0/NextUI-Itchio-Pak) (itch.io) and [ExpandedPlum/ABS-NextUi](https://github.com/ExpandedPlum/ABS-NextUi) (Audiobookshelf, downloaded from its author on first start)
   - [josegonzalez](https://github.com/josegonzalez)'s MinUI paks and the [NextUI Pak Store](https://nextui.loveretro.games/pak-store/) — the apps of the first App Store and the inspiration for it
-  - Planned: [PortMaster](https://github.com/PortsMaster/PortMaster-GUI), [Moonlight](https://github.com/josegonzalez/trimui-brick-moonlight-pak), [PICO-8](https://github.com/josegonzalez/minui-pico-8-pak), [Another Cheat Downloader](https://github.com/ExpandedPlum/another-nextui-cheat-downloader), [Pocket Controller](https://github.com/fnune/pocket-controller)
+  - [fnune/pocket-controller](https://github.com/fnune/pocket-controller) (Pocket Controller, AGPL-3.0), Moonlight (launcher for the client in the TrimUI firmware, idea from [josegonzalez/trimui-brick-moonlight-pak](https://github.com/josegonzalez/trimui-brick-moonlight-pak)), PICO-8 launcher with settings from [josegonzalez/minui-pico-8-pak](https://github.com/josegonzalez/minui-pico-8-pak)
+  - Planned: [PortMaster](https://github.com/PortsMaster/PortMaster-GUI), [Another Cheat Downloader](https://github.com/ExpandedPlum/another-nextui-cheat-downloader)
 
 ---
 

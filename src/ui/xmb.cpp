@@ -353,6 +353,20 @@ void XmbApp::init() {
       smooth_item_ = 2.0f;
       open_my_apps();
     }
+    // A message the app left for the user (PORTAL_MESSAGE_FILE, see
+    // docs/APP_FORMAT.md), e.g. "copy these files first".
+    std::ifstream mf("/tmp/portal_app_message");
+    if (mf.is_open()) {
+      std::string msg, line;
+      int n = 0;
+      while (n < 3 && std::getline(mf, line)) {
+        if (line.size() > 120) line.resize(120);
+        msg += (n++ ? "\n" : "") + line;
+      }
+      mf.close();
+      std::filesystem::remove("/tmp/portal_app_message", ec);
+      if (!msg.empty()) show_toast(msg, 8.0f);
+    }
   } else if (cfg_.skip_coldboot && cfg_.setup_completed) {
     // "Skip Coldboot": no animation, but the bootscreen is still shown
     // briefly (fully visible, then the coldboot's own fade-out).
@@ -897,9 +911,9 @@ std::string XmbApp::bootscreen_desc(const std::string& id) const {
   return key == t ? std::string() : std::string(t);
 }
 
-void XmbApp::show_toast(const std::string& msg) {
+void XmbApp::show_toast(const std::string& msg, float seconds) {
   toast_msg_ = msg;
-  toast_timer_ = 2.8f;
+  toast_timer_ = seconds;
 }
 
 void XmbApp::play_music_index(int idx) {
@@ -2593,9 +2607,25 @@ void XmbApp::render(Renderer& r) {
   suppress_help_bar_ = false;
 
   if (toast_timer_ > 0.0f && !toast_msg_.empty()) {
-    r.draw_rounded_rect(320.0f, Renderer::kHeight - 102.0f, 640.0f, 42.0f, style::kRadius, style::kSurface);
-    r.draw_text(toast_msg_, Renderer::kWidth * 0.5f, Renderer::kHeight - 91.0f, 17,
-                {1.0f, 1.0f, 1.0f, 1.0f}, true);
+    // One line per '\n' (app messages can have up to three); the box grows upwards.
+    std::vector<std::string> lines;
+    std::size_t start = 0;
+    while (lines.size() < 3) {
+      const auto nl = toast_msg_.find('\n', start);
+      lines.push_back(toast_msg_.substr(start, nl == std::string::npos ? std::string::npos : nl - start));
+      if (nl == std::string::npos) break;
+      start = nl + 1;
+    }
+    float w = 640.0f;
+    for (const auto& l : lines) w = std::max(w, static_cast<float>(r.measure_text_width(l, 17)) + 48.0f);
+    w = std::min(w, 1200.0f);
+    const float extra = 24.0f * static_cast<float>(lines.size() - 1);
+    const float top = Renderer::kHeight - 102.0f - extra;
+    r.draw_rounded_rect((Renderer::kWidth - w) * 0.5f, top, w, 42.0f + extra, style::kRadius, style::kSurface);
+    for (std::size_t i = 0; i < lines.size(); ++i) {
+      r.draw_text(lines[i], Renderer::kWidth * 0.5f, top + 11.0f + 24.0f * static_cast<float>(i), 17,
+                  {1.0f, 1.0f, 1.0f, 1.0f}, true);
+    }
   }
 
   render_home_confirm(r);

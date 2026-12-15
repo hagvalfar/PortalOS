@@ -19,7 +19,9 @@ PortalOS has its own app catalog and package format. Apps come in two kinds:
 3. Select an app and press **Confirm**. It downloads in the background, its checksum is verified, and it appears in **My Apps** when done.
 4. An installed app with a newer version in the catalog shows **Update vX.Y**. Confirm installs the update; the app's data is kept.
 
-Apps marked *Coming soon* are listed but have no package yet.
+Apps marked *Coming soon* are listed but have no package yet (PortMaster and Cheat Downloader: both need parts of NextUI or the TrimUI launcher that the stock firmware does not have).
+
+If an app cannot start, for example because files are missing, it can leave a short message that PortalOS shows when you return to *My Apps*.
 
 ### Apps in the catalog
 
@@ -32,6 +34,9 @@ Apps marked *Coming soon* are listed but have no package yet.
 | SSH Server (also SFTP) | service | `ssh root@<ip>` |
 | Web Terminal | service | `http://<ip>:7681` |
 | Grout (RomM), itch.io, Audiobookshelf, RetroArch | app | — |
+| Moonlight | app | starts the Moonlight client built into the TrimUI firmware |
+| Pocket Controller | app | handheld as a USB gamepad for a PC; quit with SELECT + START (stops USB file transfer while it runs) |
+| PICO-8 | app | needs your own PICO-8: `pico8_64` and `pico8.dat` (Raspberry Pi version from lexaloffle.com) in `/Bios/PICO`; carts in `/Roms/PICO8`; quit via START → *shutdown pico-8* |
 
 The services log in with user **`portal`** (SSH: **`root`**) and a password that is generated on first start. *My Apps* shows it next to the address while the service runs; it is stored in `PortalOS/appdata/<id>/password`. Write your own password into that file and restart the service to change it. Audiobookshelf downloads the app from its author on the first start (Wi-Fi needed once).
 
