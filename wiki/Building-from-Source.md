@@ -85,7 +85,7 @@ Both are committed, so you only need these scripts to update them. The SD image 
 ## 4. Troubleshooting & Logs
 
 - **Main runtime log:** `/mnt/SDCARD/PortalOS/portal.log` — records boot flow, audio setup, SDL/GLES initialization, Wi-Fi/Bluetooth calls, NTP time sync, and PPSSPP launch exit codes.
-- **Boot log:** `/mnt/SDCARD/PortalOS/logs/boot.log` — one line per boot step with the uptime in seconds (`runportal: start`, `audio ready`, `daemons started`, `wifi started`, `starting portal-xmb`, then `xmb: SDL ready`, `window ready`, `init done`, `first frame`, `library scanned: … in N ms`). If a boot hangs or is slow, the last line or the biggest gap shows the step. Crashes of `portal-xmb` are logged there with their exit code.
+- **Boot log:** `/mnt/SDCARD/PortalOS/logs/boot.log` — one line per boot step with the uptime in seconds (`runportal: start`, `audio ready`, `daemons started`, `wifi started`, `starting portal-xmb`, then `xmb: SDL ready`, `window ready`, `init done`, `first frame`, `library scanned: N games in … ms, … (media + apps … ms)`; `wifi started` runs in parallel and may appear later). If a boot hangs or is slow, the last line or the biggest gap shows the step. Crashes of `portal-xmb` are logged there with their exit code.
 - **SD auto-resize log:** `/mnt/UDISK/portal_sd_expand.log` (internal storage, survives unmount/power-off) — automatically copied to `/mnt/SDCARD/PortalOS/sd_expand.log` on the next boot.
 - **USB MTP log:** `/mnt/SDCARD/PortalOS/usb_mtp.log` — records configfs gadget setup and `umtprd` startup steps.
 - **OTA update log:** `/mnt/SDCARD/PortalOS/ota.log` — every update check, download, checksum, staging and apply step with curl exit code, HTTP status and error text.

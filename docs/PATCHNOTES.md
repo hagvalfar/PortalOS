@@ -1,5 +1,11 @@
 # PortalOS Patch Notes
 
+## v0.45.2 (Boot Tuning)
+
+- **Up to 4 s faster to the menu:** Wi-Fi is brought up alongside the XMB instead of before it (the driver and `wpa_supplicant` took 3.7 s on a test device). The connection comes up a moment after the menu, as before.
+- **Games first:** the *Game* list appears as soon as the games are read, without waiting for the music, photo and video scan.
+- `boot.log` now shows the game scan and the media/app scan separately.
+
 ## v0.45.1 (Faster Boot, Stability & Performance)
 
 ### Faster, more reliable boot

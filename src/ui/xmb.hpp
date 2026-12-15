@@ -393,7 +393,6 @@ class XmbApp {
   // reading every game image. poll_library_scan() applies the result on the
   // UI thread.
   struct LibraryScan {
-    std::vector<PspGameEntry> games;
     std::vector<MediaEntry> photos, music, videos;
     std::vector<InstalledApp> apps;
     std::set<std::string> autostart;
@@ -405,6 +404,12 @@ class XmbApp {
   bool library_loading_ = false;
   bool library_rescan_ = false;
   LibraryScan library_result_;  // written by library_thread_ before library_done_
+  // Games are published as soon as they are scanned (before music, photos,
+  // videos and apps): written by library_thread_ before library_games_ready_.
+  std::vector<PspGameEntry> library_games_;
+  std::atomic<bool> library_games_ready_{false};
+  bool games_loading_ = false;
+  void apply_scanned_games(std::vector<PspGameEntry>&& games);
   static LibraryScan scan_library(const std::string& data_root);
   void poll_library_scan();
 

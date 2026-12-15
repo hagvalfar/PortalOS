@@ -29,6 +29,8 @@ Download both editions from **[GitHub Releases](https://github.com/hagvalfar/Por
 
 ## What's New
 
+**v0.45.2:** Wi-Fi starts alongside the menu (up to 4 s faster boot), games appear before the media scan finishes.
+
 **v0.45.1:** faster boot with large game libraries (background scan and game index), boot log in `PortalOS/logs/boot.log`, automatic restart after a crash, settings that survive a power cut, and no more UI freezes during Wi-Fi, Bluetooth and theme downloads.
 
 **v0.45:** own App Store with *My Apps*, background services (file server, FTP, SSH, Syncthing, Web Terminal), uninstall, update progress screen, MIT license.

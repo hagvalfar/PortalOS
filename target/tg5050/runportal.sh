@@ -386,8 +386,11 @@ start_autostart_services() {
   done < "${PORTAL_DIR}/apps/autostart.list"
 }
 
-setup_wifi
-boot_mark "wifi started"
+# Bringing up Wi-Fi (driver modules, wpa_supplicant -B) takes several
+# seconds; nothing before the XMB needs it, so it runs alongside. udhcpc and
+# the clock sync wait for the network by themselves.
+( setup_wifi; boot_mark "wifi started" ) &
+cd /tmp  # setup_wifi used to leave the script here
 setup_time
 probe_boot_partition || true
 apply_pending_ota || true

@@ -469,8 +469,7 @@ void XmbApp::start_background_scraper() {
 }
 
 XmbApp::LibraryScan XmbApp::scan_library(const std::string& data_root) {
-  LibraryScan scan;
-  scan.games = scan_psp_games(data_root);
+  LibraryScan scan;  // games: see reload_libraries()
   scan.photos = scan_media_dir(data_root, MediaKind::Photo);
   scan.music = scan_media_dir(data_root, MediaKind::Music);
   scan.videos = scan_media_dir(data_root, MediaKind::Video);
@@ -495,15 +494,26 @@ void XmbApp::reload_libraries() {
   library_done_.store(false);
   const std::string root = cfg_.data_root;
   const auto started = std::chrono::steady_clock::now();
+  games_loading_ = true;
+  library_games_ready_.store(false);
   library_thread_ = std::thread([this, root, started]() {
+    using clock = std::chrono::steady_clock;
+    auto ms_since = [](clock::time_point t) {
+      return static_cast<long long>(
+          std::chrono::duration_cast<std::chrono::milliseconds>(clock::now() - t).count());
+    };
+    library_games_ = scan_psp_games(root);
+    const long long games_ms = ms_since(started);
+    const std::size_t n_games = library_games_.size();
+    library_games_ready_.store(true);
+    const auto media_start = clock::now();
     library_result_ = scan_library(root);
-    const auto ms = std::chrono::duration_cast<std::chrono::milliseconds>(
-                        std::chrono::steady_clock::now() - started).count();
-    char msg[160];
-    std::snprintf(msg, sizeof(msg), "library scanned: %zu games, %zu songs, %zu photos, %zu videos in %lld ms",
-                  library_result_.games.size(), library_result_.music.size(),
-                  library_result_.photos.size(), library_result_.videos.size(),
-                  static_cast<long long>(ms));
+    char msg[200];
+    std::snprintf(msg, sizeof(msg),
+                  "library scanned: %zu games in %lld ms, %zu songs, %zu photos, %zu videos (media + apps %lld ms) "
+                  "(total %lld ms)",
+                  n_games, games_ms, library_result_.music.size(), library_result_.photos.size(),
+                  library_result_.videos.size(), ms_since(media_start), ms_since(started));
     boot_mark(root, msg);
     library_done_.store(true);
   });
@@ -608,33 +618,41 @@ void XmbApp::poll_cover_search() {
              cover_result_.title);
 }
 
+void XmbApp::apply_scanned_games(std::vector<PspGameEntry>&& games) {
+  // Keep the selection on the same game when the list changes.
+  int& idx = item_index_[static_cast<int>(XmbCategory::Game)];
+  const std::string old_game =
+      (idx >= 0 && idx < static_cast<int>(games_.size())) ? games_[idx].path : "";
+  {
+    std::lock_guard<std::mutex> lock(games_mutex_);
+    games_ = std::move(games);
+  }
+  const int n = static_cast<int>(games_.size());
+  int found = -1;
+  for (int i = 0; i < n && !old_game.empty(); ++i) {
+    if (games_[i].path == old_game) {
+      found = i;
+      break;
+    }
+  }
+  idx = found >= 0 ? found : std::clamp(idx, 0, std::max(0, n - 1));
+  if (active_cat_ == static_cast<int>(XmbCategory::Game)) smooth_item_ = static_cast<float>(idx);
+}
+
 void XmbApp::poll_library_scan() {
   if (scrape_restart_ && !scrape_running_.load()) start_background_scraper();
+  if (games_loading_ && library_games_ready_.load()) {
+    library_games_ready_.store(false);
+    games_loading_ = false;
+    apply_scanned_games(std::move(library_games_));
+    library_games_.clear();
+  }
   if (!library_loading_ || !library_done_.load()) return;
   library_thread_.join();
   library_loading_ = false;
   LibraryScan scan = std::move(library_result_);
   library_result_ = LibraryScan{};
 
-  // Keep the selection on the same game / file when the lists change.
-  auto keep_cursor = [this](XmbCategory cat, const std::string& old_path, auto&& path_of, int n) {
-    int& idx = item_index_[static_cast<int>(cat)];
-    for (int i = 0; i < n; ++i) {
-      if (!old_path.empty() && path_of(i) == old_path) {
-        idx = i;
-        return;
-      }
-    }
-    idx = std::clamp(idx, 0, std::max(0, n - 1));
-  };
-  const int gi = item_index_[static_cast<int>(XmbCategory::Game)];
-  const std::string old_game = (gi >= 0 && gi < static_cast<int>(games_.size())) ? games_[gi].path : "";
-  {
-    std::lock_guard<std::mutex> lock(games_mutex_);
-    games_ = std::move(scan.games);
-  }
-  keep_cursor(XmbCategory::Game, old_game, [this](int i) { return games_[i].path; },
-              static_cast<int>(games_.size()));
   photos_ = std::move(scan.photos);
   music_ = std::move(scan.music);
   videos_ = std::move(scan.videos);
@@ -1087,7 +1105,7 @@ std::string XmbApp::item_label(XmbCategory cat, int idx) const {
       if (videos_.empty() && library_loading_) return tr(cfg_.language, "empty.loading");
       return videos_.empty() ? tr(cfg_.language, "empty.video") : videos_[idx].display_name;
     case XmbCategory::Game: {
-      if (games_.empty()) return tr(cfg_.language, library_loading_ ? "empty.loading" : "empty.game");
+      if (games_.empty()) return tr(cfg_.language, games_loading_ ? "empty.loading" : "empty.game");
       return games_[idx].title;
     }
     case XmbCategory::Store: return tr(cfg_.language, kStoreKeys[idx]);
