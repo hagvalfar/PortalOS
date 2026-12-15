@@ -1,4 +1,6 @@
 #include "ui/theme_store.hpp"
+#include "apps/apps.hpp"
+#include "core/hardware.hpp"
 
 #include <algorithm>
 #include <cctype>
@@ -310,7 +312,8 @@ std::vector<ThemeSpec> discover_installed_themes(const std::string& data_root,
 
   auto scan_root = [&](const fs::path& root) {
     if (!fs::exists(root, ec) || !fs::is_directory(root, ec)) return;
-    for (const auto& entry : fs::directory_iterator(root, ec)) {
+    for (fs::directory_iterator it_entry(root, ec), end_entry; it_entry != end_entry; it_entry.increment(ec)) {
+      const auto& entry = *it_entry;
       if (!entry.is_directory(ec)) continue;
       const fs::path manifest = entry.path() / "theme.json";
       if (!fs::exists(manifest, ec)) continue;
@@ -345,22 +348,26 @@ std::vector<ThemeSpec> load_theme_store_catalog(const std::string& data_root,
   if (fetch_remote && !remote_url.empty()) {
     std::error_code ec;
     fs::create_directories(cached_catalog.parent_path(), ec);
+    // Into a temp file first: a cut-off transfer must not replace a good
+    // cached catalog.
+    const fs::path tmp = cached_catalog.string() + ".part";
     const std::string cmd =
-        "curl -fsSL --connect-timeout 5 -o " + shell_quote(cached_catalog.string()) + " " +
+        "curl -fsSL --connect-timeout 5 --max-time 20 -o " + shell_quote(tmp.string()) + " " +
         shell_quote(remote_url) + " >/dev/null 2>&1";
-    if (std::system(cmd.c_str()) != 0) {
-      // Offline or unreachable: fall back to cached / bundled catalog below.
+    if (std::system(cmd.c_str()) == 0 && !parse_catalog_json_file(tmp.string()).empty()) {
+      fs::rename(tmp, cached_catalog, ec);
     }
+    fs::remove(tmp, ec);
   }
 
   // The bundled catalog is the base; the online catalog (cached) adds new
   // themes and updates existing ones by id. Replacing the bundled list
   // outright would hide themes shipped with a newer PortalOS.
   std::vector<ThemeSpec> catalog;
-  if (fs::exists(local_catalog)) {
+  if (path_exists(local_catalog)) {
     catalog = parse_catalog_json_file(local_catalog.string());
   }
-  if (fs::exists(cached_catalog)) {
+  if (path_exists(cached_catalog)) {
     for (auto& remote : parse_catalog_json_file(cached_catalog.string())) {
       auto it = std::find_if(catalog.begin(), catalog.end(),
                              [&](const ThemeSpec& t) { return t.id == remote.id; });
@@ -395,12 +402,12 @@ bool install_theme_from_catalog(const ThemeSpec& theme, const std::string& data_
   if (!theme.url.empty()) {
     const fs::path tmp_zip = fs::path(data_root) / "cache" / (theme.id + ".ptheme");
     fs::create_directories(tmp_zip.parent_path(), ec);
-    const std::string dl = "curl -fsSL --connect-timeout 10 -o " + shell_quote(tmp_zip.string()) +
+    const std::string dl = "curl -fsSL --connect-timeout 10 --max-time 120 -o " + shell_quote(tmp_zip.string()) +
                            " " + shell_quote(theme.url) + " >/dev/null 2>&1";
-    if (std::system(dl.c_str()) == 0) {
+    if (std::system(dl.c_str()) == 0 && zip_entries_safe(tmp_zip.string())) {
       const std::string uz = "unzip -oq " + shell_quote(tmp_zip.string()) + " -d " +
                              shell_quote(target_dir.string()) + " >/dev/null 2>&1";
-      if (std::system(uz.c_str()) == 0 && fs::exists(target_dir / "theme.json")) {
+      if (std::system(uz.c_str()) == 0 && path_exists(target_dir / "theme.json")) {
         return true;
       }
     }
@@ -410,13 +417,27 @@ bool install_theme_from_catalog(const ThemeSpec& theme, const std::string& data_
   const fs::path manifest = target_dir / "theme.json";
   std::ofstream out(manifest, std::ios::trunc);
   if (!out.is_open()) return false;
+  auto esc = [](const std::string& in) {
+    std::string o;
+    for (unsigned char c : in) {
+      if (c == '"' || c == '\\') {
+        o += '\\';
+        o += static_cast<char>(c);
+      } else if (c < 0x20) {
+        o += ' ';
+      } else {
+        o += static_cast<char>(c);
+      }
+    }
+    return o;
+  };
   auto c255 = [](float v) { return static_cast<int>(std::clamp(v * 255.0f, 0.0f, 255.0f)); };
   out << "{\n"
-      << "  \"id\": \"" << theme.id << "\",\n"
-      << "  \"name\": \"" << theme.name << "\",\n"
-      << "  \"author\": \"" << theme.author << "\",\n"
-      << "  \"version\": \"" << theme.version << "\",\n"
-      << "  \"description\": \"" << theme.description << "\",\n"
+      << "  \"id\": \"" << esc(theme.id) << "\",\n"
+      << "  \"name\": \"" << esc(theme.name) << "\",\n"
+      << "  \"author\": \"" << esc(theme.author) << "\",\n"
+      << "  \"version\": \"" << esc(theme.version) << "\",\n"
+      << "  \"description\": \"" << esc(theme.description) << "\",\n"
       << "  \"wave_primary\": [" << c255(theme.wave_primary.r) << ", "
       << c255(theme.wave_primary.g) << ", " << c255(theme.wave_primary.b) << "],\n"
       << "  \"wave_secondary\": [" << c255(theme.wave_secondary.r) << ", "

@@ -165,7 +165,8 @@ const char* const kPortalDir = "/mnt/SDCARD/PortalOS";
 bool xmb_running() {
   namespace fs = std::filesystem;
   std::error_code ec;
-  for (const auto& e : fs::directory_iterator("/proc", ec)) {
+  for (fs::directory_iterator it_e("/proc", ec), end_e; it_e != end_e; it_e.increment(ec)) {
+    const auto& e = *it_e;
     const std::string name = e.path().filename().string();
     if (name.empty() || name.find_first_not_of("0123456789") != std::string::npos) continue;
     if (read_trimmed(e.path() / "comm") == "portal-xmb") return true;
@@ -246,7 +247,8 @@ std::vector<BacklightBackup> blank_backlights() {
   const fs::path bl_dir("/sys/class/backlight");
   if (!fs::exists(bl_dir, ec)) return saved;
 
-  for (const auto& entry : fs::directory_iterator(bl_dir, ec)) {
+  for (fs::directory_iterator it_entry(bl_dir, ec), end_entry; it_entry != end_entry; it_entry.increment(ec)) {
+    const auto& entry = *it_entry;
     BacklightBackup b;
     const fs::path bp = entry.path() / "brightness";
     const fs::path pp = entry.path() / "bl_power";
@@ -412,16 +414,30 @@ void turn_off_all_leds() {
   std::error_code ec;
   const fs::path leds_dir("/sys/class/leds");
   if (fs::exists(leds_dir, ec)) {
-    for (const auto& entry : fs::directory_iterator(leds_dir, ec)) {
+    for (fs::directory_iterator it_entry(leds_dir, ec), end_entry; it_entry != end_entry; it_entry.increment(ec)) {
+      const auto& entry = *it_entry;
       const fs::path br = entry.path() / "brightness";
       if (fs::exists(br, ec)) write_str(br, "0");
     }
   }
 }
 
+// Hold-to-poweroff is the way out of a hung UI or game, which may still be
+// writing to the card: ask them to end, flush, and switch the card to
+// read-only so the FAT is clean (best effort: a busy card stays rw).
+void quiesce_sdcard() {
+  int rc = std::system("killall -TERM PPSSPPSDL portal-xmb >/dev/null 2>&1");
+  (void)rc;
+  usleep(500000);
+  sync();
+  rc = std::system("mount -o remount,ro /mnt/SDCARD >/dev/null 2>&1");
+  (void)rc;
+}
+
 void trigger_poweroff() {
   blank_backlights();
   turn_off_all_leds();
+  quiesce_sdcard();
   sync();
   usleep(200000);
   reboot(RB_POWER_OFF);
@@ -432,6 +448,7 @@ void trigger_poweroff() {
 void trigger_reboot() {
   blank_backlights();
   turn_off_all_leds();
+  quiesce_sdcard();
   sync();
   usleep(200000);
   reboot(RB_AUTOBOOT);

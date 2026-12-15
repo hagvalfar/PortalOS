@@ -1,4 +1,5 @@
 #include "ui/renderer.hpp"
+#include "core/hardware.hpp"
 
 #ifdef PORTAL_HAS_SDL_IMAGE
 #include <SDL_image.h>
@@ -279,7 +280,7 @@ std::string find_font_file(const std::string& assets_root) {
       "/usr/trimui/res/font/font.ttf",
   };
   for (const auto& p : candidates) {
-    if (std::filesystem::exists(p)) return p;
+    if (path_exists(p)) return p;
   }
   return {};
 }
@@ -458,15 +459,30 @@ void Renderer::shutdown() {
   if (TTF_WasInit()) TTF_Quit();
 }
 
+template <typename Map>
+void Renderer::evict_lru(Map& cache, std::size_t limit, std::uint64_t frame) {
+  std::vector<std::pair<std::uint64_t, typename Map::iterator>> order;
+  order.reserve(cache.size());
+  for (auto it = cache.begin(); it != cache.end(); ++it) order.emplace_back(it->second.last_used, it);
+  std::sort(order.begin(), order.end(),
+            [](const auto& a, const auto& b) { return a.first < b.first; });
+  const std::size_t target = limit * 3 / 4;
+  std::size_t remaining = cache.size();
+  for (auto& [used, it] : order) {
+    if (remaining <= target || used + 1 >= frame) break;
+    if (it->second.tex) glDeleteTextures(1, &it->second.tex);
+    cache.erase(it);
+    --remaining;
+  }
+}
+
 void Renderer::begin_frame() {
   // Evict cached images only between frames: textures fetched earlier in a
   // frame must stay valid until it has been drawn.
-  if (image_cache_.size() > kImageCacheLimit) {
-    for (auto& [_, img] : image_cache_) {
-      if (img.tex) glDeleteTextures(1, &img.tex);
-    }
-    image_cache_.clear();
-  }
+  ++frame_;
+  if (image_cache_.size() > kImageCacheLimit) evict_lru(image_cache_, kImageCacheLimit, frame_);
+  if (text_cache_.size() > kTextCacheLimit) evict_lru(text_cache_, kTextCacheLimit, frame_);
+  if (missing_images_.size() > 1024) missing_images_.clear();
   glViewport(0, 0, kWidth, kHeight);
   glClearColor(0.0f, 0.0f, 0.0f, 1.0f);
   glClear(GL_COLOR_BUFFER_BIT);
@@ -643,12 +659,6 @@ void Renderer::draw_text(const std::string& text,
   const std::string key = std::to_string(size_px) + "|" + text;
   auto it = text_cache_.find(key);
   if (it == text_cache_.end()) {
-    if (text_cache_.size() > 512) {
-      for (auto& [_, t] : text_cache_) {
-        if (t.tex) glDeleteTextures(1, &t.tex);
-      }
-      text_cache_.clear();
-    }
     TTF_Font* f = font_for_size(size_px);
     SDL_Color white{255, 255, 255, 255};
     SDL_Surface* surf = TTF_RenderUTF8_Blended(f, text.c_str(), white);
@@ -667,10 +677,11 @@ void Renderer::draw_text(const std::string& text,
     glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, rgba->w, rgba->h, 0, GL_RGBA, GL_UNSIGNED_BYTE,
                  rgba->pixels);
 
-    TextTexture tt{tex, rgba->w, rgba->h};
+    TextTexture tt{tex, rgba->w, rgba->h, 0};
     SDL_FreeSurface(rgba);
     it = text_cache_.emplace(key, tt).first;
   }
+  it->second.last_used = frame_;
 
   float draw_x = x;
   if (centered) draw_x -= it->second.w * 0.5f;
@@ -695,7 +706,7 @@ void Renderer::draw_category_icon(CategoryIcon icon, float cx, float cy, float s
 }
 
 GLuint Renderer::load_texture_uncached(const std::string& path, int* out_w, int* out_h) {
-  if (path.empty() || !std::filesystem::exists(path)) return 0;
+  if (path.empty() || !path_exists(path)) return 0;
 
   SDL_Surface* surf = nullptr;
 #ifdef PORTAL_HAS_SDL_IMAGE
@@ -735,20 +746,30 @@ GLuint Renderer::load_texture_uncached(const std::string& path, int* out_w, int*
 }
 
 GLuint Renderer::load_image_texture(const std::string& path, int* out_w, int* out_h) {
-  if (path.empty() || !std::filesystem::exists(path)) return 0;
+  if (path.empty()) return 0;
   auto it = image_cache_.find(path);
   if (it != image_cache_.end()) {
+    it->second.last_used = frame_;
     if (out_w) *out_w = it->second.w;
     if (out_h) *out_h = it->second.h;
     return it->second.tex;
   }
 
+  auto miss = missing_images_.find(path);
+  if (miss != missing_images_.end() && frame_ - miss->second < kMissingRetryFrames) return 0;
+
   int img_w = 0, img_h = 0;
-  const GLuint tex = load_texture_uncached(path, &img_w, &img_h);
-  if (!tex) return 0;
+  std::error_code ec;
+  const GLuint tex =
+      std::filesystem::is_regular_file(path, ec) ? load_texture_uncached(path, &img_w, &img_h) : 0;
+  if (!tex) {
+    missing_images_[path] = frame_;
+    return 0;
+  }
+  if (miss != missing_images_.end()) missing_images_.erase(miss);
   if (out_w) *out_w = img_w;
   if (out_h) *out_h = img_h;
-  image_cache_[path] = CachedImage{tex, img_w, img_h};
+  image_cache_[path] = CachedImage{tex, img_w, img_h, frame_};
   return tex;
 }
 

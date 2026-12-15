@@ -1,4 +1,5 @@
 #include "ui/vsh_menu.hpp"
+#include "core/hardware.hpp"
 
 #include <array>
 #include <filesystem>
@@ -107,7 +108,7 @@ void VshMenu::render(Renderer& r, const PortalConfig& cfg) const {
       {tr(cfg.language, "vsh.coldboot"),
        cfg.skip_coldboot ? tr(cfg.language, "vsh.enabled") : tr(cfg.language, "vsh.disabled")},
       {tr(cfg.language, "vsh.usb"),
-       tr(cfg.language, std::filesystem::exists("/tmp/portal_mtp_active") ? "vsh.usb_on" : "vsh.usb_val")},
+       tr(cfg.language, path_exists("/tmp/portal_mtp_active") ? "vsh.usb_on" : "vsh.usb_val")},
       {tr(cfg.language, "vsh.reboot"), tr(cfg.language, "vsh.reboot_val")},
       {tr(cfg.language, "vsh.shutdown"), tr(cfg.language, "vsh.shutdown_val")},
       {tr(cfg.language, "vsh.exit"), ""},

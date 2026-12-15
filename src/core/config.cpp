@@ -4,6 +4,9 @@
 #include <cctype>
 #include <filesystem>
 #include <fstream>
+#include <sstream>
+
+#include "core/hardware.hpp"
 
 namespace portal {
 namespace {
@@ -275,8 +278,7 @@ bool save_config(const std::string& path, const PortalConfig& cfg) {
     std::filesystem::create_directories(p.parent_path(), ec);
   }
 
-  std::ofstream out(path, std::ios::trunc);
-  if (!out.is_open()) return false;
+  std::ostringstream out;
 
   out << "# PortalOS Configuration\n";
   out << "language=" << to_string(cfg.language) << "\n";
@@ -309,7 +311,7 @@ bool save_config(const std::string& path, const PortalConfig& cfg) {
   out << "theme_store_url=" << cfg.theme_store_url << "\n";
   out << "app_store_url=" << cfg.app_store_url << "\n";
   out << "update_repo=" << cfg.update_repo << "\n";
-  return out.good();
+  return write_file_atomic(path, out.str());
 }
 
 }  // namespace portal

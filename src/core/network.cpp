@@ -1,4 +1,5 @@
 #include "core/network.hpp"
+#include "core/hardware.hpp"
 #include "core/json.hpp"
 
 #include <algorithm>
@@ -152,7 +153,8 @@ std::string get_mac_address() {
   };
 
   // Prefer wireless interfaces first (wlan0, wlp*, etc.)
-  for (const auto& entry : fs::directory_iterator(net_dir, ec)) {
+  for (fs::directory_iterator it_entry(net_dir, ec), end_entry; it_entry != end_entry; it_entry.increment(ec)) {
+    const auto& entry = *it_entry;
     const std::string name = entry.path().filename().string();
     if (name == "lo") continue;
     if (name.rfind("wl", 0) == 0) {
@@ -160,7 +162,8 @@ std::string get_mac_address() {
       if (!mac.empty()) return mac;
     }
   }
-  for (const auto& entry : fs::directory_iterator(net_dir, ec)) {
+  for (fs::directory_iterator it_entry(net_dir, ec), end_entry; it_entry != end_entry; it_entry.increment(ec)) {
+    const auto& entry = *it_entry;
     const std::string name = entry.path().filename().string();
     if (name == "lo") continue;
     const std::string mac = read_mac(entry.path());
@@ -220,7 +223,7 @@ std::vector<WifiNetwork> scan_wifi_networks() {
     run_quiet("mkdir -p /var/run/wpa_supplicant >/dev/null 2>&1 || true");
     run_quiet("ifconfig wlan0 up >/dev/null 2>&1 || ip link set wlan0 up >/dev/null 2>&1");
     if (std::system("wpa_cli -i wlan0 ping >/dev/null 2>&1") != 0) {
-      if (std::filesystem::exists("/etc/wpa_supplicant.conf")) {
+      if (path_exists("/etc/wpa_supplicant.conf")) {
         run_quiet(
             "wpa_supplicant -B -i wlan0 -c /etc/wpa_supplicant.conf >/dev/null 2>&1 || "
             "wpa_supplicant -B -D nl80211 -i wlan0 -c /etc/wpa_supplicant.conf >/dev/null 2>&1");
@@ -283,6 +286,23 @@ bool connect_wifi(const std::string& ssid, const std::string& password, std::str
     return false;
   }
   if (has_cmd("wpa_cli")) {
+    // Drop earlier entries for this SSID (wrong passwords would otherwise
+    // pile up in wpa_supplicant.conf and be retried forever).
+    {
+      std::istringstream ls(run_capture("wpa_cli -i wlan0 list_networks 2>/dev/null | tail -n +2"));
+      std::string line;
+      while (std::getline(ls, line)) {
+        const auto t1 = line.find('\t');
+        if (t1 == std::string::npos) continue;
+        const auto t2 = line.find('\t', t1 + 1);
+        const std::string name = line.substr(t1 + 1, t2 == std::string::npos ? std::string::npos : t2 - t1 - 1);
+        const std::string id = line.substr(0, t1);
+        if (name == ssid && !id.empty() &&
+            id.find_first_not_of("0123456789") == std::string::npos) {
+          run_quiet("wpa_cli -i wlan0 remove_network " + id + " >/dev/null 2>&1");
+        }
+      }
+    }
     const std::string id_str = run_capture("wpa_cli -i wlan0 add_network 2>/dev/null");
     int net_id = -1;
     try {
@@ -292,9 +312,18 @@ bool connect_wifi(const std::string& ssid, const std::string& password, std::str
       return false;
     }
     const std::string sid = std::to_string(net_id);
-    run_quiet("wpa_cli -i wlan0 set_network " + sid + " ssid '\"" + ssid + "\"' >/dev/null 2>&1");
+    // The SSID goes in as hex, so quotes, apostrophes or shell characters in a
+    // network name can neither break the command nor run anything.
+    static const char* kHex = "0123456789abcdef";
+    std::string ssid_hex;
+    for (unsigned char c : ssid) {
+      ssid_hex += kHex[c >> 4];
+      ssid_hex += kHex[c & 15];
+    }
+    run_quiet("wpa_cli -i wlan0 set_network " + sid + " ssid " + ssid_hex + " >/dev/null 2>&1");
     if (!password.empty()) {
-      run_quiet("wpa_cli -i wlan0 set_network " + sid + " psk '\"" + password + "\"' >/dev/null 2>&1");
+      run_quiet("wpa_cli -i wlan0 set_network " + sid + " psk " + shell_quote("\"" + password + "\"") +
+                " >/dev/null 2>&1");
     } else {
       run_quiet("wpa_cli -i wlan0 set_network " + sid + " key_mgmt NONE >/dev/null 2>&1");
     }

@@ -8,6 +8,7 @@
 #include <fstream>
 #include <sstream>
 
+#include "core/hardware.hpp"
 #include "core/network.hpp"
 #include "core/sha256.hpp"
 
@@ -121,6 +122,12 @@ bool list_zip_entries(const std::string& zip_path, std::vector<std::string>& nam
 }
 
 }  // namespace
+
+bool zip_entries_safe(const std::string& zip_path) {
+  std::vector<std::string> names;
+  if (!list_zip_entries(zip_path, names) || names.empty()) return false;
+  return std::all_of(names.begin(), names.end(), [](const std::string& n) { return is_safe_rel_path(n); });
+}
 
 std::string LocalizedText::get(const std::string& lang) const {
   if (auto it = by_lang.find(lang); it != by_lang.end()) return it->second;
@@ -294,7 +301,10 @@ void recover_interrupted_installs(const std::string& data_root) {
   std::error_code ec;
   if (!fs::is_directory(paths.apps_dir, ec)) return;
   std::vector<fs::path> entries;
-  for (const auto& e : fs::directory_iterator(paths.apps_dir, ec)) entries.push_back(e.path());
+  for (fs::directory_iterator it_e(paths.apps_dir, ec), end_e; it_e != end_e; it_e.increment(ec)) {
+    const auto& e = *it_e;
+    entries.push_back(e.path());
+  }
   for (const auto& p : entries) {
     const std::string name = p.filename().string();
     if (name.rfind(".staging-", 0) == 0) {
@@ -318,7 +328,8 @@ std::vector<InstalledApp> discover_installed_apps(const std::string& data_root) 
   std::error_code ec;
 
   if (fs::is_directory(paths.apps_dir, ec)) {
-    for (const auto& entry : fs::directory_iterator(paths.apps_dir, ec)) {
+    for (fs::directory_iterator it_entry(paths.apps_dir, ec), end_entry; it_entry != end_entry; it_entry.increment(ec)) {
+      const auto& entry = *it_entry;
       if (!entry.is_directory(ec)) continue;
       const std::string name = entry.path().filename().string();
       if (name.empty() || name[0] == '.') continue;  // staging / old copies
@@ -335,7 +346,8 @@ std::vector<InstalledApp> discover_installed_apps(const std::string& data_root) 
   }
 
   if (fs::is_directory(paths.legacy_dir, ec)) {
-    for (const auto& entry : fs::directory_iterator(paths.legacy_dir, ec)) {
+    for (fs::directory_iterator it_entry(paths.legacy_dir, ec), end_entry; it_entry != end_entry; it_entry.increment(ec)) {
+      const auto& entry = *it_entry;
       if (!entry.is_directory(ec)) continue;
       const std::string name = entry.path().filename().string();
       // PortalOS itself, the stock guide, and the stock tools PortalOS
@@ -486,7 +498,8 @@ bool install_app_zip(const std::string& zip_path, const std::string& data_root,
   if (!fs::exists(root / "app.json", ec)) {
     fs::path only;
     int dirs = 0;
-    for (const auto& e : fs::directory_iterator(staging, ec)) {
+    for (fs::directory_iterator it_e(staging, ec), end_e; it_e != end_e; it_e.increment(ec)) {
+      const auto& e = *it_e;
       if (e.is_directory(ec)) {
         only = e.path();
         ++dirs;
@@ -709,10 +722,9 @@ bool set_autostart(const InstalledApp& app, const std::string& data_root, bool e
   }
   std::error_code ec;
   fs::create_directories(fs::path(paths.autostart).parent_path(), ec);
-  std::ofstream out(paths.autostart, std::ios::trunc);
-  if (!out.is_open()) return false;
-  for (const auto& l : lines) out << l << "\n";
-  return out.good();
+  std::string data;
+  for (const auto& l : lines) data += l + "\n";
+  return write_file_atomic(paths.autostart, data);
 }
 
 bool write_app_launch_request(const std::string& app_dir, const std::string& script,

@@ -7,6 +7,8 @@
 #include <filesystem>
 #include <fstream>
 #include <functional>
+#include <unordered_map>
+#include <unordered_set>
 #include <vector>
 
 namespace portal {
@@ -40,30 +42,45 @@ const char* folder_for_kind(MediaKind kind) {
   return "Pictures";
 }
 
-std::string find_sidecar_cover(const std::filesystem::path& media_path, bool check_folder_names) {
-  namespace fs = std::filesystem;
-  std::error_code ec;
-  const fs::path dir = media_path.parent_path();
-  const std::string stem = media_path.stem().string();
-
-  const std::vector<std::string> stem_candidates = {
-      stem + ".jpg",
-      stem + ".jpeg",
-      stem + ".png",
-  };
-  for (const auto& name : stem_candidates) {
-    const fs::path p = dir / name;
-    if (fs::exists(p, ec) && fs::is_regular_file(p, ec)) return p.string();
+// File names per folder, listed once per scan: looking up sidecar covers
+// for every track with stat() costs up to 13 card accesses per file.
+class DirCache {
+ public:
+  bool has(const std::filesystem::path& dir, const std::string& name) {
+    auto it = dirs_.find(dir.string());
+    if (it == dirs_.end()) {
+      std::unordered_set<std::string> names;
+      std::error_code ec;
+      for (std::filesystem::directory_iterator d(dir, ec), end; d != end; d.increment(ec)) {
+        names.insert(d->path().filename().string());
+      }
+      it = dirs_.emplace(dir.string(), std::move(names)).first;
+    }
+    return it->second.count(name) > 0;
+  }
+  void add(const std::filesystem::path& dir, const std::string& name) {
+    auto it = dirs_.find(dir.string());
+    if (it != dirs_.end()) it->second.insert(name);
   }
 
+ private:
+  std::unordered_map<std::string, std::unordered_set<std::string>> dirs_;
+};
+
+std::string find_sidecar_cover(const std::filesystem::path& media_path, bool check_folder_names,
+                               DirCache& cache) {
+  const std::filesystem::path dir = media_path.parent_path();
+  const std::string stem = media_path.stem().string();
+  for (const char* ext : {".jpg", ".jpeg", ".png"}) {
+    if (cache.has(dir, stem + ext)) return (dir / (stem + ext)).string();
+  }
   if (check_folder_names) {
-    const std::vector<std::string> folder_candidates = {
+    static const char* kFolderCandidates[] = {
         "cover.jpg",  "cover.jpeg",  "cover.png",  "folder.jpg", "folder.png",
         "album.jpg",  "album.png",   "Cover.jpg",  "Cover.png",  "Folder.jpg",
     };
-    for (const auto& name : folder_candidates) {
-      const fs::path p = dir / name;
-      if (fs::exists(p, ec) && fs::is_regular_file(p, ec)) return p.string();
+    for (const char* name : kFolderCandidates) {
+      if (cache.has(dir, name)) return (dir / name).string();
     }
   }
   return {};
@@ -82,8 +99,15 @@ uint32_t read_be32(const uint8_t* p) {
 }
 
 std::string extract_mp3_apic(const std::filesystem::path& mp3_path,
-                             const std::filesystem::path& cache_dir) {
+                             const std::filesystem::path& cache_dir, DirCache& cache) {
   namespace fs = std::filesystem;
+  // Results are cached by path hash: <key>.jpg/.png, or <key>.none when the
+  // tag has no picture, so the (up to 12 MB) tag is read only once.
+  const std::string key = std::to_string(std::hash<std::string>{}(mp3_path.string()));
+  if (cache.has(cache_dir, key + ".jpg")) return (cache_dir / (key + ".jpg")).string();
+  if (cache.has(cache_dir, key + ".png")) return (cache_dir / (key + ".png")).string();
+  if (cache.has(cache_dir, key + ".none")) return {};
+
   std::ifstream in(mp3_path, std::ios::binary);
   if (!in.is_open()) return {};
 
@@ -96,12 +120,9 @@ std::string extract_mp3_apic(const std::filesystem::path& mp3_path,
   const uint32_t tag_size = read_syncsafe(&hdr[6]);
   if (tag_size == 0 || tag_size > 12 * 1024 * 1024) return {};
 
-  const std::string key = std::to_string(std::hash<std::string>{}(mp3_path.string()));
   std::error_code ec;
   const fs::path cached_jpg = cache_dir / (key + ".jpg");
   const fs::path cached_png = cache_dir / (key + ".png");
-  if (fs::exists(cached_jpg, ec)) return cached_jpg.string();
-  if (fs::exists(cached_png, ec)) return cached_png.string();
 
   std::vector<uint8_t> tag(tag_size);
   in.read(reinterpret_cast<char*>(tag.data()), static_cast<std::streamsize>(tag_size));
@@ -150,6 +171,9 @@ std::string extract_mp3_apic(const std::filesystem::path& mp3_path,
     }
     pos += 10 + frame_size;
   }
+  fs::create_directories(cache_dir, ec);
+  std::ofstream none(cache_dir / (key + ".none"), std::ios::trunc);
+  if (none.is_open()) cache.add(cache_dir, key + ".none");
   return {};
 }
 
@@ -166,8 +190,10 @@ std::vector<MediaEntry> scan_media_dir(const std::string& data_root, MediaKind k
   }
 
   const fs::path music_cache = fs::path(data_root) / "cache" / "music";
+  DirCache dir_cache;
 
-  for (const auto& entry : fs::recursive_directory_iterator(dir, ec)) {
+  for (fs::recursive_directory_iterator it_entry(dir, ec), end_entry; it_entry != end_entry; it_entry.increment(ec)) {
+    const auto& entry = *it_entry;
     if (!entry.is_regular_file(ec)) continue;
     const std::string ext = lower_ext(entry.path());
     if (!matches_kind(ext, kind)) continue;
@@ -183,12 +209,12 @@ std::vector<MediaEntry> scan_media_dir(const std::string& data_root, MediaKind k
     if (kind == MediaKind::Photo) {
       m.cover_path = m.path;
     } else if (kind == MediaKind::Music) {
-      m.cover_path = find_sidecar_cover(entry.path(), true);
+      m.cover_path = find_sidecar_cover(entry.path(), true, dir_cache);
       if (m.cover_path.empty() && ext == ".mp3") {
-        m.cover_path = extract_mp3_apic(entry.path(), music_cache);
+        m.cover_path = extract_mp3_apic(entry.path(), music_cache, dir_cache);
       }
     } else if (kind == MediaKind::Video) {
-      m.cover_path = find_sidecar_cover(entry.path(), false);
+      m.cover_path = find_sidecar_cover(entry.path(), false, dir_cache);
     }
 
     items.push_back(std::move(m));

@@ -54,8 +54,27 @@ setup_zram() {
 setup_zram
 rm -f "${LAUNCH_FLAG}" "${POWER_FLAG}"
 
+# Keep the log small: start over when it passes 1 MB.
+if [ -f "${PORTAL_DIR}/portal.log" ] && [ "$(wc -c < "${PORTAL_DIR}/portal.log")" -gt 1048576 ]; then
+  mv -f "${PORTAL_DIR}/portal.log" "${PORTAL_DIR}/portal.log.old"
+fi
 exec >> "${PORTAL_DIR}/portal.log" 2>&1
 echo "[PortalOS] Starting portal-xmb at $(date 2>/dev/null || echo boot)"
+
+# Boot timeline: seconds since power-on per step, in PortalOS/logs/boot.log
+# (portal-xmb adds its own steps). A boot that hangs ends at the step that
+# did not finish. Synced, so the lines survive switching the device off.
+BOOT_LOG="${PORTAL_DIR}/logs/boot.log"
+mkdir -p "${PORTAL_DIR}/logs"
+if [ -f "${BOOT_LOG}" ] && [ "$(wc -c < "${BOOT_LOG}")" -gt 65536 ]; then
+  mv -f "${BOOT_LOG}" "${BOOT_LOG}.old"
+fi
+boot_mark() {
+  echo "$(cut -d' ' -f1 /proc/uptime) runportal: $*" >> "${BOOT_LOG}"
+  sync "${BOOT_LOG}" 2>/dev/null || sync
+}
+echo "=== boot $(date '+%Y-%m-%d %H:%M:%S' 2>/dev/null)" >> "${BOOT_LOG}"
+boot_mark "start"
 
 # Daemons are started from /tmp with a library path outside the SD card so
 # they never hold files on it (see the SD resize).
@@ -76,6 +95,7 @@ setup_audio() {
 }
 
 setup_audio
+boot_mark "audio ready"
 
 # Log of the last SD resize, kept on internal storage (see expand_sdcard.sh).
 if [ -f /mnt/UDISK/portal_sd_expand.log ]; then
@@ -117,6 +137,7 @@ start_system_daemons() {
 }
 
 start_system_daemons
+boot_mark "daemons started"
 
 setup_wifi() {
   cd /tmp || return 0
@@ -214,8 +235,13 @@ apply_pending_ota() {
   echo "[PortalOS] Applying staged OTA update: ${OTA_PKG}"
   echo "$(date '+%Y-%m-%d %H:%M:%S')  apply $(cat "${PORTAL_DIR}/updates/pending_version.txt" 2>/dev/null)" >> "${PORTAL_DIR}/ota.log"
   start_ota_ui
-  cp "${BIN}" "${BIN}.bak" 2>/dev/null || true
-  cp "${PORTAL_DIR}/runportal.sh" "${PORTAL_DIR}/runportal.sh.bak" 2>/dev/null || true
+  # A backup that could not be written completely (card full) must never be
+  # restored over the working file: copy to a temp name, rename on success.
+  rm -f "${BIN}.bak" "${PORTAL_DIR}/runportal.sh.bak"
+  cp "${BIN}" "${BIN}.bak.tmp" 2>/dev/null && mv -f "${BIN}.bak.tmp" "${BIN}.bak"
+  cp "${PORTAL_DIR}/runportal.sh" "${PORTAL_DIR}/runportal.sh.bak.tmp" 2>/dev/null &&
+    mv -f "${PORTAL_DIR}/runportal.sh.bak.tmp" "${PORTAL_DIR}/runportal.sh.bak"
+  rm -f "${BIN}.bak.tmp" "${PORTAL_DIR}/runportal.sh.bak.tmp"
   killall -9 portal-powerd 2>/dev/null || true
 
   # The stock busybox tar has no -z option: decompress with gzip and pipe.
@@ -253,7 +279,7 @@ apply_pending_ota() {
     stop_ota_ui
     echo "[PortalOS] OTA update applied cleanly — restarting PortalOS!"
     echo "$(date '+%Y-%m-%d %H:%M:%S')    applied, restarting" >> "${PORTAL_DIR}/ota.log"
-    exec sh "${PORTAL_DIR}/runportal.sh"
+    PORTAL_OTA_RESTART=1 exec sh "${PORTAL_DIR}/runportal.sh"
   else
     echo "[PortalOS] OTA extraction failed — rolling back previous binaries"
     echo "$(date '+%Y-%m-%d %H:%M:%S')    extraction failed, rolled back" >> "${PORTAL_DIR}/ota.log"
@@ -332,6 +358,24 @@ setup_time() {
 
 # Services the user set to start at boot (My Apps -> Options -> Autostart).
 # PortalOS/apps/autostart.list: one "<app id> <start script>" per line.
+# Stops every running app service (flags of app_runner.sh), so nothing on
+# the card is open when it is unmounted for shutdown or reboot.
+stop_running_services() {
+  [ -d /tmp/portal_services ] && [ -f "${APP_RUNNER}" ] || return 0
+  for flag in /tmp/portal_services/*.running; do
+    [ -f "${flag}" ] || continue
+    app_id="$(basename "${flag}" .running)"
+    app_dir="${PORTAL_DIR}/apps/${app_id}"
+    stop_script=""
+    if command -v jq >/dev/null 2>&1 && [ -f "${app_dir}/app.json" ]; then
+      stop_script="$(jq -r '.service.stop // empty' "${app_dir}/app.json" 2>/dev/null)"
+    fi
+    [ -n "${stop_script}" ] || stop_script="stop.sh"
+    [ -f "${app_dir}/${stop_script}" ] || continue
+    sh "${APP_RUNNER}" stop "${app_dir}" "${stop_script}" </dev/null >/dev/null 2>&1 || true
+  done
+}
+
 start_autostart_services() {
   [ -f "${PORTAL_DIR}/apps/autostart.list" ] && [ -f "${APP_RUNNER}" ] || return 0
   while read -r app_id start_script; do
@@ -343,10 +387,13 @@ start_autostart_services() {
 }
 
 setup_wifi
+boot_mark "wifi started"
 setup_time
 probe_boot_partition || true
 apply_pending_ota || true
-start_autostart_services || true
+# After an OTA restart the services from the first pass are still running.
+[ -z "${PORTAL_OTA_RESTART:-}" ] && { start_autostart_services || true; }
+boot_mark "starting portal-xmb"
 
 EXTRA_ARGS=""
 while true; do
@@ -437,6 +484,15 @@ while true; do
       continue
     fi
 
+    case "${ACTION}" in
+      reboot|shutdown) ;;
+      *)
+        echo "[PortalOS] Unknown power action '${ACTION}', restarting the UI"
+        EXTRA_ARGS="--skip-coldboot"
+        continue
+        ;;
+    esac
+    stop_running_services
     exec >/dev/null 2>&1
     cd /tmp
     if [ -f /tmp/portal_mtp_active ] && [ -f "${PORTAL_DIR}/usb_mtp.sh" ]; then
@@ -459,6 +515,26 @@ while true; do
         exit 0
         ;;
     esac
+  fi
+
+  # A crash (signal, std::terminate) or an exit code without its request
+  # file: start the UI again instead of leaving a black screen. Three crashes
+  # within a minute end the loop (the updater then powers off), so a binary
+  # that cannot start does not loop forever.
+  if [ "${rc}" -ne 0 ]; then
+    now="$(cut -d. -f1 /proc/uptime)"
+    if [ -n "${CRASH_START:-}" ] && [ $((now - CRASH_START)) -lt 60 ]; then
+      CRASH_COUNT=$((CRASH_COUNT + 1))
+    else
+      CRASH_START="${now}"
+      CRASH_COUNT=1
+    fi
+    boot_mark "portal-xmb exited with ${rc} (crash ${CRASH_COUNT})"
+    if [ "${CRASH_COUNT}" -lt 3 ]; then
+      EXTRA_ARGS="--skip-coldboot"
+      sleep 1
+      continue
+    fi
   fi
 
   # Clean exit (e.g. user exited back to stock shell)

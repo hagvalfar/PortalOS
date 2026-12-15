@@ -9,6 +9,8 @@
 #endif
 
 #include <algorithm>
+#include <chrono>
+#include <memory>
 #include <array>
 #include <cmath>
 #include <cstdio>
@@ -85,6 +87,12 @@ std::string format_size_mb(uint64_t bytes) {
   char buf[32];
   std::snprintf(buf, sizeof(buf), "%.1f MB", mb);
   return buf;
+}
+
+int days_in_month(int year, int month) {
+  static const int kDays[12] = {31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31};
+  if (month == 2 && ((year % 4 == 0 && year % 100 != 0) || year % 400 == 0)) return 29;
+  return kDays[std::clamp(month, 1, 12) - 1];
 }
 
 int read_battery_percent() {
@@ -193,7 +201,8 @@ std::vector<std::string> discover_bootscreens(const std::string& assets_root) {
     if (fs::exists(dir / (std::string(id) + ".png"), ec)) ids.emplace_back(id);
   }
   std::vector<std::string> extra;
-  for (const auto& e : fs::directory_iterator(dir, ec)) {
+  for (fs::directory_iterator it_e(dir, ec), end_e; it_e != end_e; it_e.increment(ec)) {
+    const auto& e = *it_e;
     const std::string stem = e.path().stem().string();
     if (e.path().extension() != ".png" || (stem.size() >= 6 && stem.compare(stem.size() - 6, 6, "_thumb") == 0)) {
       continue;
@@ -263,6 +272,18 @@ XmbApp::~XmbApp() {
   if (update_thread_.joinable()) {
     update_thread_.join();
   }
+  if (library_thread_.joinable()) {
+    library_thread_.join();
+  }
+  if (wifi_thread_.joinable()) {
+    wifi_thread_.join();
+  }
+  if (bg_thread_.joinable()) {
+    bg_thread_.join();
+  }
+  if (cover_thread_.joinable()) {
+    cover_thread_.join();
+  }
   if (config_dirty_) {
     save_config(config_path_, cfg_);
   }
@@ -306,19 +327,15 @@ void XmbApp::init() {
   sfx_back_ = Mix_LoadWAV((cfg_.assets_root + "/sounds/back.wav").c_str());
   sfx_launch_ = Mix_LoadWAV((cfg_.assets_root + "/sounds/launch.wav").c_str());
 #endif
+  // Themes first (a few small files): the first frame already has the
+  // configured colours. Games, media and apps load in the background.
+  installed_themes_ = discover_installed_themes(cfg_.data_root, cfg_.assets_root);
   apply_active_theme();
   apply_rgb_leds(cfg_, current_theme_);
   apply_timezone();
   recover_interrupted_installs(cfg_.data_root);
-  if (!cfg_.setup_completed) {
-    reload_libraries();
-    init_setup_wizard();
-  } else if (fast_start_ || cfg_.skip_coldboot) {
-    // Render the first frame immediately, scan libraries on frame 2.
-    pending_library_reload_ = true;
-  } else {
-    reload_libraries();
-  }
+  reload_libraries();
+  if (!cfg_.setup_completed) init_setup_wizard();
   {
     // Apps read the running version from here (PORTAL_VERSION).
     std::ofstream vf(cfg_.data_root + "/PortalOS/version.txt", std::ios::trunc);
@@ -346,7 +363,7 @@ void XmbApp::init() {
     state_timer_ = 0.0f;
   }
 
-  if (std::filesystem::exists("/tmp/portal_sd_expand_result")) {
+  if (path_exists("/tmp/portal_sd_expand_result")) {
     std::ifstream rf("/tmp/portal_sd_expand_result");
     std::string msg;
     if (std::getline(rf, msg) && !msg.empty()) {
@@ -355,7 +372,7 @@ void XmbApp::init() {
     std::error_code ec;
     std::filesystem::remove("/tmp/portal_sd_expand_result", ec);
   }
-  if (std::filesystem::exists("/tmp/portal_ppsspp_error")) {
+  if (path_exists("/tmp/portal_ppsspp_error")) {
     std::ifstream ef("/tmp/portal_ppsspp_error");
     std::string msg;
     if (std::getline(ef, msg) && !msg.empty()) {
@@ -381,8 +398,7 @@ void XmbApp::init_setup_wizard() {
       load_theme_store_catalog(cfg_.data_root, cfg_.assets_root, cfg_.theme_store_url, false);
   app_catalog_ = load_app_catalog(cfg_.data_root, cfg_.assets_root);
   rebuild_setup_app_list();
-  wifi_status_ = get_wifi_status_text();
-  wifi_list_ = scan_wifi_networks();
+  start_wifi_scan(false);
   wifi_entering_pass_ = false;
   wifi_password_.clear();
   update_info_ = UpdateInfo{};
@@ -396,8 +412,17 @@ void XmbApp::stop_background_scraper() {
 }
 
 void XmbApp::start_background_scraper() {
-  stop_background_scraper();
   if (!cfg_.auto_scrape_boxart) return;
+  // A running scraper finishes its current download first (up to 8 s of
+  // curl): ask it to stop and start the new one from poll_library_scan()
+  // once it is done, instead of blocking the UI in join().
+  if (scrape_running_.load()) {
+    scrape_stop_.store(true);
+    scrape_restart_ = true;
+    return;
+  }
+  if (scrape_thread_.joinable()) scrape_thread_.join();  // finished, returns at once
+  scrape_restart_ = false;
 
   std::vector<PspGameEntry> snapshot;
   {
@@ -407,37 +432,235 @@ void XmbApp::start_background_scraper() {
   if (snapshot.empty()) return;
 
   scrape_stop_.store(false);
+  scrape_running_.store(true);
   const std::string data_root = cfg_.data_root;
   scrape_thread_ = std::thread([this, snapshot = std::move(snapshot), data_root]() mutable {
+    // Offline (no default route yet, e.g. first boot before Wi-Fi setup):
+    // don't try; the next library scan starts the scraper again.
+    bool online = false;
+    if (std::FILE* rf = std::fopen("/proc/net/route", "r")) {
+      char line[256];
+      while (std::fgets(line, sizeof(line), rf)) {
+        char iface[64];
+        unsigned long dest = 1;
+        if (std::sscanf(line, "%63s %lx", iface, &dest) == 2 && dest == 0) {
+          online = true;
+          break;
+        }
+      }
+      std::fclose(rf);
+    }
+    if (!online) {
+      scrape_running_.store(false);
+      return;
+    }
     for (std::size_t i = 0; i < snapshot.size(); ++i) {
       if (scrape_stop_.load()) break;
       if (!snapshot[i].icon_path.empty()) continue;
-      if (scrape_psp_boxart(snapshot[i], data_root, false)) {
+      if (scrape_psp_boxart(snapshot[i], data_root, false, &scrape_stop_)) {
         std::lock_guard<std::mutex> lock(games_mutex_);
         if (i < games_.size() && games_[i].path == snapshot[i].path) {
           games_[i].icon_path = snapshot[i].icon_path;
         }
       }
     }
+    scrape_running_.store(false);
   });
 }
 
+XmbApp::LibraryScan XmbApp::scan_library(const std::string& data_root) {
+  LibraryScan scan;
+  scan.games = scan_psp_games(data_root);
+  scan.photos = scan_media_dir(data_root, MediaKind::Photo);
+  scan.music = scan_media_dir(data_root, MediaKind::Music);
+  scan.videos = scan_media_dir(data_root, MediaKind::Video);
+  scan.apps = discover_installed_apps(data_root);
+  scan.autostart = load_autostart(data_root);
+  for (const auto& a : scan.apps) {
+    if (!a.is_service()) continue;
+    const bool running = service_running(a, data_root);  // runs a shell: keep off the UI thread
+    scan.running[a.id] = running;
+    if (running) scan.info[a.id] = service_info_text(a, "{ip}", data_root);
+  }
+  return scan;
+}
+
 void XmbApp::reload_libraries() {
-  stop_background_scraper();
+  if (library_loading_) {
+    library_rescan_ = true;  // files changed during the scan: scan again afterwards
+    return;
+  }
+  if (library_thread_.joinable()) library_thread_.join();
+  library_loading_ = true;
+  library_done_.store(false);
+  const std::string root = cfg_.data_root;
+  const auto started = std::chrono::steady_clock::now();
+  library_thread_ = std::thread([this, root, started]() {
+    library_result_ = scan_library(root);
+    const auto ms = std::chrono::duration_cast<std::chrono::milliseconds>(
+                        std::chrono::steady_clock::now() - started).count();
+    char msg[160];
+    std::snprintf(msg, sizeof(msg), "library scanned: %zu games, %zu songs, %zu photos, %zu videos in %lld ms",
+                  library_result_.games.size(), library_result_.music.size(),
+                  library_result_.photos.size(), library_result_.videos.size(),
+                  static_cast<long long>(ms));
+    boot_mark(root, msg);
+    library_done_.store(true);
+  });
+}
+
+bool XmbApp::run_in_background(std::function<void()> work, std::function<void()> finish) {
+  if (bg_busy_) {
+    show_toast(tr(cfg_.language, "toast.busy"));
+    return false;
+  }
+  if (bg_thread_.joinable()) bg_thread_.join();
+  bg_busy_ = true;
+  bg_done_.store(false);
+  bg_finish_ = std::move(finish);
+  bg_thread_ = std::thread([this, work = std::move(work)]() {
+    work();
+    bg_done_.store(true);
+  });
+  return true;
+}
+
+void XmbApp::poll_background() {
+  if (!bg_busy_ || !bg_done_.load()) return;
+  bg_thread_.join();
+  bg_busy_ = false;
+  bg_done_.store(false);
+  auto finish = std::move(bg_finish_);
+  bg_finish_ = nullptr;
+  if (finish) finish();
+}
+
+void XmbApp::connect_wifi_async(const std::string& ssid, const std::string& password) {
+  auto msg = std::make_shared<std::string>();
+  if (run_in_background([ssid, password, msg]() { connect_wifi(ssid, password, *msg); },
+                        [this, msg]() {
+                          show_toast(*msg);
+                          start_wifi_scan(false);  // refreshes list and status
+                        })) {
+    show_toast(tr(cfg_.language, "toast.busy"));
+  }
+}
+
+void XmbApp::scan_bluetooth_async(bool toast_when_done) {
+  auto list = std::make_shared<std::vector<BluetoothDevice>>();
+  run_in_background([list]() { *list = scan_bluetooth_devices(); },
+                    [this, list, toast_when_done]() {
+                      bt_list_ = std::move(*list);
+                      bt_cursor_ = std::clamp(bt_cursor_, 0, static_cast<int>(bt_list_.size()) + 1);
+                      if (toast_when_done) show_toast(tr(cfg_.language, "toast.bt_done"));
+                    });
+}
+
+void XmbApp::start_wifi_scan(bool toast_when_done) {
+  wifi_scan_toast_ = wifi_scan_toast_ || toast_when_done;
+  if (wifi_scanning_) return;
+  if (wifi_thread_.joinable()) wifi_thread_.join();
+  wifi_scanning_ = true;
+  wifi_scan_done_.store(false);
+  wifi_thread_ = std::thread([this]() {
+    wifi_scan_result_ = scan_wifi_networks();
+    wifi_scan_status_ = get_wifi_status_text();
+    wifi_scan_done_.store(true);
+  });
+}
+
+void XmbApp::poll_wifi_scan() {
+  if (!wifi_scanning_ || !wifi_scan_done_.load()) return;
+  wifi_thread_.join();
+  wifi_scanning_ = false;
+  wifi_scan_done_.store(false);
+  const int old_n = static_cast<int>(wifi_list_.size());
+  wifi_list_ = std::move(wifi_scan_result_);
+  wifi_scan_result_.clear();
+  wifi_status_ = wifi_scan_status_;
+  // A cursor on a network row stays in the list; one on the rows after it
+  // (rescan, next) stays on the same row.
+  const int n = static_cast<int>(wifi_list_.size());
+  auto keep = [&](int cur, int extra_rows) {
+    if (old_n == 0) return 0;  // first scan: start on the first network
+    if (cur >= old_n) return std::min(n + (cur - old_n), n + extra_rows - 1);
+    return n > 0 ? std::min(cur, n - 1) : 0;
+  };
+  wifi_cursor_ = keep(wifi_cursor_, 1);
+  if (screen_ == AppScreen::SetupWizard && setup_step_ == 1) setup_cursor_ = keep(setup_cursor_, 2);
+  if (wifi_scan_toast_) show_toast(tr(cfg_.language, "toast.wifi_done"));
+  // Covers that could not be fetched offline can be fetched now.
+  if (wifi_status_.rfind("Connected", 0) == 0 && !scrape_running_.load()) start_background_scraper();
+  wifi_scan_toast_ = false;
+}
+
+void XmbApp::poll_cover_search() {
+  if (!cover_busy_ || !cover_done_.load()) return;
+  cover_thread_.join();
+  cover_busy_ = false;
+  if (cover_ok_) {
+    std::lock_guard<std::mutex> lock(games_mutex_);
+    for (auto& g : games_) {
+      if (g.path == cover_result_.path) g.icon_path = cover_result_.icon_path;
+    }
+  }
+  show_toast(std::string(tr(cfg_.language, cover_ok_ ? "toast.cover_ok" : "toast.cover_none")) +
+             cover_result_.title);
+}
+
+void XmbApp::poll_library_scan() {
+  if (scrape_restart_ && !scrape_running_.load()) start_background_scraper();
+  if (!library_loading_ || !library_done_.load()) return;
+  library_thread_.join();
+  library_loading_ = false;
+  LibraryScan scan = std::move(library_result_);
+  library_result_ = LibraryScan{};
+
+  // Keep the selection on the same game / file when the lists change.
+  auto keep_cursor = [this](XmbCategory cat, const std::string& old_path, auto&& path_of, int n) {
+    int& idx = item_index_[static_cast<int>(cat)];
+    for (int i = 0; i < n; ++i) {
+      if (!old_path.empty() && path_of(i) == old_path) {
+        idx = i;
+        return;
+      }
+    }
+    idx = std::clamp(idx, 0, std::max(0, n - 1));
+  };
+  const int gi = item_index_[static_cast<int>(XmbCategory::Game)];
+  const std::string old_game = (gi >= 0 && gi < static_cast<int>(games_.size())) ? games_[gi].path : "";
   {
     std::lock_guard<std::mutex> lock(games_mutex_);
-    games_ = scan_psp_games(cfg_.data_root);
+    games_ = std::move(scan.games);
   }
-  refresh_installed_apps();
-  photos_ = scan_media_dir(cfg_.data_root, MediaKind::Photo);
-  music_ = scan_media_dir(cfg_.data_root, MediaKind::Music);
-  videos_ = scan_media_dir(cfg_.data_root, MediaKind::Video);
-  installed_themes_ = discover_installed_themes(cfg_.data_root, cfg_.assets_root);
-  // init() applies the theme before any theme has been discovered; apply it
-  // again now so the configured theme (not the built-in fallback) is used.
-  apply_active_theme();
-  apply_rgb_leds(cfg_, current_theme_);
+  keep_cursor(XmbCategory::Game, old_game, [this](int i) { return games_[i].path; },
+              static_cast<int>(games_.size()));
+  photos_ = std::move(scan.photos);
+  music_ = std::move(scan.music);
+  videos_ = std::move(scan.videos);
+  for (XmbCategory c : {XmbCategory::Photo, XmbCategory::Music, XmbCategory::Video}) {
+    const int n = item_count_for_category(c);
+    int& idx = item_index_[static_cast<int>(c)];
+    idx = std::clamp(idx, 0, std::max(0, n - 1));
+  }
+  installed_apps_ = std::move(scan.apps);
+  autostart_ids_ = std::move(scan.autostart);
+  service_running_ = std::move(scan.running);
+  service_info_ = std::move(scan.info);
+  if (photos_.empty()) {
+    photo_cursor_ = 0;
+    if (screen_ == AppScreen::PhotoViewer) screen_ = AppScreen::MainXmb;
+  } else {
+    photo_cursor_ = std::clamp(photo_cursor_, 0, static_cast<int>(photos_.size()) - 1);
+  }
+  if (active_cat_ != static_cast<int>(XmbCategory::Settings)) {
+    smooth_item_ = static_cast<float>(item_index_[active_cat_]);
+  }
   start_background_scraper();
+  if (library_rescan_) {
+    library_rescan_ = false;
+    reload_libraries();
+  }
 }
 
 void XmbApp::apply_active_theme() {
@@ -518,12 +741,7 @@ void XmbApp::handle_wifi_osk_input(const InputState& input) {
         if (!wifi_password_.empty()) wifi_password_.pop_back();
         play_sfx(sfx_back_);
       } else if (osk_col_ == 10) {
-        std::string msg;
-        if (connect_wifi(wifi_target_ssid_, wifi_password_, msg)) {
-          wifi_status_ = msg;
-          wifi_list_ = scan_wifi_networks();
-        }
-        show_toast(msg);
+        connect_wifi_async(wifi_target_ssid_, wifi_password_);
         wifi_entering_pass_ = false;
         play_sfx(sfx_select_);
       }
@@ -737,7 +955,7 @@ int timezone_index(const std::string& id) {
   return 0;
 }
 
-bool clock_is_utc() { return std::filesystem::exists("/mnt/UDISK/portal_clock_utc"); }
+bool clock_is_utc() { return path_exists("/mnt/UDISK/portal_clock_utc"); }
 }  // namespace
 
 void XmbApp::apply_timezone() {
@@ -753,13 +971,13 @@ void XmbApp::apply_timezone() {
 
 void XmbApp::sync_time_now() {
   const std::string script = cfg_.data_root + "/PortalOS/time_sync.sh";
-  if (!std::filesystem::exists(script)) return;
+  if (!path_exists(script)) return;
   const std::string cmd =
       "(cd /tmp && sh " + shell_quote(script) + " once) </dev/null >/dev/null 2>&1 &";
   if (std::system(cmd.c_str()) == 0) show_toast(tr(cfg_.language, "toast.time_sync"));
 }
 
-static bool usb_mtp_active() { return std::filesystem::exists("/tmp/portal_mtp_active"); }
+static bool usb_mtp_active() { return path_exists("/tmp/portal_mtp_active"); }
 
 // Starts or stops the MTP gadget (target/tg5050/usb_mtp.sh) in the
 // background: setting up the USB gadget can take seconds, and running it
@@ -770,7 +988,7 @@ constexpr const char* kMtpResult = "/tmp/portal_mtp_result";
 void XmbApp::toggle_usb_mtp() {
   if (mtp_busy_) return;
   const std::string script = cfg_.data_root + "/PortalOS/usb_mtp.sh";
-  if (!std::filesystem::exists(script)) {
+  if (!path_exists(script)) {
     show_toast(tr(cfg_.language, "toast.mtp_err"));
     return;
   }
@@ -860,13 +1078,16 @@ std::string XmbApp::item_label(XmbCategory cat, int idx) const {
   switch (cat) {
     case XmbCategory::Settings: return tr(cfg_.language, kSettingsEntries[idx].key);
     case XmbCategory::Photo:
+      if (photos_.empty() && library_loading_) return tr(cfg_.language, "empty.loading");
       return photos_.empty() ? tr(cfg_.language, "empty.photo") : photos_[idx].display_name;
     case XmbCategory::Music:
+      if (music_.empty() && library_loading_) return tr(cfg_.language, "empty.loading");
       return music_.empty() ? tr(cfg_.language, "empty.music") : music_[idx].display_name;
     case XmbCategory::Video:
+      if (videos_.empty() && library_loading_) return tr(cfg_.language, "empty.loading");
       return videos_.empty() ? tr(cfg_.language, "empty.video") : videos_[idx].display_name;
     case XmbCategory::Game: {
-      if (games_.empty()) return tr(cfg_.language, "empty.game");
+      if (games_.empty()) return tr(cfg_.language, library_loading_ ? "empty.loading" : "empty.game");
       return games_[idx].title;
     }
     case XmbCategory::Store: return tr(cfg_.language, kStoreKeys[idx]);
@@ -944,14 +1165,51 @@ std::string XmbApp::item_icon_path(XmbCategory cat, int idx, bool& is_wide_thumb
   }
 }
 
+bool XmbApp::exit_busy() const {
+  return app_job_running_.load() || update_task_.load() == kUpdateDownloading || bg_busy_;
+}
+
 XmbUpdateResult XmbApp::update(float dt, const InputState& input) {
+  if (quit_deferred_) {
+    // Keep the workers polled; input is ignored until the exit happens.
+    XmbUpdateResult r = update_frame(dt, InputState{});
+    if (!r.should_quit && exit_busy() && !input.quit_requested) {
+      deferred_toast_ -= dt;
+      if (deferred_toast_ <= 0.0f) {
+        deferred_toast_ = 2.5f;
+        show_toast(tr(cfg_.language, update_task_.load() == kUpdateDownloading ? "upd.wait_dl"
+                                                                               : "toast.app_wait"));
+      }
+      return {};
+    }
+    if (!r.should_quit) r = deferred_quit_;
+    quit_deferred_ = false;
+    save_config_if_dirty();
+    return r;
+  }
+  XmbUpdateResult r = update_frame(dt, input);
+  if (r.should_quit) {
+    if (exit_busy() && !input.quit_requested) {
+      quit_deferred_ = true;
+      deferred_quit_ = r;
+      deferred_toast_ = 0.0f;
+      return {};
+    }
+    // _exit on the device skips ~XmbApp: settings changed in the VSH menu
+    // or by FN keys must be written now.
+    save_config_if_dirty();
+  }
+  return r;
+}
+
+XmbUpdateResult XmbApp::update_frame(float dt, const InputState& input) {
   XmbUpdateResult res;
   last_input_ = input;
   time_sec_ += dt;
-  if (pending_library_reload_ && time_sec_ > 0.05f) {
-    pending_library_reload_ = false;
-    reload_libraries();
-  }
+  poll_library_scan();
+  poll_cover_search();
+  poll_wifi_scan();
+  poll_background();
   if (toast_timer_ > 0.0f) {
     toast_timer_ = std::max(0.0f, toast_timer_ - dt);
   }
@@ -1039,15 +1297,10 @@ XmbUpdateResult XmbApp::update(float dt, const InputState& input) {
             wifi_password_.clear();
             wifi_entering_pass_ = true;
           } else {
-            std::string msg;
-            connect_wifi(wifi_target_ssid_, "", msg);
-            wifi_status_ = get_wifi_status_text();
-            show_toast(msg);
+            connect_wifi_async(wifi_target_ssid_, "");
           }
         } else if (setup_cursor_ == n) {
-          wifi_list_ = scan_wifi_networks();
-          wifi_status_ = get_wifi_status_text();
-          show_toast(tr(cfg_.language, "toast.wifi_done"));
+          start_wifi_scan(true);
         } else {
           setup_step_ = 2;
           setup_cursor_ = 0;
@@ -1095,12 +1348,18 @@ XmbUpdateResult XmbApp::update(float dt, const InputState& input) {
         switch (setup_cursor_) {
           case 0: setup_year_ = std::clamp(setup_year_ + lr, 2024, 2035); break;
           case 1: setup_month_ = 1 + ((setup_month_ - 1 + lr + 12) % 12); break;
-          case 2: setup_day_ = 1 + ((setup_day_ - 1 + lr + 31) % 31); break;
+          case 2: {
+            const int dim = days_in_month(setup_year_, setup_month_);
+            setup_day_ = 1 + ((setup_day_ - 1 + lr + dim) % dim);
+            break;
+          }
           case 3: setup_hour_ = (setup_hour_ + lr + 24) % 24; break;
           case 4: setup_minute_ = (setup_minute_ + lr + 60) % 60; break;
           case 5: cfg_.clock_12h = !cfg_.clock_12h; break;
           default: break;
         }
+        // Feb 30 and the like would make `date -s` fail.
+        setup_day_ = std::min(setup_day_, days_in_month(setup_year_, setup_month_));
       }
       if (input.is_pressed(Action::Confirm)) {
         if (setup_cursor_ == 5) {
@@ -1137,11 +1396,17 @@ XmbUpdateResult XmbApp::update(float dt, const InputState& input) {
           play_sfx(sfx_scroll_);
         }
         if (input.is_pressed(Action::Confirm)) {
-          const auto& chosen = store_catalog_[setup_cursor_];
-          install_theme_from_catalog(chosen, cfg_.data_root);
+          const ThemeSpec chosen = store_catalog_[setup_cursor_];
           cfg_.active_theme = chosen.id;
-          installed_themes_ = discover_installed_themes(cfg_.data_root, cfg_.assets_root);
-          apply_active_theme();
+          // Download in the background; the preview (current_theme_) stays
+          // until the installed theme is applied.
+          const std::string root = cfg_.data_root;
+          run_in_background([chosen, root]() { install_theme_from_catalog(chosen, root); },
+                            [this]() {
+                              installed_themes_ = discover_installed_themes(cfg_.data_root, cfg_.assets_root);
+                              apply_active_theme();
+                              apply_rgb_leds(cfg_, current_theme_);
+                            });
           apply_rgb_leds(cfg_, current_theme_);
           play_sfx(sfx_select_);
           setup_step_ = 5;
@@ -1192,7 +1457,7 @@ XmbUpdateResult XmbApp::update(float dt, const InputState& input) {
         apply_rgb_leds(cfg_, current_theme_);
         play_sfx(sfx_select_);
 #ifdef PORTAL_TARGET_TG5050
-        if (!std::filesystem::exists(cfg_.data_root + "/PortalOS/.sd_expanded")) {
+        if (!path_exists(cfg_.data_root + "/PortalOS/.sd_expanded")) {
           screen_ = AppScreen::ExpandingSdView;
           state_timer_ = 0.0f;
           return res;
@@ -1239,7 +1504,7 @@ XmbUpdateResult XmbApp::update(float dt, const InputState& input) {
         }
       }
       if (resize_done_timer_ < 0.0f &&
-          std::filesystem::exists(ota_ui_mode_ ? "/tmp/portal_ota_done" : "/tmp/portal_sd_done")) {
+          path_exists(ota_ui_mode_ ? "/tmp/portal_ota_done" : "/tmp/portal_sd_done")) {
         resize_target_progress_ = 1.0f;
         resize_done_timer_ = 0.0f;
         if (resize_status_text_.empty()) {
@@ -1461,7 +1726,7 @@ XmbUpdateResult XmbApp::update(float dt, const InputState& input) {
     if (input.is_pressed(Action::R1)) photo_zoom_ = std::min(4.0f, photo_zoom_ + 0.5f);
     if (input.is_pressed(Action::L1)) photo_zoom_ = std::max(1.0f, photo_zoom_ - 0.5f);
     if (input.is_pressed(Action::Options) && !photos_.empty()) {
-      cfg_.custom_wallpaper = photos_[photo_cursor_].path;
+      if (photo_cursor_ < static_cast<int>(photos_.size())) cfg_.custom_wallpaper = photos_[photo_cursor_].path;
       config_dirty_ = true;
       save_config(config_path_, cfg_);
       show_toast(tr(cfg_.language, "toast.wallpaper"));
@@ -1517,23 +1782,43 @@ XmbUpdateResult XmbApp::update(float dt, const InputState& input) {
         store_cursor_ = (store_cursor_ + 1) % static_cast<int>(store_catalog_.size());
       }
       if (input.is_pressed(Action::Confirm)) {
-        auto& item = store_catalog_[store_cursor_];
-        if (install_theme_from_catalog(item, cfg_.data_root)) {
-          item.installed = true;
-          cfg_.active_theme = item.id;
-          config_dirty_ = true;
-          save_config(config_path_, cfg_);
-          installed_themes_ = discover_installed_themes(cfg_.data_root, cfg_.assets_root);
-          apply_active_theme();
-          show_toast(std::string(tr(cfg_.language, "toast.theme_ok")) + item.name);
-        } else {
-          show_toast(tr(cfg_.language, "toast.theme_err"));
+        const ThemeSpec item = store_catalog_[store_cursor_];
+        const std::string root = cfg_.data_root;
+        auto ok = std::make_shared<bool>(false);
+        if (run_in_background(
+                [item, root, ok]() { *ok = install_theme_from_catalog(item, root); },
+                [this, item, ok]() {
+                  if (!*ok) {
+                    show_toast(tr(cfg_.language, "toast.theme_err"));
+                    return;
+                  }
+                  for (auto& t : store_catalog_) {
+                    if (t.id == item.id) t.installed = true;
+                  }
+                  cfg_.active_theme = item.id;
+                  config_dirty_ = true;
+                  save_config_if_dirty();
+                  installed_themes_ = discover_installed_themes(cfg_.data_root, cfg_.assets_root);
+                  apply_active_theme();
+                  show_toast(std::string(tr(cfg_.language, "toast.theme_ok")) + item.name);
+                })) {
+          show_toast(tr(cfg_.language, "toast.busy"));
         }
       }
       if (input.is_pressed(Action::Options)) {
-        store_catalog_ = load_theme_store_catalog(cfg_.data_root, cfg_.assets_root,
-                                                  cfg_.theme_store_url, true);
-        show_toast(tr(cfg_.language, "toast.tstore_ref"));
+        auto list = std::make_shared<std::vector<ThemeSpec>>();
+        const std::string root = cfg_.data_root, assets = cfg_.assets_root, url = cfg_.theme_store_url;
+        if (run_in_background(
+                [list, root, assets, url]() { *list = load_theme_store_catalog(root, assets, url, true); },
+                [this, list]() {
+                  store_catalog_ = std::move(*list);
+                  store_cursor_ = store_catalog_.empty()
+                                      ? 0
+                                      : std::clamp(store_cursor_, 0, static_cast<int>(store_catalog_.size()) - 1);
+                  show_toast(tr(cfg_.language, "toast.tstore_ref"));
+                })) {
+          show_toast(tr(cfg_.language, "toast.busy"));
+        }
       }
     }
     return res;
@@ -1591,15 +1876,10 @@ XmbUpdateResult XmbApp::update(float dt, const InputState& input) {
           wifi_password_.clear();
           wifi_entering_pass_ = true;
         } else {
-          std::string msg;
-          connect_wifi(wifi_target_ssid_, "", msg);
-          wifi_status_ = get_wifi_status_text();
-          show_toast(msg);
+          connect_wifi_async(wifi_target_ssid_, "");
         }
       } else {
-        wifi_list_ = scan_wifi_networks();
-        wifi_status_ = get_wifi_status_text();
-        show_toast(tr(cfg_.language, "toast.wifi_done"));
+        start_wifi_scan(true);
       }
     }
     return res;
@@ -1627,15 +1907,20 @@ XmbUpdateResult XmbApp::update(float dt, const InputState& input) {
         bt_power_ = !bt_power_;
         set_bluetooth_power(bt_power_);
       } else if (bt_cursor_ == 1) {
-        bt_list_ = scan_bluetooth_devices();
-        show_toast(tr(cfg_.language, "toast.bt_done"));
+        scan_bluetooth_async(true);
       } else {
         const int idx = bt_cursor_ - 2;
         if (idx >= 0 && idx < n) {
-          std::string msg;
-          connect_bluetooth(bt_list_[idx].mac, msg);
-          bt_list_ = scan_bluetooth_devices();
-          show_toast(msg);
+          auto msg = std::make_shared<std::string>();
+          const std::string mac = bt_list_[idx].mac;
+          if (run_in_background(
+                  [mac, msg]() { connect_bluetooth(mac, *msg); },
+                  [this, msg]() {
+                    show_toast(*msg);
+                    scan_bluetooth_async(false);
+                  })) {
+            show_toast(tr(cfg_.language, "toast.busy"));
+          }
         }
       }
     }
@@ -1754,17 +2039,21 @@ XmbUpdateResult XmbApp::update(float dt, const InputState& input) {
 
   if (input.is_pressed(Action::Options) && cat == XmbCategory::Game &&
       idx < static_cast<int>(games_.size())) {
-    PspGameEntry copy;
-    {
-      std::lock_guard<std::mutex> lock(games_mutex_);
-      copy = games_[idx];
-    }
-    if (scrape_psp_boxart(copy, cfg_.data_root, true)) {
-      std::lock_guard<std::mutex> lock(games_mutex_);
-      if (idx < static_cast<int>(games_.size())) games_[idx].icon_path = copy.icon_path;
-      show_toast(std::string(tr(cfg_.language, "toast.cover_ok")) + copy.title);
-    } else {
-      show_toast(std::string(tr(cfg_.language, "toast.cover_none")) + copy.title);
+    // Up to a few curl downloads: in the background, see poll_cover_search().
+    if (!cover_busy_) {
+      if (cover_thread_.joinable()) cover_thread_.join();
+      {
+        std::lock_guard<std::mutex> lock(games_mutex_);
+        cover_result_ = games_[idx];
+      }
+      cover_busy_ = true;
+      cover_done_.store(false);
+      play_sfx(sfx_select_);
+      const std::string root = cfg_.data_root;
+      cover_thread_ = std::thread([this, root]() {
+        cover_ok_ = scrape_psp_boxart(cover_result_, root, true);
+        cover_done_.store(true);
+      });
     }
   }
 
@@ -1792,7 +2081,13 @@ XmbUpdateResult XmbApp::update(float dt, const InputState& input) {
         break;
       case XmbCategory::Game:
         if (idx < static_cast<int>(games_.size())) {
-          trigger_gameboot(games_[idx]);
+          PspGameEntry game;
+          {
+            // The scraper thread may be setting icon_path right now.
+            std::lock_guard<std::mutex> lock(games_mutex_);
+            game = games_[idx];
+          }
+          trigger_gameboot(game);
         }
         break;
       case XmbCategory::Store:
@@ -1880,13 +2175,12 @@ void XmbApp::open_settings_entry(SettingsEntry entry, XmbUpdateResult& res) {
     case SettingsEntry::Wifi:
       wifi_cursor_ = 0;
       wifi_entering_pass_ = false;
-      wifi_status_ = get_wifi_status_text();
-      wifi_list_ = scan_wifi_networks();
+      start_wifi_scan(false);
       screen_ = AppScreen::WifiSettingsView;
       break;
     case SettingsEntry::Bluetooth:
       bt_cursor_ = 0;
-      bt_list_ = scan_bluetooth_devices();
+      scan_bluetooth_async(false);
       screen_ = AppScreen::BluetoothSettingsView;
       break;
     case SettingsEntry::Update:
@@ -2164,7 +2458,15 @@ void XmbApp::draw_status_bar(Renderer& r) {
 
   const float cy = 27.0f;
   float rx = Renderer::kWidth - kEdge - 3.0f;
-  const int bat = read_battery_percent();
+  // sysfs reads go through the kernel's power-supply driver; the value only
+  // changes slowly, so poll it every 5 s instead of every frame.
+  static int bat = -1;
+  static Uint32 bat_ticks = 0;
+  const Uint32 now_ticks = SDL_GetTicks();
+  if (bat < 0 || now_ticks - bat_ticks > 5000) {
+    bat = read_battery_percent();
+    bat_ticks = now_ticks;
+  }
   if (cfg_.show_battery_percent) {
     const std::string bat_str = std::to_string(bat) + "%";
     r.draw_text(bat_str, rx, 14.0f, 20, {1.0f, 1.0f, 1.0f, 0.95f}, false, true);
@@ -2387,7 +2689,7 @@ void XmbApp::render_active_screen(Renderer& r) {
                     sel ? Color4{1.0f, 1.0f, 1.0f, 1.0f} : Color4{1.0f, 1.0f, 1.0f, 0.90f});
       }
     } else if (setup_step_ == 1) {
-      r.draw_text("Status: " + wifi_status_, 160.0f, 170.0f, 17, {0.80f, 0.80f, 0.80f, 0.90f});
+      r.draw_text(wifi_scanning_ ? std::string(tr(cfg_.language, "wifi.scanning")) : "Status: " + wifi_status_, 160.0f, 170.0f, 17, {0.80f, 0.80f, 0.80f, 0.90f});
       if (wifi_entering_pass_) {
         render_wifi_osk(r, 208.0f);
       } else {
@@ -2907,7 +3209,7 @@ void XmbApp::render_active_screen(Renderer& r) {
   if (screen_ == AppScreen::WifiSettingsView) {
     r.draw_rounded_rect(140.0f, 95.0f, 1000.0f, 520.0f, style::kRadius, style::kSurface);
     r.draw_text(tr(cfg_.language, "wifi.title"), 180.0f, 124.0f, 24, {1.0f, 1.0f, 1.0f, 1.0f});
-    r.draw_text(wifi_status_, 180.0f, 160.0f, 17, {0.80f, 0.80f, 0.80f, 0.92f});
+    r.draw_text(wifi_scanning_ ? std::string(tr(cfg_.language, "wifi.scanning")) : wifi_status_, 180.0f, 160.0f, 17, {0.80f, 0.80f, 0.80f, 0.92f});
 
     if (wifi_entering_pass_) {
       render_wifi_osk(r, 198.0f);

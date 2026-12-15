@@ -8,6 +8,7 @@
 #include <vector>
 
 #include "core/config.hpp"
+#include "core/hardware.hpp"
 #include "core/input.hpp"
 #include "ui/renderer.hpp"
 #include "ui/xmb.hpp"
@@ -41,6 +42,15 @@ int main(int argc, char* argv[]) {
     else if (arg == "--ota-ui") ota_ui = true;
   }
 
+  // Line-buffered: log lines reach portal.log even if the process hangs.
+  std::setvbuf(stdout, nullptr, _IOLBF, 0);
+  // TZ is changed later (apply_timezone) while worker threads may read the
+  // environment. With TZ already present glibc's setenv only swaps that
+  // entry's pointer and never reallocates environ under a reader.
+  if (!std::getenv("TZ")) setenv("TZ", "UTC0", 1);
+  const bool mark_boot = !resize_ui && !ota_ui;
+  if (mark_boot) portal::boot_mark(cfg.data_root, skip_coldboot_override ? "start (return)" : "start");
+
   const std::string config_path = cfg.data_root + "/PortalOS/portal.conf";
   portal::load_config(config_path, cfg);
   if (!cli_data_root.empty()) cfg.data_root = cli_data_root;
@@ -53,6 +63,7 @@ int main(int argc, char* argv[]) {
     return 1;
   }
 
+  if (mark_boot) portal::boot_mark(cfg.data_root, "SDL ready");
   SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK, SDL_GL_CONTEXT_PROFILE_ES);
 #if PORTAL_USE_GLES3
   SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, 3);
@@ -81,6 +92,7 @@ int main(int argc, char* argv[]) {
     return 1;
   }
   SDL_GL_SetSwapInterval(1);
+  if (mark_boot) portal::boot_mark(cfg.data_root, "window ready");
 
   int exit_code = 0;
   {
@@ -105,6 +117,8 @@ int main(int argc, char* argv[]) {
     // the config, unlike the "Skip Coldboot" setting.
     if (skip_coldboot_override) app.set_fast_start(true);
     app.init();
+    if (mark_boot) portal::boot_mark(cfg.data_root, "init done");
+    bool first_frame = mark_boot;
 
 #ifndef PORTAL_TARGET_TG5050
     // Development (PC only): PORTAL_PREVIEW_SCREEN opens a screen directly
@@ -151,6 +165,10 @@ int main(int argc, char* argv[]) {
       }
 #endif
       renderer.end_frame(window);
+      if (first_frame) {
+        first_frame = false;
+        portal::boot_mark(cfg.data_root, "first frame");
+      }
     }
 
     renderer.shutdown();

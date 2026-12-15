@@ -57,6 +57,8 @@ struct AppManifest {
 // id: 2-48 chars, lower-case letters, digits and '-', starting with a letter
 // or digit.
 bool is_valid_app_id(const std::string& id);
+// True if the zip can be listed and no entry is absolute or contains "..".
+bool zip_entries_safe(const std::string& zip_path);
 
 // Parses and validates a manifest. `err` names the first problem found.
 bool parse_app_manifest(const JsonValue& v, AppManifest& out, std::string& err);

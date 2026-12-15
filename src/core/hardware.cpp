@@ -1,10 +1,15 @@
 #include "core/hardware.hpp"
 
+#include <fcntl.h>
+#include <unistd.h>
+
 #include <algorithm>
+#include <cerrno>
 #include <cstdio>
 #include <cstdlib>
 #include <filesystem>
 #include <fstream>
+#include <mutex>
 
 namespace portal {
 namespace {
@@ -41,7 +46,7 @@ std::string rgb_hex_from_theme(const ThemeSpec& t) {
 }  // namespace
 
 void apply_rgb_leds(const PortalConfig& cfg, const ThemeSpec& active_theme) {
-  if (!std::filesystem::exists("/sys/class/led_anim")) return;
+  if (!path_exists("/sys/class/led_anim")) return;
 
   if (cfg.rgb_mode == RgbMode::Off) {
     write_sysfs("/sys/class/led_anim/max_scale", "0");
@@ -108,18 +113,52 @@ std::string execute_fn_action(PortalConfig& cfg, const ThemeSpec& active_theme, 
   return "";
 }
 
+bool write_file_atomic(const std::string& path, const std::string& data) {
+  const std::string tmp = path + ".tmp";
+  const int fd = ::open(tmp.c_str(), O_WRONLY | O_CREAT | O_TRUNC | O_CLOEXEC, 0644);
+  if (fd < 0) return false;
+  const char* p = data.data();
+  std::size_t left = data.size();
+  bool ok = true;
+  while (left > 0) {
+    const ssize_t n = ::write(fd, p, left);
+    if (n < 0) {
+      if (errno == EINTR) continue;
+      ok = false;
+      break;
+    }
+    p += n;
+    left -= static_cast<std::size_t>(n);
+  }
+  if (ok && ::fsync(fd) != 0) ok = false;
+  if (::close(fd) != 0) ok = false;
+  if (!ok || std::rename(tmp.c_str(), path.c_str()) != 0) {
+    std::remove(tmp.c_str());
+    return false;
+  }
+  // Make the rename itself durable.
+  std::string dir = path;
+  const auto slash = dir.find_last_of('/');
+  dir = slash == std::string::npos ? "." : (slash == 0 ? "/" : dir.substr(0, slash));
+  const int dfd = ::open(dir.c_str(), O_RDONLY | O_DIRECTORY | O_CLOEXEC);
+  if (dfd >= 0) {
+    ::fsync(dfd);
+    ::close(dfd);
+  }
+  return true;
+}
+
 namespace {
 
 void accumulate_dir(const std::filesystem::path& dir, StorageCategoryStats& out) {
   namespace fs = std::filesystem;
   std::error_code ec;
   if (!fs::exists(dir, ec) || !fs::is_directory(dir, ec)) return;
-  for (const auto& entry :
-       fs::recursive_directory_iterator(dir, fs::directory_options::skip_permission_denied, ec)) {
-    if (ec) {
-      ec.clear();
-      continue;
-    }
+  // Explicit increment(ec): operator++ throws when a folder vanishes mid-walk
+  // (an app install cleaning up, MTP deletes), which would end the program.
+  for (fs::recursive_directory_iterator it(dir, fs::directory_options::skip_permission_denied, ec), end;
+       it != end; it.increment(ec)) {
+    const auto& entry = *it;
     std::error_code fec;
     if (entry.is_regular_file(fec) && !fec) {
       const uint64_t sz = entry.file_size(fec);
@@ -202,11 +241,29 @@ uint64_t clear_directory_contents(const std::string& dir_path) {
   StorageCategoryStats before;
   accumulate_dir(dir, before);
 
-  for (const auto& entry : fs::directory_iterator(dir, ec)) {
+  for (fs::directory_iterator it_entry(dir, ec), end_entry; it_entry != end_entry; it_entry.increment(ec)) {
+    const auto& entry = *it_entry;
     std::error_code rec;
     fs::remove_all(entry.path(), rec);
   }
   return before.bytes;
+}
+
+void boot_mark(const std::string& data_root, const std::string& step) {
+  static std::mutex mutex;
+  std::lock_guard<std::mutex> lock(mutex);
+  char uptime[32] = "?";
+  if (FILE* u = std::fopen("/proc/uptime", "r")) {
+    if (std::fscanf(u, "%31s", uptime) != 1) std::snprintf(uptime, sizeof(uptime), "?");
+    std::fclose(u);
+  }
+  const std::string path = data_root + "/PortalOS/logs/boot.log";
+  if (FILE* f = std::fopen(path.c_str(), "a")) {
+    std::fprintf(f, "%s xmb: %s\n", uptime, step.c_str());
+    std::fflush(f);
+    fsync(fileno(f));
+    std::fclose(f);
+  }
 }
 
 }  // namespace portal

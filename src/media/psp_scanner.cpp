@@ -1,4 +1,9 @@
 #include "media/psp_scanner.hpp"
+#include "core/hardware.hpp"
+
+#include <unistd.h>
+
+#include <sys/wait.h>
 
 #include <algorithm>
 #include <array>
@@ -8,6 +13,8 @@
 #include <cstring>
 #include <filesystem>
 #include <fstream>
+#include <sstream>
+#include <unordered_map>
 
 namespace portal {
 namespace {
@@ -255,32 +262,92 @@ bool extract_iso_metadata(const std::string& iso_path,
   if (find_iso_file(game_entries, "ICON0.PNG", icon_entry) &&
       icon_entry.size > 0 && icon_entry.size < 4 * 1024 * 1024) {
     const auto dest = game_cache / "ICON0.PNG";
-    if (!std::filesystem::exists(dest)) {
+    if (!path_exists(dest)) {
       std::vector<uint8_t> png;
       if (read_bytes_at(in, static_cast<uint64_t>(icon_entry.lba) * kIsoSectorSize,
                         icon_entry.size, png)) {
         write_binary_file(dest, png);
       }
     }
-    if (std::filesystem::exists(dest)) out.icon_path = dest.string();
+    if (path_exists(dest)) out.icon_path = dest.string();
   }
 
   IsoDirEntry pic1_entry;
   if (find_iso_file(game_entries, "PIC1.PNG", pic1_entry) &&
       pic1_entry.size > 0 && pic1_entry.size < 8 * 1024 * 1024) {
     const auto dest = game_cache / "PIC1.PNG";
-    if (!std::filesystem::exists(dest)) {
+    if (!path_exists(dest)) {
       std::vector<uint8_t> png;
       if (read_bytes_at(in, static_cast<uint64_t>(pic1_entry.lba) * kIsoSectorSize,
                         pic1_entry.size, png)) {
         write_binary_file(dest, png);
       }
     }
-    if (std::filesystem::exists(dest)) out.pic1_path = dest.string();
+    if (path_exists(dest)) out.pic1_path = dest.string();
   }
 
   return true;
 }
+
+namespace {
+
+// cache/games.idx: what was read from each ISO, so later boots only open
+// new or changed images. One line per game, tab-separated:
+//   path, size, mtime, title, disc id, system version, ICON0, PIC1
+constexpr const char* kGameIndexHeader = "portalos-games 1";
+
+struct IndexedGame {
+  uint64_t size = 0;
+  long long mtime = 0;
+  std::string title, disc_id, system_version, icon_path, pic1_path;
+};
+
+std::string index_field(std::string s) {
+  for (char& c : s) {
+    if (c == '\t' || c == '\n' || c == '\r') c = ' ';
+  }
+  return s;
+}
+
+long long mtime_of(const std::filesystem::directory_entry& e) {
+  std::error_code ec;
+  const auto t = e.last_write_time(ec);
+  return ec ? 0 : static_cast<long long>(t.time_since_epoch().count());
+}
+
+std::unordered_map<std::string, IndexedGame> load_game_index(const std::filesystem::path& file) {
+  std::unordered_map<std::string, IndexedGame> idx;
+  std::ifstream in(file);
+  std::string line;
+  if (!std::getline(in, line) || line != kGameIndexHeader) return idx;
+  while (std::getline(in, line)) {
+    std::vector<std::string> f;
+    std::size_t start = 0;
+    for (;;) {
+      const auto tab = line.find('\t', start);
+      f.push_back(line.substr(start, tab == std::string::npos ? std::string::npos : tab - start));
+      if (tab == std::string::npos) break;
+      start = tab + 1;
+    }
+    if (f.size() != 8) continue;
+    IndexedGame g;
+    try {
+      g.size = std::stoull(f[1]);
+      g.mtime = std::stoll(f[2]);
+    } catch (...) {
+      continue;
+    }
+    g.title = f[3];
+    g.disc_id = f[4];
+    g.system_version = f[5];
+    g.icon_path = f[6];
+    g.pic1_path = f[7];
+    idx.emplace(f[0], std::move(g));
+  }
+  return idx;
+}
+
+}  // namespace
 
 std::vector<PspGameEntry> scan_psp_games(const std::string& data_root) {
   namespace fs = std::filesystem;
@@ -289,11 +356,21 @@ std::vector<PspGameEntry> scan_psp_games(const std::string& data_root) {
 
   const fs::path root(data_root);
   const std::string cache_root = (root / "cache").string();
+  const fs::path index_file = root / "cache" / "games.idx";
+  const auto index = load_game_index(index_file);
+  std::ostringstream new_index;
+  new_index << kGameIndexHeader << "\n";
+  bool index_changed = false;
+  std::size_t indexed = 0;
 
   const std::array<fs::path, 2> iso_dirs = {{root / "ISO", root / "Roms" / "PSP"}};
   for (const auto& iso_dir : iso_dirs) {
-    if (!fs::exists(iso_dir, ec) || !fs::is_directory(iso_dir, ec)) continue;
-    for (const auto& entry : fs::recursive_directory_iterator(iso_dir, ec)) {
+    if (!fs::is_directory(iso_dir, ec)) continue;
+    // Not a range-for: its increment throws on an I/O error, this one
+    // reports it in ec and the scan stops at that point instead of crashing.
+    fs::recursive_directory_iterator it(iso_dir, fs::directory_options::skip_permission_denied, ec);
+    for (; it != fs::recursive_directory_iterator(); it.increment(ec)) {
+      const auto& entry = *it;
       if (!entry.is_regular_file(ec)) continue;
       const std::string ext = lower_ext(entry.path());
       if (ext != ".iso" && ext != ".cso" && ext != ".chd") continue;
@@ -305,10 +382,27 @@ std::vector<PspGameEntry> scan_psp_games(const std::string& data_root) {
       if (ext == ".iso") g.format = "ISO";
       else if (ext == ".cso") g.format = "CSO";
       else g.format = "CHD";
+      const long long mtime = mtime_of(entry);
 
-      if (ext == ".iso") {
-        extract_iso_metadata(g.path, cache_root, g);
+      const auto known = index.find(g.path);
+      if (known != index.end() && known->second.size == g.size_bytes &&
+          known->second.mtime == mtime) {
+        const IndexedGame& k = known->second;
+        if (!k.title.empty()) g.title = k.title;
+        g.disc_id = k.disc_id;
+        g.system_version = k.system_version;
+        if (!k.icon_path.empty() && fs::exists(k.icon_path, ec)) g.icon_path = k.icon_path;
+        if (!k.pic1_path.empty() && fs::exists(k.pic1_path, ec)) g.pic1_path = k.pic1_path;
+      } else {
+        index_changed = true;
+        if (ext == ".iso") extract_iso_metadata(g.path, cache_root, g);
       }
+      ++indexed;
+      new_index << index_field(g.path) << '\t' << g.size_bytes << '\t' << mtime << '\t'
+                << index_field(g.title) << '\t' << index_field(g.disc_id) << '\t'
+                << index_field(g.system_version) << '\t' << index_field(g.icon_path) << '\t'
+                << index_field(g.pic1_path) << '\n';
+
       if (g.icon_path.empty()) {
         const std::string id_dir = sanitize_id(
             g.disc_id.empty() ? entry.path().stem().string() : g.disc_id);
@@ -319,11 +413,24 @@ std::vector<PspGameEntry> scan_psp_games(const std::string& data_root) {
       }
       games.push_back(std::move(g));
     }
+    ec.clear();
+  }
+  if (indexed != index.size()) index_changed = true;  // games removed
+  if (index_changed) {
+    fs::create_directories(index_file.parent_path(), ec);
+    const fs::path tmp = index_file.string() + ".tmp";
+    {
+      std::ofstream out(tmp, std::ios::trunc);
+      out << new_index.str();
+    }
+    fs::rename(tmp, index_file, ec);
   }
 
   const fs::path psp_game_dir = root / "PSP" / "GAME";
-  if (fs::exists(psp_game_dir, ec) && fs::is_directory(psp_game_dir, ec)) {
-    for (const auto& dir : fs::directory_iterator(psp_game_dir, ec)) {
+  if (fs::is_directory(psp_game_dir, ec)) {
+    fs::directory_iterator it(psp_game_dir, ec);
+    for (; it != fs::directory_iterator(); it.increment(ec)) {
+      const auto& dir = *it;
       if (!dir.is_directory(ec)) continue;
       const fs::path eboot = dir.path() / "EBOOT.PBP";
       if (fs::exists(eboot, ec)) {
@@ -366,7 +473,8 @@ std::string normalize_libretro_title(const std::string& title) {
   return out;
 }
 
-bool scrape_psp_boxart(PspGameEntry& game, const std::string& data_root, bool force_retry) {
+bool scrape_psp_boxart(PspGameEntry& game, const std::string& data_root, bool force_retry,
+                       const std::atomic<bool>* stop) {
   namespace fs = std::filesystem;
   std::error_code ec;
 
@@ -401,24 +509,34 @@ bool scrape_psp_boxart(PspGameEntry& game, const std::string& data_root, bool fo
     candidates.push_back(clean_title + " (Japan)");
   }
 
-  const fs::path tmp_png = game_cache / "boxart.tmp.png";
+  // Unique per call: the background scraper and a manual cover search may
+  // work on the same game at once.
+  static std::atomic<unsigned> tmp_seq{0};
+  const fs::path tmp_png = game_cache / ("boxart." + std::to_string(::getpid()) + "-" +
+                                         std::to_string(tmp_seq.fetch_add(1)) + ".tmp.png");
   const char* buckets[] = {"Named_Boxarts", "Named_Titles"};
 
   for (const char* bucket : buckets) {
     for (const auto& cand : candidates) {
+      if (stop && stop->load()) return false;
       const std::string url =
           "https://thumbnails.libretro.com/Sony%20-%20PlayStation%20Portable/" +
           std::string(bucket) + "/" + url_encode(cand) + ".png";
       const std::string cmd = "curl -fsSL --connect-timeout 4 --max-time 8 -o " +
                               shell_quote(tmp_png.string()) + " " + shell_quote(url) +
                               " >/dev/null 2>&1";
-      if (std::system(cmd.c_str()) == 0 && is_valid_png_file(tmp_png)) {
+      const int status = std::system(cmd.c_str());
+      const int rc = (status != -1 && WIFEXITED(status)) ? WEXITSTATUS(status) : -1;
+      if (rc == 0 && is_valid_png_file(tmp_png)) {
         fs::rename(tmp_png, boxart_path, ec);
         fs::remove(notfound_marker, ec);
         game.icon_path = boxart_path.string();
         return true;
       }
       fs::remove(tmp_png, ec);
+      // 22 = HTTP error (404: no such cover). Anything else (no network,
+      // DNS, timeout) says nothing about the cover: try again another time.
+      if (rc != 22 && rc != 0) return false;
     }
   }
 

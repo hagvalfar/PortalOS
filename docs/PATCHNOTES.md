@@ -1,5 +1,31 @@
 # PortalOS Patch Notes
 
+## v0.45.1 (Faster Boot, Stability & Performance)
+
+### Faster, more reliable boot
+- **The XMB appears right away, even with many games.** The game, music, photo and video libraries are scanned in the background; categories show *Loading...* for a moment instead of the screen staying black.
+- **Games are only read once.** Title, disc ID and icons of every ISO/CSO are kept in `PortalOS/cache/games.idx`; a game is opened again only when its file changes. Before, every boot read every game.
+- **Boot log:** each boot step is written with its time to `PortalOS/logs/boot.log` (runportal and portal-xmb). If a boot hangs, the last line shows where.
+- **No more black screen after a crash:** if PortalOS ends unexpectedly it is started again (three crashes within a minute end the loop as before). An unknown power action no longer leaves the device without its power-key handler.
+- A folder that disappears while it is scanned (MTP copy, app install) can no longer crash PortalOS.
+
+### Performance
+- Covers and text are cached by recent use instead of clearing the whole cache when it is full (no more stutter when scrolling long lists); missing covers no longer hit the SD card every frame.
+- The battery level is read every 5 s instead of every frame.
+- Wi-Fi scan, Wi-Fi and Bluetooth connect, Bluetooth scan, theme downloads, the theme catalog refresh and manual cover search run in the background; the screen no longer freezes for seconds.
+- The music scan lists each folder once instead of checking up to 13 cover names per song, and remembers MP3s without embedded artwork.
+
+### Fixes
+- **Settings survive a power cut:** `portal.conf`, the key mapping and the autostart list are written to a temp file and renamed, so they can no longer end up empty.
+- Settings changed in the VSH menu are saved before *Reboot* / *Shutdown*.
+- Shutdown, reboot or game start wait until a running app install, theme download or update download is done instead of cutting it off.
+- Shutdown stops running app services first, so the SD card unmounts cleanly. Holding the power key closes PortalOS and PPSSPP and switches the card to read-only before power-off.
+- Wi-Fi networks with an apostrophe or quotes in their name can be joined; failed attempts no longer pile up in `wpa_supplicant.conf`.
+- Box art is no longer marked "not found" for every game when PortalOS starts without internet; it is fetched once Wi-Fi is connected.
+- Theme downloads are checked for unsafe paths; a cut-off catalog download no longer replaces the cached catalog.
+- OTA: the rollback copy is only used when it was written completely; services are not started twice after an update.
+- Setup wizard: the day is limited to the length of the month.
+
 ## v0.45.0 (App Store, My Apps & Update Screen)
 
 ### Updates you can see

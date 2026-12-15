@@ -112,6 +112,14 @@ class XmbApp {
   void render(Renderer& r);
 
  private:
+  XmbUpdateResult update_frame(float dt, const InputState& input);
+  // An exit (game, reboot, shutdown, SD expansion) requested while an app
+  // install or the OTA download runs is held here until they are done:
+  // the process ends with _exit and would cut them off.
+  bool exit_busy() const;
+  bool quit_deferred_ = false;
+  XmbUpdateResult deferred_quit_;
+  float deferred_toast_ = 0.0f;
   PortalConfig& cfg_;
   std::string config_path_;
   bool config_dirty_ = false;
@@ -345,7 +353,6 @@ class XmbApp {
   bool home_confirm_open_ = false;
   bool suppress_help_bar_ = false;  // a modal draws its own help bar
   int home_confirm_cursor_ = 0;
-  bool pending_library_reload_ = false;
 
   bool resize_ui_mode_ = false;
   bool ota_ui_mode_ = false;
@@ -378,6 +385,58 @@ class XmbApp {
   std::mutex games_mutex_;
   std::thread scrape_thread_;
   std::atomic<bool> scrape_stop_{false};
+  std::atomic<bool> scrape_running_{false};
+  bool scrape_restart_ = false;  // start the scraper once the old one has finished
+
+  // Library scan (games, photos, music, videos, installed apps) on
+  // library_thread_, so the XMB draws from the first frame instead of after
+  // reading every game image. poll_library_scan() applies the result on the
+  // UI thread.
+  struct LibraryScan {
+    std::vector<PspGameEntry> games;
+    std::vector<MediaEntry> photos, music, videos;
+    std::vector<InstalledApp> apps;
+    std::set<std::string> autostart;
+    std::map<std::string, bool> running;
+    std::map<std::string, std::string> info;
+  };
+  std::thread library_thread_;
+  std::atomic<bool> library_done_{false};
+  bool library_loading_ = false;
+  bool library_rescan_ = false;
+  LibraryScan library_result_;  // written by library_thread_ before library_done_
+  static LibraryScan scan_library(const std::string& data_root);
+  void poll_library_scan();
+
+  // Cover search for one game (Options in the Game list) on cover_thread_.
+  std::thread cover_thread_;
+  std::atomic<bool> cover_done_{false};
+  bool cover_busy_ = false;
+  bool cover_ok_ = false;          // written by cover_thread_ before cover_done_
+  PspGameEntry cover_result_;      // in: the game, out: with icon_path
+  void poll_cover_search();
+
+  // Wi-Fi scan (wpa_cli scan plus a 2 s wait) on wifi_thread_, so opening
+  // the Wi-Fi pages does not freeze the UI.
+  std::thread wifi_thread_;
+  std::atomic<bool> wifi_scan_done_{false};
+  bool wifi_scanning_ = false;
+  bool wifi_scan_toast_ = false;
+  std::vector<WifiNetwork> wifi_scan_result_;  // written by wifi_thread_ before wifi_scan_done_
+  std::string wifi_scan_status_;
+  void start_wifi_scan(bool toast_when_done);
+
+  // One slow system call at a time (Wi-Fi/Bluetooth connect, Bluetooth scan,
+  // theme download) on bg_thread_; `finish` runs on the UI thread afterwards.
+  std::thread bg_thread_;
+  std::atomic<bool> bg_done_{false};
+  bool bg_busy_ = false;
+  std::function<void()> bg_finish_;
+  bool run_in_background(std::function<void()> work, std::function<void()> finish);
+  void poll_background();
+  void connect_wifi_async(const std::string& ssid, const std::string& password);
+  void scan_bluetooth_async(bool toast_when_done);
+  void poll_wifi_scan();
 
   void play_music_index(int idx);
   void stop_music();

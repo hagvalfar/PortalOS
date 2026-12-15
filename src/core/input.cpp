@@ -1,4 +1,5 @@
 #include "core/input.hpp"
+#include "core/hardware.hpp"
 
 #include <fcntl.h>
 #include <linux/input.h>
@@ -207,8 +208,7 @@ bool InputManager::load_keyremap(const std::string& path) {
 }
 
 bool InputManager::save_keyremap(const std::string& path) const {
-  std::ofstream f(path, std::ios::trunc);
-  if (!f.is_open()) return false;
+  std::ostringstream f;
   auto write_if = [&](const char* name, Action a) {
     const int b = get_action_button(a);
     if (b >= 0) f << name << "=" << b << "\n";
@@ -224,7 +224,7 @@ bool InputManager::save_keyremap(const std::string& path) const {
   write_if("home", Action::Home);
   write_if("menu", Action::Menu);
   write_if("fn", Action::FnSwitch);
-  return true;
+  return write_file_atomic(path, f.str());
 }
 
 std::string InputManager::controller_name() const {

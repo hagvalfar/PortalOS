@@ -15,6 +15,7 @@
 #include <SDL_ttf.h>
 
 #include <array>
+#include <cstdint>
 #include <string>
 #include <unordered_map>
 
@@ -43,6 +44,7 @@ struct TextTexture {
   GLuint tex = 0;
   int w = 0;
   int h = 0;
+  std::uint64_t last_used = 0;
 };
 
 class Renderer {
@@ -113,9 +115,21 @@ class Renderer {
     GLuint tex = 0;
     int w = 0;
     int h = 0;
+    std::uint64_t last_used = 0;
   };
   std::unordered_map<std::string, CachedImage> image_cache_;
+  // Paths that failed to load, with the frame of the last attempt. Retried
+  // after kMissingRetryFrames so covers fetched later still show up, without
+  // hitting the SD card every frame for a missing file.
+  std::unordered_map<std::string, std::uint64_t> missing_images_;
+  std::uint64_t frame_ = 0;
   static constexpr std::size_t kImageCacheLimit = 96;
+  static constexpr std::size_t kTextCacheLimit = 512;
+  static constexpr std::uint64_t kMissingRetryFrames = 180;
+  // Evicts least-recently-used entries (never ones used this or last frame)
+  // until the map is at 3/4 of its limit.
+  template <typename Map>
+  static void evict_lru(Map& cache, std::size_t limit, std::uint64_t frame);
 
   TTF_Font* font_for_size(int size_px) const;
   GLuint load_texture_uncached(const std::string& path, int* out_w = nullptr, int* out_h = nullptr);

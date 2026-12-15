@@ -1,3 +1,5 @@
+#include <algorithm>
+#include <chrono>
 #include <cassert>
 #include <cstdint>
 #include <cstring>
@@ -174,6 +176,32 @@ void test_sfo_and_iso_scanner(const fs::path& tmp) {
   assert(games[0].disc_id == "ULUS10491");
   assert(games[0].format == "ISO");
 
+  // The second scan takes the metadata from cache/games.idx without opening
+  // the image: break the PVD in place (same size and time) and scan again.
+  assert(fs::exists(tmp / "cache" / "games.idx"));
+  {
+    const auto mtime = fs::last_write_time(iso_file);
+    std::fstream f(iso_file, std::ios::binary | std::ios::in | std::ios::out);
+    f.seekp(16 * kSec);
+    f.put(0x00);
+    f.close();
+    fs::last_write_time(iso_file, mtime);
+  }
+  const auto cached = portal::scan_psp_games(tmp.string());
+  assert(cached.size() == 1 && cached[0].title == "Ridge Racer Portal");
+  // A changed file (new time) is read again; the broken PVD gives no title.
+  fs::last_write_time(iso_file, fs::last_write_time(iso_file) + std::chrono::seconds(5));
+  const auto reread = portal::scan_psp_games(tmp.string());
+  assert(reread.size() == 1 && reread[0].title == "test_game");
+  {
+    std::fstream f(iso_file, std::ios::binary | std::ios::in | std::ios::out);
+    f.seekp(16 * kSec);
+    f.put(0x01);
+  }
+  fs::last_write_time(iso_file, fs::last_write_time(iso_file) + std::chrono::seconds(5));
+  const auto restored = portal::scan_psp_games(tmp.string());
+  assert(restored.size() == 1 && restored[0].title == "Ridge Racer Portal");
+
   // Test Libretro title normalization & cached PNG boxart loading
   assert(portal::normalize_libretro_title("Ratchet & Clank: Size Matters") ==
          "Ratchet _ Clank_ Size Matters");
@@ -307,7 +335,14 @@ void test_app_manifest() {
   std::vector<std::string> warnings;
   assert(portal::parse_app_catalog(ss.str(), catalog, err, &warnings));
   assert(warnings.empty());
-  assert(catalog.size() == 14);
+  // The 14 apps of the old store (some still "coming soon") plus new ones.
+  assert(catalog.size() >= 14);
+  for (const char* id : {"portmaster", "retroarch", "audiobookshelf", "grout", "moonlight", "itchio",
+                         "cheat-downloader", "pico8", "pocket-controller", "ftp-server",
+                         "filebrowser", "dufs", "syncthing", "ssh-server"}) {
+    assert(std::any_of(catalog.begin(), catalog.end(),
+                       [&](const portal::CatalogApp& a) { return a.manifest.id == id; }));
+  }
 }
 
 void test_app_install_and_services(const fs::path& tmp) {
@@ -484,6 +519,51 @@ void test_i18n_languages() {
 
 }  // namespace
 
+void test_robustness_helpers(const fs::path& tmp) {
+  // Atomic writes replace the file and leave no temp file behind.
+  const fs::path f = tmp / "atomic" / "portal.conf";
+  fs::create_directories(f.parent_path());
+  assert(portal::write_file_atomic(f.string(), "a=1\n"));
+  assert(portal::write_file_atomic(f.string(), "a=2\n"));
+  {
+    std::ifstream in(f);
+    std::string line;
+    std::getline(in, line);
+    assert(line == "a=2");
+  }
+  assert(!fs::exists(f.string() + ".tmp"));
+  assert(!portal::write_file_atomic((tmp / "no" / "such" / "dir" / "x").string(), "x"));
+  assert(!portal::path_exists(tmp / "missing"));
+
+  // Music: folder cover found through the per-folder listing; an MP3 with an
+  // ID3 tag but no picture gets a ".none" marker so its tag is read once.
+  const fs::path album = tmp / "mroot" / "Music" / "Album";
+  fs::create_directories(album);
+  { std::ofstream(album / "cover.jpg") << "x"; }
+  {
+    std::ofstream mp3(album / "01.mp3", std::ios::binary);
+    const unsigned char hdr[10] = {'I', 'D', '3', 3, 0, 0, 0, 0, 0, 20};
+    mp3.write(reinterpret_cast<const char*>(hdr), 10);
+    const unsigned char frame[20] = {'T', 'I', 'T', '2', 0, 0, 0, 2, 0, 0, 0, 'A'};
+    mp3.write(reinterpret_cast<const char*>(frame), 20);
+  }
+  const fs::path single = tmp / "mroot" / "Music" / "Single";
+  fs::create_directories(single);
+  fs::copy_file(album / "01.mp3", single / "02.mp3");
+  auto music = portal::scan_media_dir((tmp / "mroot").string(), portal::MediaKind::Music);
+  assert(music.size() == 2);
+  for (const auto& m : music) {
+    if (m.filename == "01.mp3") assert(m.cover_path == (album / "cover.jpg").string());
+    if (m.filename == "02.mp3") assert(m.cover_path.empty());
+  }
+  bool none_marker = false;
+  std::error_code ec;
+  for (fs::directory_iterator it(tmp / "mroot" / "cache" / "music", ec), end; it != end; it.increment(ec)) {
+    if (it->path().extension() == ".none") none_marker = true;
+  }
+  assert(none_marker);
+}
+
 int main() {
   const fs::path tmp = fs::temp_directory_path() / "portalos_core_tests";
   std::error_code ec;
@@ -499,6 +579,7 @@ int main() {
   test_json_and_sha256();
   test_app_manifest();
   test_app_install_and_services(tmp);
+  test_robustness_helpers(tmp);
 
   fs::remove_all(tmp, ec);
   std::cout << "[PortalOS] All core tests passed!\n";

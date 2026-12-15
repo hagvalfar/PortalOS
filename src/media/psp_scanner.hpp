@@ -1,5 +1,6 @@
 #pragma once
 
+#include <atomic>
 #include <cstdint>
 #include <string>
 #include <vector>
@@ -42,6 +43,10 @@ std::string normalize_libretro_title(const std::string& title);
 
 // Scrapes boxart/title image from Libretro Thumbnails into <data_root>/cache/<id>/boxart.png.
 // Returns true if game.icon_path was populated (either from cache or newly downloaded).
-bool scrape_psp_boxart(PspGameEntry& game, const std::string& data_root, bool force_retry = false);
+// Marks a game as "no cover" only when the server answered 404 for every
+// candidate; network errors leave it to be retried later. `stop` (optional)
+// is checked between downloads.
+bool scrape_psp_boxart(PspGameEntry& game, const std::string& data_root, bool force_retry = false,
+                       const std::atomic<bool>* stop = nullptr);
 
 }  // namespace portal
