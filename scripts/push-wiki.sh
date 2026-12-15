@@ -16,6 +16,6 @@ if git diff --cached --quiet; then
   exit 0
 fi
 
-git -c user.name="PortalOS" -c user.email="portalos@localhost" commit -m "Update PortalOS Wiki documentation (v0.2.0)"
+git -c user.name="PortalOS" -c user.email="portalos@localhost" commit -m "Update PortalOS Wiki documentation ($(git -C "${ROOT_DIR}" describe --tags --always 2>/dev/null || echo dev))"
 GIT_TERMINAL_PROMPT=0 git push origin HEAD
 echo "[PortalOS] GitHub Wiki updated successfully: https://github.com/hagvalfar/PortalOS/wiki"

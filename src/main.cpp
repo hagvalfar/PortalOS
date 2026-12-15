@@ -105,7 +105,8 @@ int main(int argc, char* argv[]) {
 
 #ifndef PORTAL_TARGET_TG5050
     // Development (PC only): PORTAL_PREVIEW_SCREEN opens a screen directly
-    // (appstore, myapps, myapps-menu); PORTAL_SCREENSHOT=<file.ppm> saves
+    // (store, appstore, myapps, myapps-menu; PORTAL_PREVIEW_IP replaces the
+    // IP shown for services); PORTAL_SCREENSHOT=<file.ppm> saves
     // frame PORTAL_SCREENSHOT_FRAME (default 120) and quits.
     if (const char* screen = std::getenv("PORTAL_PREVIEW_SCREEN")) app.open_preview_screen(screen);
     const char* shot_path = std::getenv("PORTAL_SCREENSHOT");

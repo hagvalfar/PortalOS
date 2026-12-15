@@ -39,6 +39,7 @@ See **[docs/PATCHNOTES.md](https://github.com/hagvalfar/PortalOS/blob/main/docs/
 |---|---|---|
 | ![Settings](https://hagvalfar.github.io/PortalOS/img/screenshots/settings.png) | ![VSH menu](https://hagvalfar.github.io/PortalOS/img/screenshots/vsh.png) | ![Music](https://hagvalfar.github.io/PortalOS/img/screenshots/music.png) |
 | ![Theme Store](https://hagvalfar.github.io/PortalOS/img/screenshots/themestore.png) | ![Bootscreens](https://hagvalfar.github.io/PortalOS/img/screenshots/bootscreens.png) | ![Coldboot](https://hagvalfar.github.io/PortalOS/img/screenshots/coldboot.png) |
+| ![App Store](https://hagvalfar.github.io/PortalOS/img/screenshots/appstore.png) | ![My Apps](https://hagvalfar.github.io/PortalOS/img/screenshots/myapps.png) | ![Store](https://hagvalfar.github.io/PortalOS/img/screenshots/store.png) |
 
 ---
 

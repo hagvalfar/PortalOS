@@ -117,6 +117,7 @@ h2 { font-size: clamp(28px, 3.6vw, 42px); line-height: 1.15; margin: 10px 0 14px
 .card div { padding: 18px 20px 22px; }
 .card h3 { margin: 0 0 6px; font-size: 19px; }
 .card p { margin: 0; color: var(--muted); font-size: 15px; }
+.card h3 .new { font-size: 11px; font-weight: 700; letter-spacing: .06em; vertical-align: middle; padding: 2px 7px; margin-left: 6px; border-radius: 99px; border: 1px solid rgba(159, 211, 255, .45); color: #9fd3ff; }
 
 /* themes */
 .themes { display: grid; grid-template-columns: 1.1fr 1fr; gap: 28px; align-items: center; }
@@ -249,6 +250,12 @@ footer nav { display: flex; gap: 22px; }
         <div><h3>Theme Store</h3><p>Wave themes in one press, including the twelve original PSP month colours. New themes appear without an update.</p></div></article>
       <article class="card"><img src="img/screenshots/bootscreens.png" alt="Bootscreen selection" loading="lazy">
         <div><h3>Pick your bootscreen</h3><p>Five startup screens built around the PortalOS handheld emblem, with a preview for each.</p></div></article>
+      <article class="card"><img src="img/screenshots/appstore.png" alt="App Store list" loading="lazy">
+        <div><h3>App Store <span class="new">v0.45</span></h3><p>Apps in PortalOS's own package format, installed in the background with a checksum check. Developers publish through the <a href="https://github.com/hagvalfar/PortalOS-Apps">PortalOS-Apps</a> catalog.</p></div></article>
+      <article class="card"><img src="img/screenshots/myapps.png" alt="My Apps list with a running service" loading="lazy">
+        <div><h3>My Apps and services <span class="new">v0.45</span></h3><p>Installed apps in one place. Start and stop services like file servers, see their address and turn on autostart.</p></div></article>
+      <article class="card"><img src="img/screenshots/store.png" alt="Store column" loading="lazy">
+        <div><h3>One Store column</h3><p>Theme Store, App Store, My Apps and Bootscreens sit side by side in the Store category.</p></div></article>
     </div>
   </div>
 </section>
@@ -289,7 +296,7 @@ footer nav { display: flex; gap: 22px; }
       <div><h3>Updates over Wi-Fi</h3><p>New versions install from Settings, verified by checksum, with a rollback if anything fails.</p></div>
       <div><h3>Correct time, automatically</h3><p>The clock syncs over the internet as soon as you are online, with time zones and daylight saving.</p></div>
       <div><h3>Uses the whole card</h3><p>The SD card is expanded to its full size after the first-time setup.</p></div>
-      <div><h3>Input tester and remapper</h3><p>Check every button and stick, and remap them if you like.</p></div>
+      <div><h3>Input tester and remapper</h3><p>Check every button and stick, and remap them if you like. Both live in My Apps.</p></div>
       <div><h3>8 languages built in</h3><p>English, Deutsch, Español, Français, Italiano, Português, Polski and 日本語 — file-based and synced to PPSSPP.</p></div>
       <div><h3>Stock system stays</h3><p>PortalOS lives on the SD card. Take it out and the device boots its original software.</p></div>
     </div>
@@ -331,6 +338,8 @@ footer nav { display: flex; gap: 22px; }
     ["vsh", "The VSH quick menu, one press away"],
     ["theme-december", "PSP December Crimson theme"],
     ["themestore", "Theme Store with the twelve PSP month colours"],
+    ["appstore", "The App Store (new in v0.45)"],
+    ["myapps", "My Apps with a running service (new in v0.45)"],
     ["coldboot", "The PortalOS coldboot"],
   ];
   const ns = "http://www.w3.org/2000/svg";

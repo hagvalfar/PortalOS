@@ -47,9 +47,13 @@ constexpr Color4 kDimText{0.80f, 0.80f, 0.80f, 0.9f};
 constexpr Color4 kGoodText{0.55f, 0.90f, 0.60f, 1.0f};
 constexpr Color4 kAccentText{1.0f, 0.82f, 0.40f, 1.0f};
 
-// Panel geometry shared by both screens.
+// Panel geometry shared by both screens: five rows of three text lines
+// (name, description, details) inside the 86..646 panel.
 constexpr float kRowTop = 196.0f;
-constexpr float kRowStep = 84.0f;
+constexpr float kRowStep = 88.0f;
+constexpr float kFocusTop = -6.0f;     // focus bar relative to the row
+constexpr float kFocusHeight = 82.0f;  // covers all three lines
+constexpr float kIconY = 7.0f;         // 56 px icon, centred in the bar
 constexpr int kVisibleRows = 5;
 
 int window_start(int cursor, int total) {
@@ -320,8 +324,13 @@ void XmbApp::open_preview_screen(const std::string& name) {
   smooth_cat_ = static_cast<float>(active_cat_);
   if (name == "appstore") {
     open_app_store();
+  } else if (name == "store") {
+    item_index_[active_cat_] = 1;  // App Store
+    smooth_item_ = 1.0f;
   } else if (name == "myapps" || name == "myapps-menu") {
     open_my_apps();
+    // Neutral address for screenshots instead of the PC's own.
+    if (const char* ip = std::getenv("PORTAL_PREVIEW_IP")) sysinfo_ip_ = ip;
     if (name == "myapps-menu") {
       const auto rows = my_app_rows();
       if (!rows.empty()) open_app_menu(rows[std::clamp(my_apps_cursor_, 0, static_cast<int>(rows.size()) - 1)]);
@@ -639,12 +648,12 @@ void XmbApp::render_app_store(Renderer& r) {
     const CatalogApp& a = app_catalog_[i];
     const float ry = kRowTop + static_cast<float>(i - first) * kRowStep;
     if (i == app_store_cursor_) {
-      r.draw_rounded_rect(142.0f, ry - 6.0f, 996.0f, kRowStep - 8.0f, style::kRadius, style::kFocus);
+      r.draw_rounded_rect(142.0f, ry + kFocusTop, 996.0f, kFocusHeight, style::kRadius, style::kFocus);
     }
     const InstalledApp* inst = installed_package(a.manifest.id);
     std::string icon = inst && !inst->icon_path.empty() ? inst->icon_path : cached_icon_path(a, cfg_.data_root);
     if (icon.empty()) icon = default_icon;
-    if (GLuint tex = r.load_image_texture(icon)) r.draw_texture(tex, 164.0f, ry + 4.0f, 56.0f, 56.0f);
+    if (GLuint tex = r.load_image_texture(icon)) r.draw_texture(tex, 164.0f, ry + kIconY, 56.0f, 56.0f);
 
     std::string tag;
     Color4 tag_color = kDimText;
@@ -665,17 +674,17 @@ void XmbApp::render_app_store(Renderer& r) {
       tag = tr(cfg_.language, "common.available");
     }
     const float tag_w = static_cast<float>(r.measure_text_width(tag, 17));
-    r.draw_text(tag, 1116.0f, ry + 8.0f, 17, tag_color, false, true);
+    r.draw_text(tag, 1116.0f, ry + 6.0f, 17, tag_color, false, true);
     r.draw_text(fit_text(r, a.manifest.name.get(lang), 22, 1116.0f - 238.0f - tag_w - 24.0f), 238.0f,
-                ry + 4.0f, 22, kWhite);
+                ry + 1.0f, 22, kWhite);
 
     std::string meta = category_label(a.manifest.category);
     if (a.downloadable()) meta += "  •  v" + a.manifest.version;
     if (!a.manifest.author.empty()) meta += "  •  " + a.manifest.author;
     const std::string size = format_size(a.size);
     if (!size.empty()) meta += "  •  " + size;
-    r.draw_text(fit_text(r, a.manifest.description.get(lang), 17, 860.0f), 238.0f, ry + 34.0f, 17, kSubText);
-    r.draw_text(fit_text(r, meta, 15, 860.0f), 238.0f, ry + 56.0f, 15, kDimText);
+    r.draw_text(fit_text(r, a.manifest.description.get(lang), 17, 860.0f), 238.0f, ry + 30.0f, 17, kSubText);
+    r.draw_text(fit_text(r, meta, 15, 860.0f), 238.0f, ry + 52.0f, 15, kDimText);
   }
   draw_bottom_bar(r, tr(cfg_.language, "help.install"), tr(cfg_.language, "help.back"),
                   tr(cfg_.language, "help.refresh"), tr(cfg_.language, "help.sub_right"));
@@ -701,7 +710,7 @@ void XmbApp::render_my_apps(Renderer& r) {
     const MyAppRow& row = rows[i];
     const float ry = kRowTop + static_cast<float>(i - first) * kRowStep;
     if (i == my_apps_cursor_) {
-      r.draw_rounded_rect(142.0f, ry - 6.0f, 996.0f, kRowStep - 8.0f, style::kRadius, style::kFocus);
+      r.draw_rounded_rect(142.0f, ry + kFocusTop, 996.0f, kFocusHeight, style::kRadius, style::kFocus);
     }
     std::string name, sub, tag, icon = icons + "sub_app.png";
     Color4 tag_color = kDimText;
@@ -744,11 +753,11 @@ void XmbApp::render_my_apps(Renderer& r) {
         tag_color = kAccentText;
       }
     }
-    if (GLuint tex = r.load_image_texture(icon)) r.draw_texture(tex, 164.0f, ry + 4.0f, 56.0f, 56.0f);
+    if (GLuint tex = r.load_image_texture(icon)) r.draw_texture(tex, 164.0f, ry + kIconY, 56.0f, 56.0f);
     const float tag_w = tag.empty() ? 0.0f : static_cast<float>(r.measure_text_width(tag, 17));
-    if (!tag.empty()) r.draw_text(tag, 1116.0f, ry + 8.0f, 17, tag_color, false, true);
-    r.draw_text(fit_text(r, name, 22, 1116.0f - 238.0f - tag_w - 24.0f), 238.0f, ry + 4.0f, 22, kWhite);
-    r.draw_text(fit_text(r, sub, 17, 860.0f), 238.0f, ry + 36.0f, 17, kSubText);
+    if (!tag.empty()) r.draw_text(tag, 1116.0f, ry + 12.0f, 17, tag_color, false, true);
+    r.draw_text(fit_text(r, name, 22, 1116.0f - 238.0f - tag_w - 24.0f), 238.0f, ry + 8.0f, 22, kWhite);
+    r.draw_text(fit_text(r, sub, 17, 860.0f), 238.0f, ry + 40.0f, 17, kSubText);
   }
   if (app_menu_open_) {
     render_app_menu(r);

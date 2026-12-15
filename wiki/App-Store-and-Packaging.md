@@ -5,6 +5,11 @@ PortalOS has its own app catalog and package format. Apps come in two kinds:
 - **Apps** run fullscreen. PortalOS steps aside while they run and comes back when they exit.
 - **Services** run in the background (FTP, SSH, file sync, …). You switch them on and off in *My Apps*, which also shows their address.
 
+| | |
+|---|---|
+| ![App Store](https://hagvalfar.github.io/PortalOS/img/screenshots/appstore.png) | ![My Apps](https://hagvalfar.github.io/PortalOS/img/screenshots/myapps.png) |
+| App Store | My Apps with a running service |
+
 ---
 
 ## 1. Using the App Store

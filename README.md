@@ -25,6 +25,8 @@ Designed to turn the Trimui Smart Pro S into a sleek, dedicated modern PSP & med
 | Settings | VSH quick menu (MENU / SELECT) | Music |
 | ![Theme Store](docs/screenshots/themestore.png) | ![Bootscreens](docs/screenshots/bootscreens.png) | ![December Crimson theme](docs/screenshots/theme-december.png) |
 | Theme Store with the PSP month colours | Bootscreen selection | PSP December Crimson theme |
+| ![App Store](docs/screenshots/appstore.png) | ![My Apps](docs/screenshots/myapps.png) | ![Store column](docs/screenshots/store.png) |
+| App Store (v0.45) | My Apps with a running service (v0.45) | Store column |
 
 ---
 

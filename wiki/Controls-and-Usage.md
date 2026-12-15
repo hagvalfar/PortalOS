@@ -51,6 +51,8 @@ PortalOS uses a streamlined 6-category PSP XMB layout with zero legacy PSN/UMD c
 | Settings category | A settings page (Theme & Display) |
 | ![Theme Store](https://hagvalfar.github.io/PortalOS/img/screenshots/themestore.png) | ![Bootscreens](https://hagvalfar.github.io/PortalOS/img/screenshots/bootscreens.png) |
 | Theme Store | Store → Bootscreens |
+| ![App Store](https://hagvalfar.github.io/PortalOS/img/screenshots/appstore.png) | ![My Apps](https://hagvalfar.github.io/PortalOS/img/screenshots/myapps.png) |
+| Store → App Store | Store → My Apps (with a running service) |
 
 ---
 
