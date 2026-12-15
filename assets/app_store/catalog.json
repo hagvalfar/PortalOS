@@ -4,7 +4,7 @@
     {
       "schema": 1,
       "id": "portmaster",
-      "version": "2026.12.16",
+      "version": "2026.12.17",
       "type": "app",
       "name": {
         "en": "PortMaster",
@@ -21,11 +21,11 @@
       "launch": "launch.sh",
       "license": "MIT (PortMaster GUI); ports have their own licenses",
       "download": {
-        "url": "https://github.com/hagvalfar/PortalOS-Apps/releases/download/portmaster-v2026.12.16/portmaster-2026.12.16.zip",
-        "sha256": "85aaacbda9bcd5c2747e76397c46079257ef684b2eec6e369ea460515fbe3152",
-        "size": 24268578
+        "url": "https://github.com/hagvalfar/PortalOS-Apps/releases/download/portmaster-v2026.12.17/portmaster-2026.12.17.zip",
+        "sha256": "b6827d586efcc6843c1e863bdebb2ef904a8b6e8a6e30809af1ea4019cc3bc47",
+        "size": 24268797
       },
-      "icon_url": "https://github.com/hagvalfar/PortalOS-Apps/releases/download/portmaster-v2026.12.16/icon-portmaster.png",
+      "icon_url": "https://github.com/hagvalfar/PortalOS-Apps/releases/download/portmaster-v2026.12.17/icon-portmaster.png",
       "featured": true
     },
     {
