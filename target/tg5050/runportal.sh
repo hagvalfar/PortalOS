@@ -16,6 +16,8 @@ PORTAL_DIR="${SDCARD}/PortalOS"
 BIN="${PORTAL_DIR}/bin/portal-xmb"
 ASSETS="${PORTAL_DIR}/assets"
 LAUNCH_FLAG="/tmp/portal_launch_game"
+APP_LAUNCH_FLAG="/tmp/portal_launch_app"
+APP_RUNNER="${PORTAL_DIR}/app_runner.sh"
 POWER_FLAG="/tmp/portal_power_action"
 
 export HOME="${SDCARD}"
@@ -244,10 +246,23 @@ setup_time() {
   fi
 }
 
+# Services the user set to start at boot (My Apps -> Options -> Autostart).
+# PortalOS/apps/autostart.list: one "<app id> <start script>" per line.
+start_autostart_services() {
+  [ -f "${PORTAL_DIR}/apps/autostart.list" ] && [ -f "${APP_RUNNER}" ] || return 0
+  while read -r app_id start_script; do
+    [ -n "${app_id}" ] && [ -n "${start_script}" ] || continue
+    [ -f "${PORTAL_DIR}/apps/${app_id}/app.json" ] || continue
+    echo "[PortalOS] Autostart service ${app_id}"
+    (close_inherited_fds; cd /tmp && sh "${APP_RUNNER}" start "${PORTAL_DIR}/apps/${app_id}" "${start_script}" </dev/null >/dev/null 2>&1 &)
+  done < "${PORTAL_DIR}/apps/autostart.list"
+}
+
 setup_wifi
 setup_time
 probe_boot_partition || true
 apply_pending_ota || true
+start_autostart_services || true
 
 EXTRA_ARGS=""
 while true; do
@@ -260,6 +275,22 @@ while true; do
     GAME_PATH="$(cat "${LAUNCH_FLAG}")"
     rm -f "${LAUNCH_FLAG}"
     sh "${PORTAL_DIR}/launch_ppsspp.sh" "${GAME_PATH}"
+    EXTRA_ARGS="--skip-coldboot"
+    continue
+  fi
+
+  # Exit code 43: portal-xmb unloaded itself to run an app in fullscreen.
+  # The request holds the app dir, its launch script and the language code.
+  if [ "${rc}" -eq 43 ] && [ -f "${APP_LAUNCH_FLAG}" ]; then
+    APP_DIR="$(sed -n 1p "${APP_LAUNCH_FLAG}")"
+    APP_SCRIPT="$(sed -n 2p "${APP_LAUNCH_FLAG}")"
+    APP_LANG="$(sed -n 3p "${APP_LAUNCH_FLAG}")"
+    rm -f "${APP_LAUNCH_FLAG}"
+    if [ -d "${APP_DIR}" ] && [ -f "${APP_RUNNER}" ]; then
+      echo "[PortalOS] Launching app ${APP_DIR} (${APP_SCRIPT})"
+      PORTAL_LANG="${APP_LANG}" sh "${APP_RUNNER}" run "${APP_DIR}" "${APP_SCRIPT}" || true
+    fi
+    touch /tmp/portal_return_myapps
     EXTRA_ARGS="--skip-coldboot"
     continue
   fi

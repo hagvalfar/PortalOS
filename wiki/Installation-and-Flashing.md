@@ -79,7 +79,8 @@ Copy your games, media, and custom themes into the following folders on the SD c
 | `/Videos/` | Video files (`.mp4`, `.mkv`, `.avi`, `.mov`, `.webm`) |
 | `/Pictures/` | Photos & wallpapers (`.png`, `.jpg`, `.jpeg`, `.bmp`) |
 | `/Themes/` | Local custom themes (`/Themes/<id>/theme.json`) |
-| `/Apps/` | Installed App Store apps & PortMaster |
+| `/PortalOS/apps/` | Apps installed from the App Store (`/PortalOS/appdata/` holds their data, `/PortalOS/logs/` their logs) |
+| `/Apps/` | Stock TrimUI apps and apps of the old (v0.44.1 and earlier) store |
 | `/PortalOS/` | PortalOS binaries, `portal.conf`, `keyremap.conf`, `portal.log` |
 
 > **Tip:** PortalOS automatically reads `PARAM.SFO`, `ICON0.PNG`, and `PIC1.PNG` directly from PSP `.iso` files and scrapes missing cover art in the background when connected to Wi-Fi.

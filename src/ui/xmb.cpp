@@ -154,15 +154,18 @@ const SettingsEntryInfo* find_settings_entry(SettingsEntry id) {
   return nullptr;
 }
 
-const std::array<const char*, 3> kStoreKeys = {{
+// Store column: Theme Store, App Store, My Apps (installed apps), Bootscreens.
+const std::array<const char*, 4> kStoreKeys = {{
     "store.themes",
     "store.apps",
+    "store.myapps",
     "store.boot",
 }};
 
-const std::array<const char*, 3> kStoreSubKeys = {{
+const std::array<const char*, 4> kStoreSubKeys = {{
     "store.themes_sub",
     "store.apps_sub",
+    "store.myapps_sub",
     "store.boot_sub",
 }};
 
@@ -250,6 +253,9 @@ XmbApp::~XmbApp() {
   if (storage_thread_.joinable()) {
     storage_thread_.join();
   }
+  if (app_job_thread_.joinable()) {
+    app_job_thread_.join();
+  }
   if (config_dirty_) {
     save_config(config_path_, cfg_);
   }
@@ -296,6 +302,7 @@ void XmbApp::init() {
   apply_active_theme();
   apply_rgb_leds(cfg_, current_theme_);
   apply_timezone();
+  recover_interrupted_installs(cfg_.data_root);
   if (!cfg_.setup_completed) {
     reload_libraries();
     init_setup_wizard();
@@ -305,10 +312,23 @@ void XmbApp::init() {
   } else {
     reload_libraries();
   }
+  {
+    // Apps read the running version from here (PORTAL_VERSION).
+    std::ofstream vf(cfg_.data_root + "/PortalOS/version.txt", std::ios::trunc);
+    if (vf.is_open()) vf << kPortalOsVersion << "\n";
+  }
   if (fast_start_) {
-    // Returning from a game or a resize.
+    // Returning from a game, an app or a resize.
     screen_ = cfg_.setup_completed ? AppScreen::MainXmb : AppScreen::SetupWizard;
     state_timer_ = 0.0f;
+    std::error_code ec;
+    if (cfg_.setup_completed && std::filesystem::remove("/tmp/portal_return_myapps", ec)) {
+      active_cat_ = static_cast<int>(XmbCategory::Store);
+      smooth_cat_ = static_cast<float>(active_cat_);
+      item_index_[active_cat_] = 2;
+      smooth_item_ = 2.0f;
+      open_my_apps();
+    }
   } else if (cfg_.skip_coldboot && cfg_.setup_completed) {
     // "Skip Coldboot": no animation, but the bootscreen is still shown
     // briefly (fully visible, then the coldboot's own fade-out).
@@ -352,15 +372,8 @@ void XmbApp::init_setup_wizard() {
   setup_minute_ = tm_now.tm_min;
   store_catalog_ =
       load_theme_store_catalog(cfg_.data_root, cfg_.assets_root, cfg_.theme_store_url, false);
-  app_catalog_ =
-      load_app_store_catalog(cfg_.data_root, cfg_.assets_root, cfg_.app_store_url, false);
-  setup_app_indices_.clear();
-  for (int i = 0; i < static_cast<int>(app_catalog_.size()); ++i) {
-    if (app_catalog_[i].id == "PortMaster" || app_catalog_[i].id == "BootRetroArch") {
-      setup_app_indices_.push_back(i);
-    }
-  }
-  setup_app_selected_.assign(setup_app_indices_.size(), false);
+  app_catalog_ = load_app_catalog(cfg_.data_root, cfg_.assets_root);
+  rebuild_setup_app_list();
   wifi_status_ = get_wifi_status_text();
   wifi_list_ = scan_wifi_networks();
   wifi_entering_pass_ = false;
@@ -408,7 +421,7 @@ void XmbApp::reload_libraries() {
     std::lock_guard<std::mutex> lock(games_mutex_);
     games_ = scan_psp_games(cfg_.data_root);
   }
-  installed_apps_ = discover_installed_apps(cfg_.data_root);
+  refresh_installed_apps();
   photos_ = scan_media_dir(cfg_.data_root, MediaKind::Photo);
   music_ = scan_media_dir(cfg_.data_root, MediaKind::Music);
   videos_ = scan_media_dir(cfg_.data_root, MediaKind::Video);
@@ -830,7 +843,7 @@ int XmbApp::item_count_for_category(XmbCategory cat) const {
     case XmbCategory::Music: return std::max(1, static_cast<int>(music_.size()));
     case XmbCategory::Video: return std::max(1, static_cast<int>(videos_.size()));
     case XmbCategory::Game:
-      return std::max(1, static_cast<int>(games_.size() + installed_apps_.size()));
+      return std::max(1, static_cast<int>(games_.size()));
     case XmbCategory::Store: return static_cast<int>(kStoreKeys.size());
     default: return 1;
   }
@@ -846,10 +859,8 @@ std::string XmbApp::item_label(XmbCategory cat, int idx) const {
     case XmbCategory::Video:
       return videos_.empty() ? tr(cfg_.language, "empty.video") : videos_[idx].display_name;
     case XmbCategory::Game: {
-      if (games_.empty() && installed_apps_.empty()) return tr(cfg_.language, "empty.game");
-      if (idx < static_cast<int>(games_.size())) return games_[idx].title;
-      const int app_idx = idx - static_cast<int>(games_.size());
-      return installed_apps_[app_idx].name;
+      if (games_.empty()) return tr(cfg_.language, "empty.game");
+      return games_[idx].title;
     }
     case XmbCategory::Store: return tr(cfg_.language, kStoreKeys[idx]);
     default: return "";
@@ -869,13 +880,10 @@ std::string XmbApp::item_sublabel(XmbCategory cat, int idx) const {
       return videos_.empty() ? tr(cfg_.language, "empty.video_sub")
                              : format_size_mb(videos_[idx].size_bytes);
     case XmbCategory::Game: {
-      if (games_.empty() && installed_apps_.empty()) return tr(cfg_.language, "empty.game_sub");
-      if (idx < static_cast<int>(games_.size())) {
-        return games_[idx].format + "  •  " +
-               (games_[idx].disc_id.empty() ? "PSP" : games_[idx].disc_id) + "  •  " +
-               format_size_mb(games_[idx].size_bytes);
-      }
-      return "App / Port  •  /Apps";
+      if (games_.empty()) return tr(cfg_.language, "empty.game_sub");
+      return games_[idx].format + "  •  " +
+             (games_[idx].disc_id.empty() ? "PSP" : games_[idx].disc_id) + "  •  " +
+             format_size_mb(games_[idx].size_bytes);
     }
     case XmbCategory::Store: return tr(cfg_.language, kStoreSubKeys[idx]);
     default: return "";
@@ -919,9 +927,11 @@ std::string XmbApp::item_icon_path(XmbCategory cat, int idx, bool& is_wide_thumb
         }
         return p.empty() ? (icons + "default_game.png") : p;
       }
-      return icons + "sub_app.png";
+      return icons + "default_game.png";
     case XmbCategory::Store:
-      return icons + ((idx == 1) ? "sub_app_store.png" : "sub_theme_store.png");
+      if (idx == 1) return icons + "sub_app_store.png";
+      if (idx == 2) return icons + "sub_app.png";
+      return icons + "sub_theme_store.png";
     default:
       return {};
   }
@@ -940,6 +950,7 @@ XmbUpdateResult XmbApp::update(float dt, const InputState& input) {
   }
   poll_volume_indicator(dt);
   poll_usb_mtp(dt);
+  poll_app_jobs();
   // Switch to the time zone as soon as the first NTP sync has happened.
   clock_check_ -= dt;
   if (clock_check_ <= 0.0f) {
@@ -1095,6 +1106,15 @@ XmbUpdateResult XmbApp::update(float dt, const InputState& input) {
           setup_step_ = 4;
           setup_cursor_ = 0;
           if (!store_catalog_.empty()) current_theme_ = store_catalog_[0];
+          // Load the online app catalog while the theme is picked, so step 5
+          // can offer the featured apps.
+          if (!catalog_fetching_) {
+            catalog_fetching_ = true;
+            AppJob job;
+            job.kind = AppJob::Kind::FetchCatalog;
+            job.url = cfg_.app_store_url;
+            queue_app_job(std::move(job));
+          }
         }
       }
     } else if (setup_step_ == 4) {
@@ -1142,12 +1162,18 @@ XmbUpdateResult XmbApp::update(float dt, const InputState& input) {
         setup_app_selected_[setup_cursor_] = !setup_app_selected_[setup_cursor_];
         play_sfx(sfx_select_);
       } else if (setup_cursor_ == n && input.is_pressed(Action::Confirm)) {
+        // Installs continue in the background after the wizard.
         for (int i = 0; i < n; ++i) {
           if (setup_app_selected_[i]) {
-            install_app_from_catalog(app_catalog_[setup_app_indices_[i]], cfg_.data_root);
+            const CatalogApp& entry = app_catalog_[setup_app_indices_[i]];
+            AppJob job;
+            job.kind = AppJob::Kind::Install;
+            job.id = entry.manifest.id;
+            job.name = entry.manifest.name.get(app_lang());
+            job.catalog_app = entry;
+            queue_app_job(std::move(job));
           }
         }
-        installed_apps_ = discover_installed_apps(cfg_.data_root);
         play_sfx(sfx_select_);
         setup_step_ = 6;
         setup_cursor_ = 0;
@@ -1238,7 +1264,7 @@ XmbUpdateResult XmbApp::update(float dt, const InputState& input) {
       if (input_test_exit_hold_ >= 0.7f) {
         play_sfx(sfx_back_);
         input_test_exit_hold_ = 0.0f;
-        screen_ = AppScreen::MainXmb;
+        open_my_apps();
       }
     } else {
       input_test_exit_hold_ = 0.0f;
@@ -1273,7 +1299,7 @@ XmbUpdateResult XmbApp::update(float dt, const InputState& input) {
     }
     if (input.is_pressed(Action::Cancel)) {
       play_sfx(sfx_back_);
-      screen_ = AppScreen::MainXmb;
+      open_my_apps();
       return res;
     }
     if (input.is_pressed(Action::Up)) {
@@ -1518,37 +1544,8 @@ XmbUpdateResult XmbApp::update(float dt, const InputState& input) {
     return res;
   }
 
-  if (screen_ == AppScreen::AppStoreView) {
-    if (input.is_pressed(Action::Cancel)) {
-      screen_ = AppScreen::MainXmb;
-      return res;
-    }
-    if (!app_catalog_.empty()) {
-      if (input.is_pressed(Action::Up)) {
-        app_store_cursor_ = (app_store_cursor_ - 1 + static_cast<int>(app_catalog_.size())) %
-                            static_cast<int>(app_catalog_.size());
-      }
-      if (input.is_pressed(Action::Down)) {
-        app_store_cursor_ = (app_store_cursor_ + 1) % static_cast<int>(app_catalog_.size());
-      }
-      if (input.is_pressed(Action::Confirm)) {
-        auto& app = app_catalog_[app_store_cursor_];
-        if (install_app_from_catalog(app, cfg_.data_root)) {
-          app.installed = true;
-          installed_apps_ = discover_installed_apps(cfg_.data_root);
-          show_toast(std::string(tr(cfg_.language, "toast.app_ok")) + app.id);
-        } else {
-          show_toast(tr(cfg_.language, "toast.app_err"));
-        }
-      }
-      if (input.is_pressed(Action::Options)) {
-        app_catalog_ = load_app_store_catalog(cfg_.data_root, cfg_.assets_root,
-                                              cfg_.app_store_url, true);
-        show_toast(tr(cfg_.language, "toast.astore_ref"));
-      }
-    }
-    return res;
-  }
+  if (screen_ == AppScreen::AppStoreView) return update_app_store(input);
+  if (screen_ == AppScreen::MyAppsView) return update_my_apps(input);
 
   if (screen_ == AppScreen::WifiSettingsView) {
     if (wifi_entering_pass_) {
@@ -1793,24 +1790,6 @@ XmbUpdateResult XmbApp::update(float dt, const InputState& input) {
       case XmbCategory::Game:
         if (idx < static_cast<int>(games_.size())) {
           trigger_gameboot(games_[idx]);
-        } else if (!installed_apps_.empty()) {
-          const int app_idx = idx - static_cast<int>(games_.size());
-          const std::string& app_id = installed_apps_[app_idx].id;
-          if (app_id == "InputTester") {
-            input_test_exit_hold_ = 0.0f;
-            screen_ = AppScreen::InputTestView;
-          } else if (app_id == "KeyMapper") {
-            remap_cursor_ = 0;
-            remap_waiting_ = false;
-            screen_ = AppScreen::KeyMapperView;
-          } else {
-            const std::string cmd =
-                "sh " + shell_quote(installed_apps_[app_idx].launch_path) + " >/dev/null 2>&1";
-            if (std::system(cmd.c_str()) != 0) {
-              show_toast(std::string(tr(cfg_.language, "toast.app_launched")) +
-                         installed_apps_[app_idx].name);
-            }
-          }
         }
         break;
       case XmbCategory::Store:
@@ -1819,18 +1798,19 @@ XmbUpdateResult XmbApp::update(float dt, const InputState& input) {
                                                     cfg_.theme_store_url, false);
           store_cursor_ = 0;
           screen_ = AppScreen::ThemeStoreView;
-        } else if (idx == 2) {
+        } else if (idx == 3) {
           bootscreen_ids_ = discover_bootscreens(cfg_.assets_root);
           bootscreen_cursor_ = 0;
           for (std::size_t i = 0; i < bootscreen_ids_.size(); ++i) {
             if (bootscreen_ids_[i] == cfg_.bootscreen) bootscreen_cursor_ = static_cast<int>(i);
           }
           screen_ = AppScreen::BootscreenStoreView;
-        } else {
-          app_catalog_ = load_app_store_catalog(cfg_.data_root, cfg_.assets_root,
-                                                cfg_.app_store_url, false);
-          app_store_cursor_ = 0;
-          screen_ = AppScreen::AppStoreView;
+        } else if (idx == 1) {
+          play_sfx(sfx_select_);
+          open_app_store();
+        } else if (idx == 2) {
+          play_sfx(sfx_select_);
+          open_my_apps();
         }
         break;
       default:
@@ -2505,6 +2485,10 @@ void XmbApp::render_active_screen(Renderer& r) {
       r.draw_text(tr(cfg_.language, "setup.step4_note"), 160.0f, 170.0f, 17,
                   {0.80f, 0.80f, 0.80f, 0.88f});
       const int n = static_cast<int>(setup_app_indices_.size());
+      if (n == 0) {
+        r.draw_text(tr(cfg_.language, "setup.no_apps"), Renderer::kWidth * 0.5f, 330.0f, 19,
+                    {1.0f, 1.0f, 1.0f, 0.92f}, true);
+      }
       for (int i = 0; i < n; ++i) {
         const auto& app = app_catalog_[setup_app_indices_[i]];
         const float ry = 224.0f + i * 86.0f;
@@ -2513,8 +2497,10 @@ void XmbApp::render_active_screen(Renderer& r) {
           r.draw_rounded_rect(160.0f, ry - 6.0f, 960.0f, 68.0f, style::kRadius, style::kFocus);
         }
         const std::string check = setup_app_selected_[i] ? "[x]  " : "[ ]  ";
-        r.draw_text(check + app.name, 184.0f, ry + 6.0f, 22, {1.0f, 1.0f, 1.0f, 1.0f});
-        r.draw_text(fit_text(r, app.description, 17, 860.0f), 232.0f, ry + 36.0f, 17,
+        r.draw_text(check + app.manifest.name.get(app_lang()), 184.0f, ry + 6.0f, 22,
+                    {1.0f, 1.0f, 1.0f, 1.0f});
+        r.draw_text(fit_text(r, app.manifest.description.get(app_lang()), 17, 860.0f), 232.0f,
+                    ry + 36.0f, 17,
                     {0.80f, 0.90f, 0.98f, 0.85f});
       }
       draw_ui_button(r, Renderer::kWidth * 0.5f, 560.0f, 260.0f, 46.0f,
@@ -2900,33 +2886,11 @@ void XmbApp::render_active_screen(Renderer& r) {
   }
 
   if (screen_ == AppScreen::AppStoreView) {
-    r.draw_rounded_rect(110.0f, 86.0f, 1060.0f, 560.0f, style::kRadius, style::kSurface);
-    r.draw_text(tr(cfg_.language, "astore.title"), 150.0f, 114.0f, 28, {1.0f, 1.0f, 1.0f, 1.0f});
-    r.draw_text(tr(cfg_.language, "astore.hint"), 150.0f, 152.0f, 17, {0.80f, 0.80f, 0.80f, 0.9f});
-
-    const int total_apps = static_cast<int>(app_catalog_.size());
-    const int max_vis = 4;
-    const int win_start = std::max(0, app_store_cursor_ - max_vis + 1);
-    const int win_end = std::min(total_apps, win_start + max_vis);
-    for (int i = win_start; i < win_end; ++i) {
-      const float ry = 200.0f + static_cast<float>(i - win_start) * 94.0f;
-      const bool sel = (i == app_store_cursor_);
-      if (sel) {
-        r.draw_rounded_rect(142.0f, ry - 6.0f, 996.0f, 82.0f, style::kRadius, style::kFocus);
-      }
-      const auto& a = app_catalog_[i];
-      r.draw_rounded_rect(164.0f, ry + 8.0f, 52.0f, 52.0f, 12.0f, {0.16f, 0.46f, 0.82f, 0.92f});
-      r.draw_text(a.id.substr(0, 2), 190.0f, ry + 21.0f, 20, {1.0f, 1.0f, 1.0f, 1.0f}, true);
-      const std::string a_status =
-          a.installed ? (std::string("  [") + tr(cfg_.language, "common.installed") + "]")
-                      : (std::string("  [") + tr(cfg_.language, "common.available") + "]");
-      r.draw_text(a.name + a_status, 234.0f, ry + 6.0f, 22, {1.0f, 1.0f, 1.0f, 1.0f});
-      r.draw_text(fit_text(r, a.description + "  (" + a.category + " • v" + a.version + ")", 17,
-                           880.0f),
-                  234.0f, ry + 38.0f, 17, {0.82f, 0.90f, 0.98f, 0.85f});
-    }
-    draw_bottom_bar(r, tr(cfg_.language, "help.confirm"), tr(cfg_.language, "help.back"),
-                    tr(cfg_.language, "help.options"), tr(cfg_.language, "help.sub_right"));
+    render_app_store(r);
+    return;
+  }
+  if (screen_ == AppScreen::MyAppsView) {
+    render_my_apps(r);
     return;
   }
 

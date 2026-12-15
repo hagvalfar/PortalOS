@@ -42,8 +42,8 @@ PortalOS uses a streamlined 6-category PSP XMB layout with zero legacy PSN/UMD c
 2. **Photo** — Browse `/Pictures/` with thumbnails, fullscreen viewer with zoom/pan, and press **`X`** to **Set as Wallpaper**.
 3. **Music** — Browse `/Music/` with folder/ID3 `APIC` album art, live spectrum visualizer, and background playback while navigating the XMB.
 4. **Video** — Fullscreen hardware-accelerated video playback via `mpv` from `/Videos/`.
-5. **Game** — Your PSP library (`/ISO` and `/PSP/GAME`), plus **Apps** (Input Tester, Button Remapper, PortMaster, RetroArch, and any App Store apps).
-6. **Store** — Built-in **Theme Store** (including 12 themes in the original PSP monthly colors), **App Store** with online catalog refresh (`X`), and **Bootscreens** to choose the screen shown during the coldboot (*Emblem*, *Silhouette*, *Glass*, *Wave*, *Classic*).
+5. **Game** — Your PSP library (`/ISO` and `/PSP/GAME`).
+6. **Store** — Built-in **Theme Store** (including 12 themes in the original PSP monthly colors), **App Store** (online catalog, `X` refreshes), **My Apps** (installed apps and services, Input Tester, Button Remapper; `X` opens the options of an app), and **Bootscreens** to choose the screen shown during the coldboot (*Emblem*, *Silhouette*, *Glass*, *Wave*, *Classic*).
 
 | | |
 |---|---|
@@ -73,7 +73,7 @@ Press **`SELECT`** or **`MENU`** on any XMB screen (including Settings pages and
 
 ## 4. Built-in Input Tester & Button Remapper
 
-Both utilities are located under **Game → Apps**:
+Both utilities are located under **Store → My Apps**:
 
 - **Input Tester:** Visual layout of the Trimui Smart Pro S showing live presses for D-Pad, `A/B/X/Y`, `L1/R1/L2/R2/L3/R3`, both analog sticks, `SELECT`, `START`, `MENU`, `HOME`, plus raw SDL button IDs.
 - **Button Remapper:** Rebind any XMB action (`Confirm`, `Cancel`, `Options`, `Square`, `L1`, `R1`, `VSH Menu`, `Start`, `Home`, `Menu`, `FN`) interactively. Custom bindings are saved persistently to `/mnt/SDCARD/PortalOS/keyremap.conf`.

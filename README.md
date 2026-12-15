@@ -51,7 +51,7 @@ Designed to turn the Trimui Smart Pro S into a sleek, dedicated modern PSP & med
   - **Automatic Language Sync & Background Boxart Scraper:** Syncs PortalOS's language (`English` / `German`) into `ppsspp.ini` on launch and fetches missing covers from Libretro Thumbnails in the background without blocking the UI.
   - **In-Game Home & Menu Buttons:** Mapped in PPSSPP (`controls.ini`) to open the Pause / Exit menu (`--pause-menu-exit`) with fast return back to the XMB.
   - **Bottom Navigation Bar & Home Confirmation:** Consistent button-hint bar across every screen (matching the Trimui Smart Pro S `A / B / X / Y` layout or optional PlayStation icons `✕ / ○ / △ / □`), plus a `HOME` confirmation popup (`OK` / `Cancel`) and `MENU` / `SELECT` VSH Menu shortcut.
-  - **Built-in Input Tester & Button Remapper:** Located under **Game → Apps** (`Input Tester` for live testing all buttons, dual analog sticks, triggers, and raw SDL IDs; `Button Remapper` for persistent custom button mapping in `/PortalOS/keyremap.conf`).
+  - **Built-in Input Tester & Button Remapper:** Located under **Store → My Apps** (`Input Tester` for live testing all buttons, dual analog sticks, triggers, and raw SDL IDs; `Button Remapper` for persistent custom button mapping in `/PortalOS/keyremap.conf`).
 - **Direct Boot, Standby & Power Management:**
   - Boots directly into PortalOS via `.tmp_update/updater` (and can also be launched from Stock OS → Apps → PortalOS).
   - **Power-Button Standby (`portal-powerd`):** Short press blanks the display, turns off the RGB rings and Wi-Fi, and suspends to RAM (works in both XMB and PPSSPP); the next press wakes the device. Long press (≥ 2.5s) powers off cleanly. Standby is skipped while USB file transfer is on.
@@ -68,7 +68,7 @@ Designed to turn the Trimui Smart Pro S into a sleek, dedicated modern PSP & med
   - **Video:** Fullscreen playback via `mpv`.
 - **Theme Store, App Store & OTA Updates:**
   - **Theme Store:** Browse and apply wave themes (`XMB Classic Blue`, `Emerald Green`, `Sunset Orange`, `Duotone`, or custom `.ptheme` packs).
-  - **App Store (with NextUI `.pak.zip` support):** Install **PortMaster** and GitHub-hosted apps directly to `/Apps/` — including **Moonlight**, **Grout (RomM)**, **itch.io**, **PICO-8**, **Audiobookshelf**, **Cheat Downloader**, **Pocket Controller**, **FTP / HTTP / SSH Servers**, **HTTP File Browser**, **Syncthing**, and **RetroArch**.
+  - **App Store & My Apps:** A PortalOS app catalog with its own package format: fullscreen apps and background services (FTP, SSH, Syncthing, …) that you switch on in *Store → My Apps*, with updates, autostart and per-app logs. The apps of the former NextUI-based store (PortMaster, RetroArch, Moonlight, Grout, Audiobookshelf, itch.io, PICO-8, file servers, Syncthing, …) are being repackaged for it. Developers: see [docs/APP_FORMAT.md](docs/APP_FORMAT.md).
   - **Wi-Fi, Bluetooth, Storage Management & In-Place OTA Updater:** Built-in Wi-Fi scanner with On-Screen Keyboard, Bluetooth audio pairing, color-coded **SD Card Storage Management** (with cover/OTA cache cleanup), PSP-style System Information (IP, MAC, storage), and **one-click GitHub Releases OTA updates** (`PortalOS-TG5050-OTA.tar.gz` with SHA-256 verification and automatic rollback).
 - **First-Run Setup Wizard & Bilingual UI:**
   - Guided 7-step setup on first boot (Language with **English** default / German, Wi-Fi with On-Screen Keyboard, OTA update check, Date/Time & 12h/24h clock, Theme, Optional Apps **PortMaster & RetroArch**, and Controls overview).
@@ -85,7 +85,7 @@ Designed to turn the Trimui Smart Pro S into a sleek, dedicated modern PSP & med
 ## Flashing & Installing on Trimui Smart Pro S (`TG5050`)
 
 - **Device & SD Image Setup:** [docs/TSPS_SETUP.md](docs/TSPS_SETUP.md)
-- **Creating Themes & App Store Packages:** [docs/THEMES_AND_APPS.md](docs/THEMES_AND_APPS.md)
+- **Creating Themes & App Store Packages:** [docs/THEMES_AND_APPS.md](docs/THEMES_AND_APPS.md) · [App format](docs/APP_FORMAT.md)
 
 ### Pre-Built Releases (Recommended)
 
@@ -150,8 +150,8 @@ PortalOS builds on top of and draws inspiration or packages from these awesome o
   - [libsdl-org/SDL](https://github.com/libsdl-org/SDL) & [libsdl-org/SDL_ttf](https://github.com/libsdl-org/SDL_ttf) — SDL2 (XMB) & static SDL3/SDL3_ttf (PPSSPP 2.0)
   - [libretro-thumbnails/Sony_-_PlayStation_Portable](https://github.com/libretro-thumbnails/Sony_-_PlayStation_Portable) — Automatic background PSP boxart scraper
   - [ya-mouse/fatresize](https://github.com/ya-mouse/fatresize) — Automatic post-setup FAT32 SD card partition expansion
-- **App Store Catalog & `.pak.zip` Ecosystem:**
-  - [NextUI Pak Store](https://nextui.loveretro.games/pak-store/) — Inspiration and `.pak.zip` compatibility
+- **App Store Catalog (apps being repackaged for PortalOS):**
+  - [NextUI Pak Store](https://nextui.loveretro.games/pak-store/) — Inspiration for the first App Store
   - [PortsMaster/PortMaster-GUI](https://github.com/PortsMaster/PortMaster-GUI) — PortMaster for Trimui
   - [josegonzalez](https://github.com/josegonzalez) — [FTP Server](https://github.com/josegonzalez/minui-ftpserver-pak), [Moonlight](https://github.com/josegonzalez/trimui-brick-moonlight-pak), [PICO-8](https://github.com/josegonzalez/minui-pico-8-pak), [HTTP Filebrowser](https://github.com/josegonzalez/minui-filebrowser-pak), [HTTP Server (dufs)](https://github.com/josegonzalez/minui-dufs-server-pak), [Syncthing](https://github.com/josegonzalez/minui-syncthing-pak), [SSH Server (Dropbear)](https://github.com/josegonzalez/minui-dropbear-server-pak)
   - [ExpandedPlum](https://github.com/ExpandedPlum) — [Another Cheat Downloader](https://github.com/ExpandedPlum/another-nextui-cheat-downloader), [Audiobookshelf](https://github.com/ExpandedPlum/ABS-NextUi)

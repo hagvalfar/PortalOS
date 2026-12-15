@@ -1,8 +1,11 @@
 #include <SDL.h>
 #include <unistd.h>
 
+#include <cstdio>
+#include <cstdlib>
 #include <iostream>
 #include <string>
+#include <vector>
 
 #include "core/config.hpp"
 #include "core/input.hpp"
@@ -100,6 +103,17 @@ int main(int argc, char* argv[]) {
     if (skip_coldboot_override) app.set_fast_start(true);
     app.init();
 
+#ifndef PORTAL_TARGET_TG5050
+    // Development (PC only): PORTAL_PREVIEW_SCREEN opens a screen directly
+    // (appstore, myapps, myapps-menu); PORTAL_SCREENSHOT=<file.ppm> saves
+    // frame PORTAL_SCREENSHOT_FRAME (default 120) and quits.
+    if (const char* screen = std::getenv("PORTAL_PREVIEW_SCREEN")) app.open_preview_screen(screen);
+    const char* shot_path = std::getenv("PORTAL_SCREENSHOT");
+    const int shot_frame =
+        std::getenv("PORTAL_SCREENSHOT_FRAME") ? std::atoi(std::getenv("PORTAL_SCREENSHOT_FRAME")) : 120;
+    int frame_no = 0;
+#endif
+
     Uint64 prev_ticks = SDL_GetPerformanceCounter();
     const double freq = static_cast<double>(SDL_GetPerformanceFrequency());
 
@@ -117,6 +131,21 @@ int main(int argc, char* argv[]) {
       }
 
       app.render(renderer);
+#ifndef PORTAL_TARGET_TG5050
+      if (shot_path && ++frame_no == shot_frame) {
+        const int w = portal::Renderer::kWidth, h = portal::Renderer::kHeight;
+        std::vector<unsigned char> px(static_cast<std::size_t>(w) * h * 4);
+        glReadPixels(0, 0, w, h, GL_RGBA, GL_UNSIGNED_BYTE, px.data());
+        if (FILE* f = std::fopen(shot_path, "wb")) {
+          std::fprintf(f, "P6\n%d %d\n255\n", w, h);
+          for (int y = h - 1; y >= 0; --y) {
+            for (int x = 0; x < w; ++x) std::fwrite(&px[(static_cast<std::size_t>(y) * w + x) * 4], 1, 3, f);
+          }
+          std::fclose(f);
+        }
+        break;
+      }
+#endif
       renderer.end_frame(window);
     }
 

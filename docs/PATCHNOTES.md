@@ -1,5 +1,20 @@
 # PortalOS Patch Notes
 
+## Unreleased (App Store rebuild)
+
+### New App Store and My Apps
+- **The App Store no longer installs NextUI `.pak` bundles.** Most of them needed NextUI libraries that the stock firmware does not have, so they did not start or showed a black screen. PortalOS now has its own catalog and package format (`docs/APP_FORMAT.md`).
+- **Fix: black screen when starting an app.** Apps ran while the XMB still held the display. PortalOS now unloads itself before an app starts, as it does for games, and returns to *My Apps* when the app exits.
+- **Store → My Apps** lists installed apps. Apps start fullscreen; background services (FTP, SSH, file sync, …) are switched on and off with Confirm, show their address while they run and can start at boot. Options (`X` / `△`) offer update, start/stop, autostart and uninstall.
+- **Input Tester and Button Remapper** moved from *Game* to *My Apps*. The *Game* category now only lists games.
+- Installs and updates run in the background and are checked with SHA-256; a failed install keeps the previous version. Each app gets a data folder that survives updates (`PortalOS/appdata/<id>/`) and a log (`PortalOS/logs/<id>.log`); store activity goes to `PortalOS/logs/appstore.log`.
+- Updates of installed apps appear in the store and in *My Apps*.
+- The apps of the old store are listed as *Coming soon* until their repackaged versions are published. Apps installed by the old store stay in *My Apps* as *Old version*, with an option to remove them.
+- The setup wizard offers the catalog's featured apps and installs them in the background.
+
+### Known issues
+- The online catalog (`hagvalfar/PortalOS-Apps`) does not exist yet; the store shows the bundled list.
+
 ## v0.44.1 (OTA Hotfix — Category Icon Texture Eviction Fix)
 
 ### Bug Fixes

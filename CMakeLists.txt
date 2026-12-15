@@ -8,13 +8,15 @@ set(CMAKE_CXX_EXTENSIONS OFF)
 option(PORTAL_TARGET_TG5050 "Build for Trimui Smart Pro S (TG5050 / DRM-KMS)" OFF)
 
 add_library(portal_core STATIC
+  src/apps/apps.cpp
   src/core/config.cpp
   src/core/hardware.cpp
   src/core/i18n.cpp
+  src/core/json.cpp
   src/core/network.cpp
+  src/core/sha256.cpp
   src/media/psp_scanner.cpp
   src/media/media_scanner.cpp
-  src/ui/app_store.cpp
   src/ui/theme_store.cpp
 )
 
@@ -29,6 +31,7 @@ add_executable(portal-core-tests
 )
 target_compile_definitions(portal-core-tests PRIVATE
   SOURCE_DIR_ASSETS="${CMAKE_CURRENT_SOURCE_DIR}/assets"
+  SOURCE_DIR_TARGET="${CMAKE_CURRENT_SOURCE_DIR}/target/tg5050"
 )
 target_link_libraries(portal-core-tests PRIVATE portal_core)
 
@@ -49,6 +52,7 @@ if(SDL2_FOUND AND SDL2_TTF_FOUND AND GLESV2_FOUND)
     src/ui/renderer.cpp
     src/ui/vsh_menu.cpp
     src/ui/xmb.cpp
+    src/ui/xmb_apps.cpp
   )
 
   target_include_directories(portal-xmb PRIVATE

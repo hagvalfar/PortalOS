@@ -45,7 +45,7 @@ fi
 
 cp -r "${ROOT_DIR}/assets" "${STAGE_DIR}/PortalOS/assets"
 
-for script in runportal.sh launch_ppsspp.sh expand_sdcard.sh install_bootlogo.sh usb_mtp.sh time_sync.sh; do
+for script in runportal.sh launch_ppsspp.sh expand_sdcard.sh install_bootlogo.sh usb_mtp.sh time_sync.sh app_runner.sh; do
   if [[ -f "${ROOT_DIR}/target/tg5050/${script}" ]]; then
     cp "${ROOT_DIR}/target/tg5050/${script}" "${STAGE_DIR}/PortalOS/${script}"
     chmod +x "${STAGE_DIR}/PortalOS/${script}"

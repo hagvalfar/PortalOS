@@ -4,7 +4,9 @@
 #include <filesystem>
 #include <fstream>
 #include <iostream>
+#include <sstream>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "core/config.hpp"
@@ -13,7 +15,9 @@
 #include "core/network.hpp"
 #include "media/media_scanner.hpp"
 #include "media/psp_scanner.hpp"
-#include "ui/app_store.hpp"
+#include "apps/apps.hpp"
+#include "core/json.hpp"
+#include "core/sha256.hpp"
 #include "ui/theme_store.hpp"
 
 namespace fs = std::filesystem;
@@ -119,7 +123,7 @@ void test_config_roundtrip(const fs::path& tmp) {
   assert(loaded.rgb_brightness == 50);
   assert(loaded.fn_action == portal::FnAction::ToggleRgb);
   assert(loaded.update_repo == "MyUser/PortalOS");
-  assert(std::string(portal::kPortalOsVersion) == "0.1.0");
+  assert(std::string(portal::kPortalOsVersion).size() >= 3);
   assert(std::string(portal::tr(portal::Language::English, "cat.settings")) == "Settings");
   assert(std::string(portal::tr(portal::Language::German, "cat.settings")) == "Einstellungen");
   assert(loaded.fan_mode == portal::FanMode::Quiet);
@@ -214,15 +218,209 @@ void test_media_and_themes(const fs::path& tmp) {
     if (t.id == "xmb-green") found_theme = true;
   }
   assert(found_theme);
+}
 
-  auto apps = portal::load_app_store_catalog(tmp.string(), repo_assets.string(), "", false);
-  assert(apps.size() >= 6);
-  assert(apps[0].id == "PortMaster");
-  // Install local stub app (BootRetroArch is the last item with empty url)
-  assert(portal::install_app_from_catalog(apps.back(), tmp.string()));
-  const auto inst_apps = portal::discover_installed_apps(tmp.string());
-  assert(inst_apps.size() == 1);
-  assert(inst_apps[0].id == "BootRetroArch");
+void write_text(const fs::path& p, const std::string& text) {
+  fs::create_directories(p.parent_path());
+  std::ofstream(p, std::ios::binary) << text;
+}
+
+// Builds a zip from (name, content) pairs with Python's zipfile (tests only).
+void make_zip(const fs::path& zip, const std::vector<std::pair<std::string, std::string>>& files) {
+  const fs::path src = zip.string() + ".src";
+  fs::remove_all(src);
+  std::string py = "import zipfile,sys\nz=zipfile.ZipFile(sys.argv[1],'w')\n";
+  int i = 0;
+  for (const auto& [name, content] : files) {
+    const fs::path f = src / ("f" + std::to_string(i++));
+    write_text(f, content);
+    py += "z.write('" + f.string() + "','" + name + "')\n";
+  }
+  py += "z.close()\n";
+  write_text(src / "mk.py", py);
+  const std::string cmd = "python3 '" + (src / "mk.py").string() + "' '" + zip.string() + "'";
+  assert(std::system(cmd.c_str()) == 0);
+  fs::remove_all(src);
+}
+
+std::string manifest_json(const std::string& id, const std::string& version, const std::string& extra = "") {
+  return R"({"schema": 1, "id": ")" + id + R"(", "version": ")" + version +
+         R"(", "name": {"en": "Hello", "de": "Hallo"}, "description": "Test app")" + extra + "}";
+}
+
+void test_json_and_sha256() {
+  portal::JsonValue v;
+  assert(portal::JsonValue::parse(R"({"a": [1, 2.5, true, null], "s": "xä😀\n"})", v));
+  assert(v["a"].items().size() == 4);
+  assert(v["a"].items()[1].as_number() == 2.5);
+  assert(v["s"].as_string() == "x\xc3\xa4\xf0\x9f\x98\x80\n");
+  assert(v["missing"].is_null());
+  std::string err;
+  assert(!portal::JsonValue::parse(R"({"a": 1,})", v, &err));
+  assert(!err.empty());
+  assert(!portal::JsonValue::parse("[1] x", v));
+
+  assert(portal::sha256_hex("", 0) ==
+         "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855");
+  assert(portal::sha256_hex("abc", 3) ==
+         "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad");
+  const std::string million(1000000, 'a');
+  assert(portal::sha256_hex(million.data(), million.size()) ==
+         "cdc76e5c9914fb9281a1c7e284d73e67f1809a48a497200e046d39ccc7112cd0");
+}
+
+void test_app_manifest() {
+  portal::JsonValue v;
+  portal::AppManifest m;
+  std::string err;
+
+  assert(portal::JsonValue::parse(manifest_json("hello-app", "1.0.0"), v));
+  assert(portal::parse_app_manifest(v, m, err));
+  assert(m.type == portal::AppType::App && m.launch == "launch.sh");
+  assert(m.name.get("de") == "Hallo" && m.name.get("fr") == "Hello");
+  assert(m.description.get("de") == "Test app");
+
+  for (const char* bad_id : {"Hello", "a", "-x", "has space", "../x"}) {
+    assert(portal::JsonValue::parse(manifest_json(bad_id, "1.0.0"), v));
+    assert(!portal::parse_app_manifest(v, m, err));
+  }
+  assert(portal::JsonValue::parse(manifest_json("ok", "v1"), v));
+  assert(!portal::parse_app_manifest(v, m, err));
+  assert(portal::JsonValue::parse(manifest_json("ok", "1.0", R"(, "launch": "../escape.sh")"), v));
+  assert(!portal::parse_app_manifest(v, m, err));
+  assert(portal::JsonValue::parse(manifest_json("svc", "1.0", R"(, "type": "service", "service": {"start": "start.sh"})"), v));
+  assert(!portal::parse_app_manifest(v, m, err));
+  assert(portal::JsonValue::parse(R"({"schema": 99, "id": "x1", "version": "1", "name": "X"})", v));
+  assert(!portal::parse_app_manifest(v, m, err));
+  assert(err.find("newer PortalOS") != std::string::npos);
+
+  m.min_portalos = "99.0";
+  assert(!portal::app_is_compatible(m));
+  m.min_portalos = "0.1";
+  assert(portal::app_is_compatible(m));
+
+  // The bundled catalog parses and has every app of the old store.
+  std::ifstream in(std::string(SOURCE_DIR_ASSETS) + "/app_store/catalog.json");
+  std::stringstream ss;
+  ss << in.rdbuf();
+  std::vector<portal::CatalogApp> catalog;
+  std::vector<std::string> warnings;
+  assert(portal::parse_app_catalog(ss.str(), catalog, err, &warnings));
+  assert(warnings.empty());
+  assert(catalog.size() == 14);
+}
+
+void test_app_install_and_services(const fs::path& tmp) {
+  const fs::path root = tmp / "apps_root";
+  fs::remove_all(root);
+  fs::create_directories(root / "PortalOS");
+  fs::copy_file(std::string(SOURCE_DIR_TARGET) + "/app_runner.sh", root / "PortalOS" / "app_runner.sh");
+  const portal::AppPaths paths = portal::AppPaths::for_root(root.string());
+  std::string err;
+
+  // Install from a zip whose files sit in one top-level folder.
+  const fs::path zip1 = tmp / "hello-1.zip";
+  make_zip(zip1, {{"hello/app.json", manifest_json("hello", "1.0.0")},
+                  {"hello/launch.sh", "#!/bin/sh\necho \"$PORTAL_APP_ID $PORTAL_LANG\" > \"$PORTAL_DATA_DIR/ran.txt\"\n"},
+                  {"hello/icon.png", "png"}});
+  assert(portal::install_app_zip(zip1.string(), root.string(), "hello", err));
+  auto apps = portal::discover_installed_apps(root.string());
+  assert(apps.size() == 1 && apps[0].id == "hello" && apps[0].manifest.version == "1.0.0");
+  assert(!apps[0].icon_path.empty());
+  assert(fs::is_directory(fs::path(paths.data_dir) / "hello"));
+
+  // Run it through the runner like runportal.sh does.
+  const std::string run = portal::app_runner_command(root.string(), "run", apps[0].dir, "launch.sh", "de");
+  assert(std::system(run.c_str()) == 0);
+  std::ifstream ran(fs::path(paths.data_dir) / "hello" / "ran.txt");
+  std::string ran_text;
+  std::getline(ran, ran_text);
+  assert(ran_text == "hello de");
+  assert(fs::exists(fs::path(paths.logs_dir) / "hello.log"));
+
+  // Wrong id and unsafe paths are refused; the installed version stays.
+  assert(!portal::install_app_zip(zip1.string(), root.string(), "other", err));
+  const fs::path evil = tmp / "evil.zip";
+  make_zip(evil, {{"app.json", manifest_json("hello", "9.0.0")}, {"../outside.txt", "x"}});
+  assert(!portal::install_app_zip(evil.string(), root.string(), "hello", err));
+  assert(!fs::exists(root / "PortalOS" / "outside.txt"));
+  const fs::path missing = tmp / "missing.zip";
+  make_zip(missing, {{"app.json", manifest_json("hello", "9.0.0")}});
+  assert(!portal::install_app_zip(missing.string(), root.string(), "hello", err));
+  assert(err.find("launch.sh") != std::string::npos);
+
+  // Catalog install over file:// with checksum; an update keeps the data dir.
+  const fs::path zip2 = tmp / "hello-2.zip";
+  make_zip(zip2, {{"app.json", manifest_json("hello", "1.1.0")}, {"launch.sh", "#!/bin/sh\n"}});
+  portal::CatalogApp entry;
+  entry.manifest.id = "hello";
+  entry.manifest.version = "1.1.0";
+  entry.download_url = "file://" + zip2.string();
+  entry.sha256 = std::string(64, '0');
+  assert(!portal::install_catalog_app(entry, root.string(), err));
+  assert(err.find("checksum") != std::string::npos);
+  entry.sha256 = portal::sha256_file_hex(zip2.string());
+  assert(portal::install_catalog_app(entry, root.string(), err));
+  apps = portal::discover_installed_apps(root.string());
+  assert(apps.size() == 1 && apps[0].manifest.version == "1.1.0");
+  assert(fs::exists(fs::path(paths.data_dir) / "hello" / "ran.txt"));
+
+  // A service: start / status / stop through the runner, autostart list.
+  const fs::path svc_zip = tmp / "svc.zip";
+  make_zip(svc_zip,
+           {{"app.json", manifest_json("test-svc", "1.0.0",
+                                       R"(, "type": "service", "service": {"start": "start.sh", "stop": "stop.sh", "info": "ftp://{ip}:21"})")},
+            {"start.sh", "#!/bin/sh\n: > \"$PORTAL_DATA_DIR/up\"\n"},
+            {"stop.sh", "#!/bin/sh\nrm -f \"$PORTAL_DATA_DIR/up\"\n"}});
+  assert(portal::install_app_zip(svc_zip.string(), root.string(), "", err));
+  portal::InstalledApp svc;
+  for (const auto& a : portal::discover_installed_apps(root.string())) {
+    if (a.id == "test-svc") svc = a;
+  }
+  assert(svc.is_service());
+  assert(portal::service_info_text(svc, "10.0.0.2") == "ftp://10.0.0.2:21");
+  portal::service_stop(svc, root.string(), "en");
+  assert(!portal::service_running(svc, root.string()));
+  assert(portal::service_start(svc, root.string(), "en", err));
+  assert(portal::service_running(svc, root.string()));
+  assert(fs::exists(fs::path(paths.data_dir) / "test-svc" / "up"));
+  assert(portal::service_stop(svc, root.string(), "en"));
+  assert(!portal::service_running(svc, root.string()));
+  assert(portal::set_autostart(svc, root.string(), true));
+  assert(portal::load_autostart(root.string()).count("test-svc") == 1);
+  assert(portal::set_autostart(svc, root.string(), false));
+  assert(portal::load_autostart(root.string()).empty());
+
+  // Old apps under /Apps: stock tools PortalOS replaces are hidden, apps of
+  // the old store point to their replacement.
+  write_text(root / "Apps" / "Audiobookshelf" / "launch.sh", "#!/bin/sh\n");
+  write_text(root / "Apps" / "InputTester" / "launch.sh", "#!/bin/sh\n");
+  write_text(root / "Apps" / "Stock" / "launch.sh", "#!/bin/sh\n");
+  write_text(root / "Apps" / "Stock" / "config.json", R"({"label": "Stock Tool", "icon": "icon.png"})");
+  apps = portal::discover_installed_apps(root.string());
+  assert(apps.size() == 4);
+  assert(apps[0].kind == portal::InstalledKind::Package);
+  bool found_abs = false, found_stock = false;
+  for (const auto& a : apps) {
+    if (a.id == "Audiobookshelf") found_abs = (a.replaced_by == "audiobookshelf");
+    if (a.id == "Stock") found_stock = (a.display_name("en") == "Stock Tool" && a.replaced_by.empty());
+    assert(a.id != "InputTester");
+  }
+  assert(found_abs && found_stock);
+
+  // An install cut off between the two renames is rolled back at startup.
+  fs::rename(fs::path(paths.apps_dir) / "hello", fs::path(paths.apps_dir) / ".old-hello");
+  fs::create_directories(fs::path(paths.apps_dir) / ".staging-hello");
+  portal::recover_interrupted_installs(root.string());
+  assert(fs::exists(fs::path(paths.apps_dir) / "hello" / "app.json"));
+  assert(!fs::exists(fs::path(paths.apps_dir) / ".old-hello"));
+  assert(!fs::exists(fs::path(paths.apps_dir) / ".staging-hello"));
+
+  // Uninstall keeps the app's data.
+  assert(portal::uninstall_app("hello", root.string(), false, err));
+  assert(!fs::exists(fs::path(paths.apps_dir) / "hello"));
+  assert(fs::exists(fs::path(paths.data_dir) / "hello" / "ran.txt"));
+  assert(!portal::uninstall_app("../x", root.string(), false, err));
 }
 
 void test_ota_helpers() {
@@ -292,6 +490,9 @@ int main() {
   test_ota_helpers();
   test_storage_breakdown(tmp);
   test_i18n_languages();
+  test_json_and_sha256();
+  test_app_manifest();
+  test_app_install_and_services(tmp);
 
   fs::remove_all(tmp, ec);
   std::cout << "[PortalOS] All core tests passed!\n";

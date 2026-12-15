@@ -1,145 +1,272 @@
 {
-  "catalog_version": 1,
+  "schema": 1,
+  "note": "Bundled fallback. The live catalog is built from github.com/hagvalfar/PortalOS-Apps; entries without \"download\" are shown as coming soon.",
   "apps": [
     {
-      "id": "PortMaster",
-      "name": "PortMaster (Trimui)",
+      "schema": 1,
+      "id": "portmaster",
+      "version": "0.0.0",
+      "type": "app",
+      "name": {
+        "en": "PortMaster",
+        "de": "PortMaster"
+      },
+      "description": {
+        "en": "Install native Linux ports (Stardew Valley, Celeste, Balatro & more).",
+        "de": "Native Linux-Ports installieren (Stardew Valley, Celeste, Balatro & mehr)."
+      },
       "author": "PortsMaster Team",
-      "version": "2026.12",
-      "category": "Ports & Games",
-      "description": "Install native Linux ports (Stardew Valley, Celeste, Balatro & more).",
-      "url": "https://github.com/PortsMaster/PortMaster-GUI/releases/latest/download/trimui.portmaster.zip",
-      "exec": "PortMaster/PortMaster.sh"
+      "category": "Games",
+      "homepage": "https://portmaster.games",
+      "featured": true
     },
     {
-      "id": "CheatDownloader",
-      "name": "Cheat Downloader",
-      "author": "ExpandedPlum",
-      "version": "1.0.0",
-      "category": "ROM Management",
-      "description": "Download & manage game cheat files directly over Wi-Fi.",
-      "url": "https://github.com/ExpandedPlum/another-nextui-cheat-downloader/releases/latest/download/Another.Cheat.Downloader.pak.zip",
-      "exec": "CheatDownloader/launch.sh"
-    },
-    {
-      "id": "Audiobookshelf",
-      "name": "Audiobook Player (ABS)",
-      "author": "ExpandedPlum",
-      "version": "0.4.1",
-      "category": "Media",
-      "description": "Stream and play audiobooks from your Audiobookshelf server.",
-      "url": "https://github.com/ExpandedPlum/ABS-NextUi/releases/latest/download/Audiobookshelf.pak.zip",
-      "exec": "Audiobookshelf/launch.sh"
-    },
-    {
-      "id": "FtpServer",
-      "name": "FTP Server",
-      "author": "josegonzalez",
-      "version": "0.4.0",
-      "category": "File Management",
-      "description": "Fast FTP server to transfer ISOs, music & saves over Wi-Fi.",
-      "url": "https://github.com/josegonzalez/minui-ftpserver-pak/releases/latest/download/FTP.Server.pak.zip",
-      "exec": "FtpServer/launch.sh"
-    },
-    {
-      "id": "Grout",
-      "name": "Grout (RomM Client)",
-      "author": "rommapp",
-      "version": "5.4.1.0",
-      "category": "ROM Management",
-      "description": "Browse & download your self-hosted RomM library directly on device.",
-      "url": "https://github.com/rommapp/grout/releases/latest/download/Grout.pak.zip",
-      "exec": "Grout/launch.sh"
-    },
-    {
-      "id": "ItchIo",
-      "name": "itch.io Store",
-      "author": "carroarmato0",
-      "version": "1.1.1",
-      "category": "Games & Store",
-      "description": "Browse & download indie games and homebrew from itch.io.",
-      "url": "https://github.com/carroarmato0/NextUI-Itchio-Pak/releases/latest/download/Itch-io.pak.zip",
-      "exec": "ItchIo/launch.sh"
-    },
-    {
-      "id": "Moonlight",
-      "name": "Moonlight Streaming",
-      "author": "josegonzalez",
-      "version": "0.4.0",
-      "category": "Streaming",
-      "description": "Stream PC games to your Trimui Smart Pro S via Sunshine/GameStream.",
-      "url": "https://github.com/josegonzalez/trimui-brick-moonlight-pak/releases/latest/download/Moonlight.pak.zip",
-      "exec": "Moonlight/launch.sh"
-    },
-    {
-      "id": "Pico8",
-      "name": "PICO-8 Fantasy Console",
-      "author": "josegonzalez",
-      "version": "0.13.0",
-      "category": "Emulation",
-      "description": "Run PICO-8 carts & Splore on your handheld (requires PICO-8 binary).",
-      "url": "https://github.com/josegonzalez/minui-pico-8-pak/releases/latest/download/PICO.pak.zip",
-      "exec": "Pico8/launch.sh"
-    },
-    {
-      "id": "PocketController",
-      "name": "Pocket Controller",
-      "author": "fnune",
-      "version": "0.3.0",
-      "category": "Tools",
-      "description": "Use your handheld as a wireless/USB gamepad for your PC.",
-      "url": "https://github.com/fnune/pocket-controller/releases/latest/download/PocketController-trimui-stock.zip",
-      "exec": "PocketController/launch.sh"
-    },
-    {
-      "id": "HttpFilebrowser",
-      "name": "HTTP File Browser",
-      "author": "josegonzalez",
-      "version": "0.10.0",
-      "category": "File Management",
-      "description": "Manage SD card files, ISOs & SAVEDATA from any web browser over Wi-Fi.",
-      "url": "https://github.com/josegonzalez/minui-filebrowser-pak/releases/latest/download/HTTP.Filebrowser.pak.zip",
-      "exec": "HttpFilebrowser/launch.sh"
-    },
-    {
-      "id": "HttpServer",
-      "name": "Wi-Fi File Server (Dufs)",
-      "author": "josegonzalez",
-      "version": "0.11.0",
-      "category": "File Management",
-      "description": "Fast HTTP file server to upload PSP ISOs, music & videos over Wi-Fi.",
-      "url": "https://github.com/josegonzalez/minui-dufs-server-pak/releases/latest/download/HTTP.Server.pak.zip",
-      "exec": "HttpServer/launch.sh"
-    },
-    {
-      "id": "Syncthing",
-      "name": "Syncthing (Save Sync)",
-      "author": "josegonzalez",
-      "version": "0.10.0",
-      "category": "Cloud & Sync",
-      "description": "Automatically sync /PSP/SAVEDATA across your PC and handheld.",
-      "url": "https://github.com/josegonzalez/minui-syncthing-pak/releases/latest/download/Syncthing.pak.zip",
-      "exec": "Syncthing/launch.sh"
-    },
-    {
-      "id": "SshServer",
-      "name": "SSH Server (Dropbear)",
-      "author": "josegonzalez",
-      "version": "0.9.0",
-      "category": "Developer Tools",
-      "description": "Lightweight SSH server for remote terminal access to your TSPS.",
-      "url": "https://github.com/josegonzalez/minui-dropbear-server-pak/releases/latest/download/SSH.Server.pak.zip",
-      "exec": "SshServer/launch.sh"
-    },
-    {
-      "id": "BootRetroArch",
-      "name": "RetroArch",
+      "schema": 1,
+      "id": "retroarch",
+      "version": "0.0.0",
+      "type": "app",
+      "name": {
+        "en": "RetroArch",
+        "de": "RetroArch"
+      },
+      "description": {
+        "en": "Play PS1, GBA, SNES, arcade & more with libretro cores.",
+        "de": "PS1, GBA, SNES, Arcade & mehr mit libretro-Cores spielen."
+      },
       "author": "Libretro",
-      "version": "1.22.2",
       "category": "Emulation",
-      "description": "Launch RetroArch for PS1, GBA, SNES & Arcade (TSPS base pack).",
-      "url": "",
-      "exec": "BootRetroArch/launch.sh"
+      "homepage": "https://www.retroarch.com",
+      "featured": true
+    },
+    {
+      "schema": 1,
+      "id": "audiobookshelf",
+      "version": "0.0.0",
+      "type": "app",
+      "name": {
+        "en": "Audiobookshelf",
+        "de": "Audiobookshelf"
+      },
+      "description": {
+        "en": "Stream audiobooks & podcasts from your Audiobookshelf server.",
+        "de": "Hörbücher & Podcasts vom eigenen Audiobookshelf-Server hören."
+      },
+      "author": "ExpandedPlum",
+      "category": "Media",
+      "homepage": "https://github.com/ExpandedPlum/ABS-NextUi"
+    },
+    {
+      "schema": 1,
+      "id": "grout",
+      "version": "0.0.0",
+      "type": "app",
+      "name": {
+        "en": "Grout (RomM)",
+        "de": "Grout (RomM)"
+      },
+      "description": {
+        "en": "Browse & download your self-hosted RomM library.",
+        "de": "Die eigene RomM-Bibliothek durchsuchen & herunterladen."
+      },
+      "author": "rommapp",
+      "category": "ROM Management",
+      "homepage": "https://github.com/rommapp/grout"
+    },
+    {
+      "schema": 1,
+      "id": "moonlight",
+      "version": "0.0.0",
+      "type": "app",
+      "name": {
+        "en": "Moonlight",
+        "de": "Moonlight"
+      },
+      "description": {
+        "en": "Stream PC games from Sunshine / GameStream.",
+        "de": "PC-Spiele per Sunshine / GameStream streamen."
+      },
+      "author": "Moonlight",
+      "category": "Streaming",
+      "homepage": "https://moonlight-stream.org"
+    },
+    {
+      "schema": 1,
+      "id": "itchio",
+      "version": "0.0.0",
+      "type": "app",
+      "name": {
+        "en": "itch.io",
+        "de": "itch.io"
+      },
+      "description": {
+        "en": "Browse & download indie games and homebrew from itch.io.",
+        "de": "Indie-Spiele & Homebrew von itch.io finden & laden."
+      },
+      "author": "carroarmato0",
+      "category": "Games",
+      "homepage": "https://github.com/carroarmato0/NextUI-Itchio-Pak"
+    },
+    {
+      "schema": 1,
+      "id": "cheat-downloader",
+      "version": "0.0.0",
+      "type": "app",
+      "name": {
+        "en": "Cheat Downloader",
+        "de": "Cheat Downloader"
+      },
+      "description": {
+        "en": "Download cheat files for your games over Wi-Fi.",
+        "de": "Cheat-Dateien für deine Spiele per WLAN laden."
+      },
+      "author": "ExpandedPlum",
+      "category": "ROM Management",
+      "homepage": "https://github.com/ExpandedPlum/another-nextui-cheat-downloader"
+    },
+    {
+      "schema": 1,
+      "id": "pico8",
+      "version": "0.0.0",
+      "type": "app",
+      "name": {
+        "en": "PICO-8",
+        "de": "PICO-8"
+      },
+      "description": {
+        "en": "Run PICO-8 carts & Splore (needs your own PICO-8 copy).",
+        "de": "PICO-8-Carts & Splore starten (eigene PICO-8-Kopie nötig)."
+      },
+      "author": "Lexaloffle",
+      "category": "Emulation",
+      "homepage": "https://www.lexaloffle.com/pico-8.php"
+    },
+    {
+      "schema": 1,
+      "id": "pocket-controller",
+      "version": "0.0.0",
+      "type": "app",
+      "name": {
+        "en": "Pocket Controller",
+        "de": "Pocket Controller"
+      },
+      "description": {
+        "en": "Use the handheld as a gamepad for your PC.",
+        "de": "Den Handheld als Gamepad für den PC nutzen."
+      },
+      "author": "fnune",
+      "category": "Tools",
+      "homepage": "https://github.com/fnune/pocket-controller"
+    },
+    {
+      "schema": 1,
+      "id": "ftp-server",
+      "version": "0.0.0",
+      "type": "service",
+      "name": {
+        "en": "FTP Server",
+        "de": "FTP-Server"
+      },
+      "description": {
+        "en": "Copy games, music & saves over Wi-Fi with any FTP client.",
+        "de": "Spiele, Musik & Spielstände per WLAN mit jedem FTP-Programm kopieren."
+      },
+      "author": "PortalOS",
+      "category": "File Transfer",
+      "service": {
+        "start": "start.sh",
+        "stop": "stop.sh",
+        "info": "ftp://{ip}:21"
+      }
+    },
+    {
+      "schema": 1,
+      "id": "filebrowser",
+      "version": "0.0.0",
+      "type": "service",
+      "name": {
+        "en": "File Browser",
+        "de": "Dateibrowser"
+      },
+      "description": {
+        "en": "Manage the SD card from any web browser.",
+        "de": "Die SD-Karte aus jedem Webbrowser verwalten."
+      },
+      "author": "PortalOS",
+      "category": "File Transfer",
+      "license": "Apache-2.0",
+      "homepage": "https://filebrowser.org",
+      "service": {
+        "start": "start.sh",
+        "stop": "stop.sh",
+        "info": "http://{ip}:8080"
+      }
+    },
+    {
+      "schema": 1,
+      "id": "dufs",
+      "version": "0.0.0",
+      "type": "service",
+      "name": {
+        "en": "Wi-Fi File Server",
+        "de": "WLAN-Dateiserver"
+      },
+      "description": {
+        "en": "Simple web page to upload & download files.",
+        "de": "Einfache Webseite zum Hoch- & Herunterladen von Dateien."
+      },
+      "author": "PortalOS",
+      "category": "File Transfer",
+      "homepage": "https://github.com/sigoden/dufs",
+      "service": {
+        "start": "start.sh",
+        "stop": "stop.sh",
+        "info": "http://{ip}:5000"
+      }
+    },
+    {
+      "schema": 1,
+      "id": "syncthing",
+      "version": "0.0.0",
+      "type": "service",
+      "name": {
+        "en": "Syncthing",
+        "de": "Syncthing"
+      },
+      "description": {
+        "en": "Keep saves in sync with your PC and other devices.",
+        "de": "Spielstände mit PC & anderen Geräten synchron halten."
+      },
+      "author": "PortalOS",
+      "category": "Sync",
+      "license": "MPL-2.0",
+      "homepage": "https://syncthing.net",
+      "service": {
+        "start": "start.sh",
+        "stop": "stop.sh",
+        "info": "http://{ip}:8384"
+      }
+    },
+    {
+      "schema": 1,
+      "id": "ssh-server",
+      "version": "0.0.0",
+      "type": "service",
+      "name": {
+        "en": "SSH Server",
+        "de": "SSH-Server"
+      },
+      "description": {
+        "en": "Remote terminal access (Dropbear).",
+        "de": "Fernzugriff per Terminal (Dropbear)."
+      },
+      "author": "PortalOS",
+      "category": "Developer Tools",
+      "homepage": "https://matt.ucc.asn.au/dropbear/dropbear.html",
+      "service": {
+        "start": "start.sh",
+        "stop": "stop.sh",
+        "info": "ssh root@{ip}"
+      }
     }
   ]
 }

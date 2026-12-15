@@ -2,19 +2,22 @@
 
 #include <array>
 #include <atomic>
+#include <deque>
 #include <functional>
+#include <map>
 #include <mutex>
+#include <set>
 #include <string>
 #include <thread>
 #include <vector>
 
+#include "apps/apps.hpp"
 #include "core/config.hpp"
 #include "core/hardware.hpp"
 #include "core/input.hpp"
 #include "core/network.hpp"
 #include "media/media_scanner.hpp"
 #include "media/psp_scanner.hpp"
-#include "ui/app_store.hpp"
 #include "ui/renderer.hpp"
 #include "ui/theme_store.hpp"
 #include "ui/vsh_menu.hpp"
@@ -41,6 +44,7 @@ enum class AppScreen {
   ThemeStoreView,
   BootscreenStoreView,
   AppStoreView,
+  MyAppsView,
   SettingsPageView,
   WifiSettingsView,
   BluetoothSettingsView,
@@ -95,6 +99,8 @@ class XmbApp {
   void set_input_manager(InputManager* mgr) { input_mgr_ = mgr; }
   void set_resize_ui_mode(bool enabled) { resize_ui_mode_ = enabled; }
   void set_fast_start(bool enabled) { fast_start_ = enabled; }
+  // Development aid for the PC build (see main.cpp): open a screen directly.
+  void open_preview_screen(const std::string& name);
   XmbUpdateResult update(float dt, const InputState& input);
   void render(Renderer& r);
 
@@ -121,9 +127,79 @@ class XmbApp {
   std::vector<std::string> bootscreen_ids_;
   int bootscreen_cursor_ = 0;
 
-  std::vector<AppEntry> app_catalog_;
-  std::vector<AppEntry> installed_apps_;
+  // App Store & My Apps (src/ui/xmb_apps.cpp). Installs, updates, service
+  // start/stop and the catalog download run one after another on a worker
+  // thread; results come back as toasts through poll_app_jobs().
+  struct AppJob {
+    enum class Kind { FetchCatalog, Install, Uninstall, ServiceStart, ServiceStop, RemoveLegacy };
+    Kind kind = Kind::Install;
+    std::string id;
+    std::string name;       // for toasts
+    std::string data_root;  // captured on the UI thread
+    std::string assets_root;
+    std::string lang;
+    std::string url;        // FetchCatalog
+    CatalogApp catalog_app;
+    InstalledApp installed;
+    bool was_running = false;  // Install of a running service: restart after
+  };
+  // One line of My Apps: a built-in tool or an installed app.
+  struct MyAppRow {
+    enum class Kind { Installed, InputTester, KeyMapper };
+    Kind kind = Kind::Installed;
+    int index = -1;  // into installed_apps_
+  };
+  struct AppMenuItem {
+    std::string label;
+    std::function<void()> action;
+    bool needs_confirm = false;
+  };
+  std::vector<CatalogApp> app_catalog_;
+  std::vector<InstalledApp> installed_apps_;
+  std::set<std::string> autostart_ids_;
+  std::map<std::string, bool> service_running_;
   int app_store_cursor_ = 0;
+  int my_apps_cursor_ = 0;
+  bool catalog_fetched_ = false;
+  bool catalog_fetching_ = false;
+  bool catalog_offline_ = false;
+  std::thread app_job_thread_;
+  std::mutex app_job_mutex_;
+  std::deque<AppJob> app_job_queue_;           // guarded by app_job_mutex_
+  std::string app_job_active_id_;              // guarded by app_job_mutex_
+  std::vector<std::string> app_job_messages_;  // guarded by app_job_mutex_
+  bool app_job_catalog_done_ = false;          // guarded by app_job_mutex_
+  bool app_job_catalog_ok_ = false;            // guarded by app_job_mutex_
+  bool app_job_apps_changed_ = false;          // guarded by app_job_mutex_
+  std::atomic<bool> app_job_running_{false};
+  bool app_menu_open_ = false;
+  int app_menu_cursor_ = 0;
+  int app_menu_confirm_ = -1;  // item waiting for its second press
+  std::vector<AppMenuItem> app_menu_items_;
+  std::string app_menu_title_;
+
+  void queue_app_job(AppJob job);
+  void run_app_jobs();
+  void poll_app_jobs();
+  void refresh_installed_apps();
+  void rebuild_setup_app_list();
+  void open_app_store();
+  void open_my_apps();
+  bool app_job_pending(const std::string& id);
+  const CatalogApp* catalog_entry(const std::string& id) const;
+  const InstalledApp* installed_package(const std::string& id) const;
+  bool update_available(const InstalledApp& app) const;
+  std::vector<MyAppRow> my_app_rows() const;
+  void activate_my_app(const MyAppRow& row, XmbUpdateResult& res);
+  void launch_installed_app(const InstalledApp& app, XmbUpdateResult& res);
+  void open_app_menu(const MyAppRow& row);
+  std::string app_lang() const;
+  std::string category_label(const std::string& category) const;
+  XmbUpdateResult update_app_store(const InputState& input);
+  XmbUpdateResult update_my_apps(const InputState& input);
+  void render_app_store(Renderer& r);
+  void render_my_apps(Renderer& r);
+  void render_app_menu(Renderer& r);
 
   // Settings pages
   SettingsEntry settings_page_ = SettingsEntry::Display;
@@ -200,7 +276,7 @@ class XmbApp {
   int setup_day_ = 13;
   int setup_hour_ = 21;
   int setup_minute_ = 30;
-  std::vector<int> setup_app_indices_;
+  std::vector<int> setup_app_indices_;  // featured, downloadable catalog apps
   std::vector<bool> setup_app_selected_;
 
   std::vector<PspGameEntry> games_;

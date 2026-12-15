@@ -1,0 +1,20 @@
+{
+  "schema": 1,
+  "id": "hello-service",
+  "version": "1.0.0",
+  "type": "service",
+  "name": { "en": "Hello Service", "de": "Hallo-Dienst" },
+  "description": {
+    "en": "Minimal example: a background service that writes a heartbeat to its log.",
+    "de": "Minimales Beispiel: ein Hintergrunddienst, der regelmäßig ins Log schreibt."
+  },
+  "author": "PortalOS",
+  "license": "MIT",
+  "category": "Developer Tools",
+  "service": {
+    "start": "start.sh",
+    "stop": "stop.sh",
+    "status": "status.sh",
+    "info": "Running on {ip}"
+  }
+}

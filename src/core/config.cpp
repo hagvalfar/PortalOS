@@ -258,7 +258,9 @@ bool load_config(const std::string& path, PortalConfig& out) {
         out.theme_store_url = val;
     }
     else if (key == "app_store_url") {
-      if (val != "https://raw.githubusercontent.com/PortalOS-Handheld/PortalOS-Apps/main/catalog.json")
+      // Catalogs of the old NextUI-based store: keep the new default.
+      if (val != "https://raw.githubusercontent.com/PortalOS-Handheld/PortalOS-Apps/main/catalog.json" &&
+          val != "https://raw.githubusercontent.com/hagvalfar/PortalOS/main/assets/app_store/catalog.json")
         out.app_store_url = val;
     }
     else if (key == "update_repo") out.update_repo = val;

@@ -21,10 +21,12 @@ if [[ -x "${BUILD_DIR}/portal-xmb" ]]; then
            "${ROOT_DIR}/portal_data/Videos" \
            "${ROOT_DIR}/portal_data/Themes"
   cp -rn "${ROOT_DIR}/assets/themes/." "${ROOT_DIR}/portal_data/Themes/" 2>/dev/null || true
+  mkdir -p "${ROOT_DIR}/portal_data/PortalOS"
+  cp "${ROOT_DIR}/target/tg5050/app_runner.sh" "${ROOT_DIR}/portal_data/PortalOS/app_runner.sh"
 
   export PORTAL_RUNNER=1
   EXTRA_ARGS=""
-  rm -f /tmp/portal_launch_game
+  rm -f /tmp/portal_launch_game /tmp/portal_launch_app
 
   while true; do
     set +e
@@ -34,7 +36,7 @@ if [[ -x "${BUILD_DIR}/portal-xmb" ]]; then
 
     if [[ "${rc}" -eq 42 ]] && [[ -f /tmp/portal_launch_game ]]; then
       GAME_PATH="$(cat /tmp/portal_launch_game)"
-      rm -f /tmp/portal_launch_game
+      rm -f /tmp/portal_launch_game /tmp/portal_launch_app
       if command -v PPSSPPSDL >/dev/null 2>&1; then
         PPSSPPSDL "${GAME_PATH}" || true
       elif command -v ppsspp >/dev/null 2>&1; then
@@ -45,6 +47,19 @@ if [[ -x "${BUILD_DIR}/portal-xmb" ]]; then
         echo "[PortalOS] Hinweis: Kein PPSSPP auf dem PC installiert (z.B. 'flatpak install org.ppsspp.PPSSPP')."
         echo "[PortalOS] Spielpfad war: ${GAME_PATH}"
       fi
+      EXTRA_ARGS="--skip-coldboot"
+      continue
+    fi
+
+    # Exit code 43: run an installed app (request: app dir, script, language).
+    if [[ "${rc}" -eq 43 ]] && [[ -f /tmp/portal_launch_app ]]; then
+      APP_DIR="$(sed -n 1p /tmp/portal_launch_app)"
+      APP_SCRIPT="$(sed -n 2p /tmp/portal_launch_app)"
+      APP_LANG="$(sed -n 3p /tmp/portal_launch_app)"
+      rm -f /tmp/portal_launch_app
+      PORTAL_SDCARD="${ROOT_DIR}/portal_data" PORTAL_LANG="${APP_LANG}" \
+        sh "${ROOT_DIR}/portal_data/PortalOS/app_runner.sh" run "${APP_DIR}" "${APP_SCRIPT}" || true
+      touch /tmp/portal_return_myapps
       EXTRA_ARGS="--skip-coldboot"
       continue
     fi

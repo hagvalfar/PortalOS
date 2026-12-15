@@ -1,6 +1,6 @@
-# Handoff: work since v0.2.1 (v0.42 released, newer work on `feature/settings-xmb-style-standby`)
+# Handoff: work since v0.2.1 (latest release v0.44.1, App Store rebuild on `feature/app-store-v2`)
 
-This is a briefing for an AI assistant that continues work on PortalOS. It explains what changed after v0.2.1 and why, and what is still open. v0.42 contains everything up to the clock sync. v0.42.1 (an OTA-only release made with Gemini) added the Theme Store themes, the in-game volume bar, SELECT → VSH, the App Store URL and FN Mute. The resize fix for large cards, the OTA log, the new logo with bootscreens and the website came after v0.42.1 and are not released yet (see *Latest round* below). For the details, read the commit messages on this branch. They explain the reasoning behind each change. For the user-facing summary, see `docs/PATCHNOTES.md`.
+This is a briefing for an AI assistant that continues work on PortalOS. It explains what changed after v0.2.1 and why, and what is still open. v0.42 contains everything up to the clock sync, v0.43.x the DHCP/OTA fixes, logo and bootscreens, v0.44 the file-based translations (8 languages), v0.44.1 a texture-cache fix for the category icons. The App Store rebuild (see *App Store v2* below) is not released. For the details, read the commit messages. They explain the reasoning behind each change. For the user-facing summary, see `docs/PATCHNOTES.md`.
 
 ## Device facts these fixes depend on (TG5050 stock firmware)
 
@@ -43,6 +43,27 @@ These were found by reading the stock rootfs and binaries. Check any new idea ag
 | Logo and bootscreens | `scripts/gen-logo.py`, `assets/boot/`, `assets-src/logo/`, `src/ui/xmb.cpp` (`discover_bootscreens`, `BootscreenStoreView`, coldboot), `config.bootscreen` | The logo is a stylised landscape handheld above the wordmark (the user picked design C, Emblem, out of four). The other designs are selectable bootscreens in *Store → Bootscreens* (the user asked to keep them). The coldboot fades `assets/boot/bootscreens/<id>.png` in over the waves. With `skip_coldboot` the coldboot starts at `kColdbootSkipStart` (bootscreen visible about 1 s). `--skip-coldboot` (runportal after a game or resize) is a separate one-off `fast_start_` and is no longer written into the config; before, it silently stored `skip_coldboot=true`. Everything is rendered by headless Firefox; transparent files are drawn white on black and the brightness becomes alpha. The power-on logo is `bootlogo.bmp` on `/dev/mmcblk0p1` (PARTNAME boot-resource, vfat, 128 MB, ~119 MB free; also holds bootlogo-go.bmp 1200×1920, fastbootlogo.bmp, font24/32.sft, magic.bin, bat/). Stock: 396×66, 24 bpp, 40-byte header, bottom-up. `install_bootlogo.sh install|restore|status` (backup to the SD card, verify, rename) behind *Settings → System → Power-On Logo* (second A press confirms). Layout from the one-shot read-only probe `probe_boot_partition` in runportal.sh (`PortalOS/bootpart.log`). |
 | Website | `site/index.html`, `scripts/build-site.sh`, `docs/screenshots/` | Static GitHub Pages site on the `gh-pages` branch. Screenshots are from the PC build with neutral demo data (no real Wi-Fi names, no commercial game names or covers). |
 | UI | `src/ui/renderer.*`, `src/ui/style.hpp`, `src/ui/xmb.*`, `src/ui/vsh_menu.cpp`, `assets/` | xmb-menu-es-de style. Settings are table-driven (`kSettingsEntries`, `build_settings_rows`). New font M PLUS 1p (OFL). New icons, with sources in `assets-src/icons/`. |
+
+## App Store v2 (branch `feature/app-store-v2`, not released)
+
+Why: the old store installed NextUI `.pak` bundles into `/Apps/` and started them with `system()` while `portal-xmb` kept the display, so SDL apps showed a black screen. Most paks also need NextUI's `libmsettings`/`libsamplerate` (missing on stock) and NextUI env vars. The user decided: own format, own catalog repo (`hagvalfar/PortalOS-Apps`, not created yet), developers host packages in their own GitHub releases, installed apps live in *Store → My Apps* (own screen, not in the Game column).
+
+| Part | Files |
+|---|---|
+| Format spec for developers | `docs/APP_FORMAT.md`, examples in `docs/examples/` |
+| Manifest, catalog, install, services | `src/apps/apps.{hpp,cpp}` (in `portal_core`, tested in `tests/test_core.cpp`), `src/core/json.*`, `src/core/sha256.*` |
+| Runtime environment | `target/tg5050/app_runner.sh` (modes run/start/stop/status; sets `PORTAL_*`, NextUI vars for apps without `app.json`) |
+| App launch | XMB writes `/tmp/portal_launch_app` (dir, script, lang) and exits 43; `runportal.sh` runs the runner, touches `/tmp/portal_return_myapps`, restarts with `--skip-coldboot`; init then opens My Apps. Same in `scripts/build-pc.sh`. |
+| Autostart | `PortalOS/apps/autostart.list` ("id start-script"), started by `runportal.sh` `start_autostart_services` |
+| UI | `src/ui/xmb_apps.cpp` (App Store, My Apps, options menu, worker thread `run_app_jobs`); Store column is Theme Store, App Store, My Apps, Bootscreens |
+| Bundled catalog | `assets/app_store/catalog.json`: the 14 old apps with new ids, no downloads (*Coming soon*) |
+
+- Paths: `PortalOS/apps/<id>`, `PortalOS/appdata/<id>` (kept on update/uninstall), `PortalOS/logs/<id>.log`, `PortalOS/cache/apps/`.
+- Install: zip listing checked for unsafe paths, unzip to `apps/.staging-<id>`, validate, swap via `.old-<id>`. Downloads need `sha256` in the catalog.
+- PC preview aid: `PORTAL_PREVIEW_SCREEN=appstore|myapps|myapps-menu|store` and `PORTAL_SCREENSHOT=<file.ppm>` (`src/main.cpp`, PC build only).
+- New strings exist in EN/DE (`i18n.cpp`, `en.lang`, `de.lang`); the other six languages only got `store.apps*`, `store.myapps*`, `setup.step6` and fall back to English otherwise.
+- **Next steps:** create the catalog repo (CI validation, catalog build, `portalapp` CLI), then repackage the 14 apps (services first: ftp, filebrowser, dufs, dropbear, syncthing; then Audiobookshelf and Grout, which only need stock SDL2 libs). Check each upstream license before redistributing.
+- **Not tested on device yet:** everything in this section.
 
 ## Conventions
 

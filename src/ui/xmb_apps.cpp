@@ -1,0 +1,783 @@
+// App Store and My Apps screens of the XMB (Store category).
+//
+// The store lists the PortalOS app catalog (cached online copy, else the one
+// bundled in assets/app_store/catalog.json). Installs, updates, uninstalls,
+// service start/stop and the catalog download run on one worker thread, one
+// job after the other, so the UI never blocks on curl or unzip.
+
+#include <algorithm>
+#include <cctype>
+#include <cstdio>
+#include <cstdlib>
+#include <filesystem>
+
+#include "core/i18n.hpp"
+#include "ui/style.hpp"
+#include "ui/xmb.hpp"
+
+namespace portal {
+namespace {
+
+std::string fit_text(Renderer& r, const std::string& text, int size_px, float max_w) {
+  if (r.measure_text_width(text, size_px) <= static_cast<int>(max_w)) return text;
+  std::string out = text;
+  while (out.size() > 3 && r.measure_text_width(out + "...", size_px) > static_cast<int>(max_w)) {
+    out.pop_back();
+    // Do not cut a UTF-8 sequence in half.
+    while (!out.empty() && (static_cast<unsigned char>(out.back()) & 0xC0) == 0x80) out.pop_back();
+    if (!out.empty() && (static_cast<unsigned char>(out.back()) & 0xC0) == 0xC0) out.pop_back();
+  }
+  return out + "...";
+}
+
+std::string format_size(uint64_t bytes) {
+  if (bytes == 0) return {};
+  char buf[32];
+  if (bytes >= 1024ULL * 1024ULL) {
+    std::snprintf(buf, sizeof(buf), "%.1f MB", static_cast<double>(bytes) / (1024.0 * 1024.0));
+  } else {
+    std::snprintf(buf, sizeof(buf), "%llu KB", static_cast<unsigned long long>((bytes + 1023) / 1024));
+  }
+  return buf;
+}
+
+constexpr Color4 kWhite{1.0f, 1.0f, 1.0f, 1.0f};
+constexpr Color4 kSubText{0.82f, 0.90f, 0.98f, 0.85f};
+constexpr Color4 kDimText{0.80f, 0.80f, 0.80f, 0.9f};
+constexpr Color4 kGoodText{0.55f, 0.90f, 0.60f, 1.0f};
+constexpr Color4 kAccentText{1.0f, 0.82f, 0.40f, 1.0f};
+
+// Panel geometry shared by both screens.
+constexpr float kRowTop = 196.0f;
+constexpr float kRowStep = 84.0f;
+constexpr int kVisibleRows = 5;
+
+int window_start(int cursor, int total) {
+  return std::clamp(cursor - kVisibleRows + 1, 0, std::max(0, total - kVisibleRows));
+}
+
+}  // namespace
+
+std::string XmbApp::app_lang() const { return language_code(cfg_.language); }
+
+// Known catalog categories are translated ("File Transfer" -> appcat.file-transfer).
+std::string XmbApp::category_label(const std::string& category) const {
+  std::string key = "appcat.";
+  for (char c : category) key.push_back(c == ' ' ? '-' : static_cast<char>(std::tolower(static_cast<unsigned char>(c))));
+  const std::string t = tr(cfg_.language, key.c_str());
+  return t == key ? category : t;
+}
+
+// ---------------------------------------------------------------------------
+// Worker thread
+// ---------------------------------------------------------------------------
+
+void XmbApp::queue_app_job(AppJob job) {
+  job.data_root = cfg_.data_root;
+  job.assets_root = cfg_.assets_root;
+  job.lang = app_lang();
+  bool start_thread = false;
+  {
+    std::lock_guard<std::mutex> lock(app_job_mutex_);
+    app_job_queue_.push_back(std::move(job));
+    if (!app_job_running_.load()) {
+      app_job_running_.store(true);
+      start_thread = true;
+    }
+  }
+  if (start_thread) {
+    // The previous worker has already marked itself finished.
+    if (app_job_thread_.joinable()) app_job_thread_.join();
+    app_job_thread_ = std::thread([this]() { run_app_jobs(); });
+  }
+}
+
+void XmbApp::run_app_jobs() {
+  while (true) {
+    AppJob job;
+    {
+      std::lock_guard<std::mutex> lock(app_job_mutex_);
+      if (app_job_queue_.empty()) {
+        app_job_active_id_.clear();
+        app_job_running_.store(false);
+        return;
+      }
+      job = std::move(app_job_queue_.front());
+      app_job_queue_.pop_front();
+      app_job_active_id_ = job.id;
+    }
+
+    const Language lang = language_from_string(job.lang);
+    std::string message;
+    std::string err;
+    bool apps_changed = false;
+    bool catalog_done = false;
+    bool catalog_ok = false;
+
+    switch (job.kind) {
+      case AppJob::Kind::FetchCatalog: {
+        catalog_done = true;
+        catalog_ok = fetch_app_catalog(job.url, job.data_root, err);
+        if (catalog_ok) {
+          for (const auto& app : load_app_catalog(job.data_root, job.assets_root)) {
+            fetch_app_icon(app, job.data_root);
+          }
+        }
+        break;
+      }
+      case AppJob::Kind::Install: {
+        const bool update = !job.installed.id.empty();
+        if (job.was_running) service_stop(job.installed, job.data_root, job.lang);
+        if (install_catalog_app(job.catalog_app, job.data_root, err)) {
+          message = std::string(tr(lang, update ? "toast.app_updated" : "toast.app_installed")) + job.name;
+          if (job.was_running) {
+            for (const auto& a : discover_installed_apps(job.data_root)) {
+              if (a.id == job.id && a.is_service()) {
+                std::string serr;
+                service_start(a, job.data_root, job.lang, serr);
+              }
+            }
+          }
+        } else {
+          message = std::string(tr(lang, "toast.app_failed")) + job.name + ": " + err;
+        }
+        apps_changed = true;
+        break;
+      }
+      case AppJob::Kind::Uninstall: {
+        if (job.installed.is_service()) service_stop(job.installed, job.data_root, job.lang);
+        if (uninstall_app(job.id, job.data_root, false, err)) {
+          message = std::string(tr(lang, "toast.app_removed")) + job.name;
+        } else {
+          message = std::string(tr(lang, "toast.app_failed")) + job.name + ": " + err;
+        }
+        apps_changed = true;
+        break;
+      }
+      case AppJob::Kind::ServiceStart: {
+        if (service_start(job.installed, job.data_root, job.lang, err)) {
+          message = std::string(tr(lang, "toast.svc_started")) + job.name;
+        } else {
+          message = std::string(tr(lang, "toast.app_failed")) + job.name + ": " + err;
+        }
+        apps_changed = true;
+        break;
+      }
+      case AppJob::Kind::ServiceStop: {
+        service_stop(job.installed, job.data_root, job.lang);
+        message = std::string(tr(lang, "toast.svc_stopped")) + job.name;
+        apps_changed = true;
+        break;
+      }
+      case AppJob::Kind::RemoveLegacy: {
+        std::error_code ec;
+        std::filesystem::remove_all(job.installed.dir, ec);
+        message = ec ? std::string(tr(lang, "toast.app_failed")) + job.name
+                     : std::string(tr(lang, "toast.app_removed")) + job.name;
+        app_log(job.data_root, "removed old app " + job.installed.dir);
+        apps_changed = true;
+        break;
+      }
+    }
+
+    std::lock_guard<std::mutex> lock(app_job_mutex_);
+    if (!message.empty()) app_job_messages_.push_back(message);
+    if (apps_changed) app_job_apps_changed_ = true;
+    if (catalog_done) {
+      app_job_catalog_done_ = true;
+      app_job_catalog_ok_ = catalog_ok;
+    }
+  }
+}
+
+void XmbApp::poll_app_jobs() {
+  std::vector<std::string> messages;
+  bool apps_changed = false;
+  bool catalog_done = false;
+  bool catalog_ok = false;
+  {
+    std::lock_guard<std::mutex> lock(app_job_mutex_);
+    messages.swap(app_job_messages_);
+    apps_changed = app_job_apps_changed_;
+    catalog_done = app_job_catalog_done_;
+    catalog_ok = app_job_catalog_ok_;
+    app_job_apps_changed_ = false;
+    app_job_catalog_done_ = false;
+  }
+  if (catalog_done) {
+    catalog_fetching_ = false;
+    catalog_fetched_ = catalog_ok;
+    catalog_offline_ = !catalog_ok;
+    // The setup wizard keeps indices into the catalog while it shows them.
+    if (!(screen_ == AppScreen::SetupWizard && setup_step_ == 5)) {
+      app_catalog_ = load_app_catalog(cfg_.data_root, cfg_.assets_root);
+      if (screen_ == AppScreen::SetupWizard) rebuild_setup_app_list();
+    }
+    const int n = static_cast<int>(app_catalog_.size());
+    app_store_cursor_ = n > 0 ? std::clamp(app_store_cursor_, 0, n - 1) : 0;
+  }
+  if (apps_changed) {
+    refresh_installed_apps();
+    sysinfo_ip_ = get_local_ip_address();
+  }
+  if (!messages.empty()) show_toast(messages.back());
+}
+
+bool XmbApp::app_job_pending(const std::string& id) {
+  std::lock_guard<std::mutex> lock(app_job_mutex_);
+  if (app_job_active_id_ == id && !id.empty()) return true;
+  return std::any_of(app_job_queue_.begin(), app_job_queue_.end(),
+                     [&](const AppJob& j) { return j.id == id; });
+}
+
+// ---------------------------------------------------------------------------
+// Data
+// ---------------------------------------------------------------------------
+
+void XmbApp::refresh_installed_apps() {
+  installed_apps_ = discover_installed_apps(cfg_.data_root);
+  autostart_ids_ = load_autostart(cfg_.data_root);
+  service_running_.clear();
+  for (const auto& a : installed_apps_) {
+    if (a.is_service()) service_running_[a.id] = service_running(a, cfg_.data_root);
+  }
+}
+
+void XmbApp::rebuild_setup_app_list() {
+  setup_app_indices_.clear();
+  for (int i = 0; i < static_cast<int>(app_catalog_.size()); ++i) {
+    const auto& a = app_catalog_[i];
+    if (a.featured && a.downloadable() && app_is_compatible(a.manifest)) {
+      setup_app_indices_.push_back(i);
+    }
+  }
+  setup_app_selected_.assign(setup_app_indices_.size(), false);
+}
+
+const CatalogApp* XmbApp::catalog_entry(const std::string& id) const {
+  for (const auto& a : app_catalog_) {
+    if (a.manifest.id == id) return &a;
+  }
+  return nullptr;
+}
+
+const InstalledApp* XmbApp::installed_package(const std::string& id) const {
+  for (const auto& a : installed_apps_) {
+    if (a.kind == InstalledKind::Package && a.id == id) return &a;
+  }
+  return nullptr;
+}
+
+bool XmbApp::update_available(const InstalledApp& app) const {
+  if (app.kind != InstalledKind::Package) return false;
+  const CatalogApp* c = catalog_entry(app.id);
+  return c && c->downloadable() && app_is_compatible(c->manifest) &&
+         is_newer_version(c->manifest.version, app.manifest.version);
+}
+
+std::vector<XmbApp::MyAppRow> XmbApp::my_app_rows() const {
+  std::vector<MyAppRow> rows;
+  for (int i = 0; i < static_cast<int>(installed_apps_.size()); ++i) {
+    if (installed_apps_[i].kind == InstalledKind::Package) rows.push_back({MyAppRow::Kind::Installed, i});
+  }
+  rows.push_back({MyAppRow::Kind::InputTester, -1});
+  rows.push_back({MyAppRow::Kind::KeyMapper, -1});
+  for (int i = 0; i < static_cast<int>(installed_apps_.size()); ++i) {
+    if (installed_apps_[i].kind == InstalledKind::Legacy) rows.push_back({MyAppRow::Kind::Installed, i});
+  }
+  return rows;
+}
+
+void XmbApp::open_app_store() {
+  app_catalog_ = load_app_catalog(cfg_.data_root, cfg_.assets_root);
+  refresh_installed_apps();
+  const int n = static_cast<int>(app_catalog_.size());
+  app_store_cursor_ = n > 0 ? std::clamp(app_store_cursor_, 0, n - 1) : 0;
+  app_menu_open_ = false;
+  screen_ = AppScreen::AppStoreView;
+  if (!catalog_fetched_ && !catalog_fetching_) {
+    catalog_fetching_ = true;
+    AppJob job;
+    job.kind = AppJob::Kind::FetchCatalog;
+    job.url = cfg_.app_store_url;
+    queue_app_job(std::move(job));
+  }
+}
+
+void XmbApp::open_my_apps() {
+  refresh_installed_apps();
+  if (app_catalog_.empty()) app_catalog_ = load_app_catalog(cfg_.data_root, cfg_.assets_root);
+  sysinfo_ip_ = get_local_ip_address();
+  const int n = static_cast<int>(my_app_rows().size());
+  my_apps_cursor_ = std::clamp(my_apps_cursor_, 0, std::max(0, n - 1));
+  app_menu_open_ = false;
+  screen_ = AppScreen::MyAppsView;
+}
+
+void XmbApp::open_preview_screen(const std::string& name) {
+  screen_ = AppScreen::MainXmb;
+  active_cat_ = static_cast<int>(XmbCategory::Store);
+  smooth_cat_ = static_cast<float>(active_cat_);
+  if (name == "appstore") {
+    open_app_store();
+  } else if (name == "myapps" || name == "myapps-menu") {
+    open_my_apps();
+    if (name == "myapps-menu") {
+      const auto rows = my_app_rows();
+      if (!rows.empty()) open_app_menu(rows[std::clamp(my_apps_cursor_, 0, static_cast<int>(rows.size()) - 1)]);
+    }
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Actions
+// ---------------------------------------------------------------------------
+
+void XmbApp::launch_installed_app(const InstalledApp& app, XmbUpdateResult& res) {
+  if (app_job_running_.load()) {
+    // Leaving the XMB would cut an install in half.
+    show_toast(tr(cfg_.language, "toast.app_wait"));
+    return;
+  }
+  const std::string script =
+      app.kind == InstalledKind::Package ? app.manifest.launch : app.legacy_launch;
+  play_sfx(sfx_launch_);
+#ifndef PORTAL_TARGET_TG5050
+  if (!std::getenv("PORTAL_RUNNER")) {
+    // Desktop without scripts/build-pc.sh: run it right here.
+    const int rc = std::system(app_runner_command(cfg_.data_root, "run", app.dir, script, app_lang()).c_str());
+    if (rc != 0) show_toast(std::string(tr(cfg_.language, "toast.app_failed")) + app.display_name(app_lang()));
+    return;
+  }
+#endif
+  if (!write_app_launch_request(app.dir, script, app_lang())) {
+    show_toast(std::string(tr(cfg_.language, "toast.app_failed")) + app.display_name(app_lang()));
+    return;
+  }
+  if (config_dirty_) save_config(config_path_, cfg_);
+  res.should_quit = true;
+  res.exit_code = kAppLaunchExitCode;
+}
+
+void XmbApp::activate_my_app(const MyAppRow& row, XmbUpdateResult& res) {
+  switch (row.kind) {
+    case MyAppRow::Kind::InputTester:
+      play_sfx(sfx_select_);
+      input_test_exit_hold_ = 0.0f;
+      screen_ = AppScreen::InputTestView;
+      return;
+    case MyAppRow::Kind::KeyMapper:
+      play_sfx(sfx_select_);
+      remap_cursor_ = 0;
+      remap_waiting_ = false;
+      screen_ = AppScreen::KeyMapperView;
+      return;
+    case MyAppRow::Kind::Installed:
+      break;
+  }
+  const InstalledApp& app = installed_apps_[row.index];
+  if (app_job_pending(app.id)) {
+    show_toast(tr(cfg_.language, "toast.app_wait"));
+    return;
+  }
+  if (app.is_service()) {
+    play_sfx(sfx_select_);
+    AppJob job;
+    job.kind = service_running_[app.id] ? AppJob::Kind::ServiceStop : AppJob::Kind::ServiceStart;
+    job.id = app.id;
+    job.name = app.display_name(app_lang());
+    job.installed = app;
+    queue_app_job(std::move(job));
+    return;
+  }
+  launch_installed_app(app, res);
+}
+
+void XmbApp::open_app_menu(const MyAppRow& row) {
+  if (row.kind != MyAppRow::Kind::Installed) return;
+  const InstalledApp app = installed_apps_[row.index];
+  const std::string lang = app_lang();
+  app_menu_items_.clear();
+  app_menu_cursor_ = 0;
+  app_menu_confirm_ = -1;
+  app_menu_title_ = app.display_name(lang);
+
+  auto queue = [this, app, lang](AppJob::Kind kind) {
+    AppJob job;
+    job.kind = kind;
+    job.id = app.id;
+    job.name = app.display_name(lang);
+    job.installed = app;
+    queue_app_job(std::move(job));
+  };
+
+  if (app.kind == InstalledKind::Package) {
+    app_menu_title_ += "  v" + app.manifest.version;
+    if (update_available(app)) {
+      const CatalogApp* c = catalog_entry(app.id);
+      const CatalogApp entry = *c;
+      const bool running = app.is_service() && service_running_[app.id];
+      app_menu_items_.push_back({std::string(tr(cfg_.language, "apps.menu_update")) + entry.manifest.version,
+                                 [this, app, entry, running, lang]() {
+                                   AppJob job;
+                                   job.kind = AppJob::Kind::Install;
+                                   job.id = app.id;
+                                   job.name = app.display_name(lang);
+                                   job.catalog_app = entry;
+                                   job.installed = app;
+                                   job.was_running = running;
+                                   queue_app_job(std::move(job));
+                                   show_toast(std::string(tr(cfg_.language, "toast.app_queued")) + job.name);
+                                 },
+                                 false});
+    }
+    if (app.is_service()) {
+      const bool running = service_running_[app.id];
+      app_menu_items_.push_back({tr(cfg_.language, running ? "apps.menu_stop" : "apps.menu_start"),
+                                 [queue, running]() {
+                                   queue(running ? AppJob::Kind::ServiceStop : AppJob::Kind::ServiceStart);
+                                 },
+                                 false});
+      const bool autostart = autostart_ids_.count(app.id) > 0;
+      app_menu_items_.push_back(
+          {std::string(tr(cfg_.language, "apps.menu_autostart")) + ": " +
+               tr(cfg_.language, autostart ? "common.on" : "common.off"),
+           [this, app, autostart]() {
+             set_autostart(app, cfg_.data_root, !autostart);
+             autostart_ids_ = load_autostart(cfg_.data_root);
+             show_toast(std::string(tr(cfg_.language, "apps.menu_autostart")) + ": " +
+                        tr(cfg_.language, autostart ? "common.off" : "common.on"));
+           },
+           false});
+    }
+    app_menu_items_.push_back({tr(cfg_.language, "apps.menu_uninstall"),
+                               [queue]() { queue(AppJob::Kind::Uninstall); }, true});
+  } else if (!app.replaced_by.empty()) {
+    // An app of the old NextUI-based store.
+    if (const CatalogApp* c = catalog_entry(app.replaced_by)) {
+      const std::string target = c->manifest.id;
+      app_menu_items_.push_back({tr(cfg_.language, "apps.menu_show_store"),
+                                 [this, target]() {
+                                   open_app_store();
+                                   for (int i = 0; i < static_cast<int>(app_catalog_.size()); ++i) {
+                                     if (app_catalog_[i].manifest.id == target) app_store_cursor_ = i;
+                                   }
+                                 },
+                                 false});
+    }
+    app_menu_items_.push_back({tr(cfg_.language, "apps.menu_remove_old"),
+                               [queue]() { queue(AppJob::Kind::RemoveLegacy); }, true});
+  }
+
+  if (app_menu_items_.empty()) {
+    show_toast(tr(cfg_.language, "apps.no_options"));
+    return;
+  }
+  play_sfx(sfx_select_);
+  app_menu_open_ = true;
+}
+
+// ---------------------------------------------------------------------------
+// Input
+// ---------------------------------------------------------------------------
+
+XmbUpdateResult XmbApp::update_app_store(const InputState& input) {
+  XmbUpdateResult res;
+  if (input.is_pressed(Action::Cancel)) {
+    play_sfx(sfx_back_);
+    screen_ = AppScreen::MainXmb;
+    return res;
+  }
+  if (input.is_pressed(Action::Options) && !catalog_fetching_) {
+    play_sfx(sfx_select_);
+    catalog_fetching_ = true;
+    AppJob job;
+    job.kind = AppJob::Kind::FetchCatalog;
+    job.url = cfg_.app_store_url;
+    queue_app_job(std::move(job));
+  }
+  const int n = static_cast<int>(app_catalog_.size());
+  if (n == 0) return res;
+  if (input.is_pressed(Action::Up)) {
+    app_store_cursor_ = (app_store_cursor_ - 1 + n) % n;
+    play_sfx(sfx_scroll_);
+  }
+  if (input.is_pressed(Action::Down)) {
+    app_store_cursor_ = (app_store_cursor_ + 1) % n;
+    play_sfx(sfx_scroll_);
+  }
+  if (input.is_pressed(Action::Confirm)) {
+    const CatalogApp entry = app_catalog_[app_store_cursor_];
+    const std::string& id = entry.manifest.id;
+    const std::string name = entry.manifest.name.get(app_lang());
+    if (app_job_pending(id)) {
+      show_toast(tr(cfg_.language, "toast.app_wait"));
+      return res;
+    }
+    if (!app_is_compatible(entry.manifest)) {
+      show_toast(std::string(tr(cfg_.language, "astore.needs")) + entry.manifest.min_portalos);
+      return res;
+    }
+    if (!entry.downloadable()) {
+      show_toast(tr(cfg_.language, "toast.app_soon"));
+      return res;
+    }
+    const InstalledApp* inst = installed_package(id);
+    if (inst && !update_available(*inst)) {
+      // Already up to date: jump to it in My Apps.
+      play_sfx(sfx_select_);
+      open_my_apps();
+      const auto rows = my_app_rows();
+      for (int i = 0; i < static_cast<int>(rows.size()); ++i) {
+        if (rows[i].kind == MyAppRow::Kind::Installed && installed_apps_[rows[i].index].id == id) {
+          my_apps_cursor_ = i;
+        }
+      }
+      return res;
+    }
+    play_sfx(sfx_select_);
+    AppJob job;
+    job.kind = AppJob::Kind::Install;
+    job.id = id;
+    job.name = name;
+    job.catalog_app = entry;
+    if (inst) {
+      job.installed = *inst;
+      job.was_running = inst->is_service() && service_running_[id];
+    }
+    queue_app_job(std::move(job));
+    show_toast(std::string(tr(cfg_.language, "toast.app_queued")) + name);
+  }
+  return res;
+}
+
+XmbUpdateResult XmbApp::update_my_apps(const InputState& input) {
+  XmbUpdateResult res;
+  if (app_menu_open_) {
+    const int n = static_cast<int>(app_menu_items_.size());
+    if (input.is_pressed(Action::Cancel) || input.is_pressed(Action::Options)) {
+      play_sfx(sfx_back_);
+      app_menu_open_ = false;
+      return res;
+    }
+    if (input.is_pressed(Action::Up)) {
+      app_menu_cursor_ = (app_menu_cursor_ - 1 + n) % n;
+      app_menu_confirm_ = -1;
+      play_sfx(sfx_scroll_);
+    }
+    if (input.is_pressed(Action::Down)) {
+      app_menu_cursor_ = (app_menu_cursor_ + 1) % n;
+      app_menu_confirm_ = -1;
+      play_sfx(sfx_scroll_);
+    }
+    if (input.is_pressed(Action::Confirm)) {
+      AppMenuItem& item = app_menu_items_[app_menu_cursor_];
+      if (item.needs_confirm && app_menu_confirm_ != app_menu_cursor_) {
+        app_menu_confirm_ = app_menu_cursor_;
+        play_sfx(sfx_select_);
+        return res;
+      }
+      play_sfx(sfx_select_);
+      app_menu_open_ = false;
+      const auto action = item.action;  // may rebuild the menu or leave the screen
+      action();
+    }
+    return res;
+  }
+
+  if (input.is_pressed(Action::Cancel)) {
+    play_sfx(sfx_back_);
+    screen_ = AppScreen::MainXmb;
+    return res;
+  }
+  const auto rows = my_app_rows();
+  const int n = static_cast<int>(rows.size());
+  if (n == 0) return res;
+  my_apps_cursor_ = std::clamp(my_apps_cursor_, 0, n - 1);
+  if (input.is_pressed(Action::Up)) {
+    my_apps_cursor_ = (my_apps_cursor_ - 1 + n) % n;
+    play_sfx(sfx_scroll_);
+  }
+  if (input.is_pressed(Action::Down)) {
+    my_apps_cursor_ = (my_apps_cursor_ + 1) % n;
+    play_sfx(sfx_scroll_);
+  }
+  if (input.is_pressed(Action::Confirm)) {
+    activate_my_app(rows[my_apps_cursor_], res);
+  } else if (input.is_pressed(Action::Options)) {
+    open_app_menu(rows[my_apps_cursor_]);
+  }
+  return res;
+}
+
+// ---------------------------------------------------------------------------
+// Rendering
+// ---------------------------------------------------------------------------
+
+void XmbApp::render_app_store(Renderer& r) {
+  const std::string lang = app_lang();
+  r.draw_rounded_rect(110.0f, 86.0f, 1060.0f, 560.0f, style::kRadius, style::kSurface);
+  r.draw_text(tr(cfg_.language, "astore.title"), 150.0f, 114.0f, 28, kWhite);
+  std::string status;
+  if (catalog_fetching_) status = tr(cfg_.language, "astore.loading");
+  else if (catalog_offline_) status = tr(cfg_.language, "astore.offline");
+  else status = std::to_string(app_catalog_.size()) + " " + tr(cfg_.language, "astore.count");
+  r.draw_text(status, 150.0f, 152.0f, 17, kDimText);
+
+  const int total = static_cast<int>(app_catalog_.size());
+  if (total == 0) {
+    r.draw_text(tr(cfg_.language, "astore.empty"), 640.0f, 360.0f, 20, kDimText, true);
+  }
+  const int first = window_start(app_store_cursor_, total);
+  const int last = std::min(total, first + kVisibleRows);
+  if (total > kVisibleRows) {
+    r.draw_text(std::to_string(app_store_cursor_ + 1) + " / " + std::to_string(total), 1130.0f, 114.0f,
+                17, kDimText, false, true);
+  }
+  const std::string default_icon = cfg_.assets_root + "/icons/sub_app.png";
+  for (int i = first; i < last; ++i) {
+    const CatalogApp& a = app_catalog_[i];
+    const float ry = kRowTop + static_cast<float>(i - first) * kRowStep;
+    if (i == app_store_cursor_) {
+      r.draw_rounded_rect(142.0f, ry - 6.0f, 996.0f, kRowStep - 8.0f, style::kRadius, style::kFocus);
+    }
+    const InstalledApp* inst = installed_package(a.manifest.id);
+    std::string icon = inst && !inst->icon_path.empty() ? inst->icon_path : cached_icon_path(a, cfg_.data_root);
+    if (icon.empty()) icon = default_icon;
+    if (GLuint tex = r.load_image_texture(icon)) r.draw_texture(tex, 164.0f, ry + 4.0f, 56.0f, 56.0f);
+
+    std::string tag;
+    Color4 tag_color = kDimText;
+    if (app_job_pending(a.manifest.id)) {
+      tag = tr(cfg_.language, "astore.working");
+      tag_color = kAccentText;
+    } else if (!app_is_compatible(a.manifest)) {
+      tag = std::string(tr(cfg_.language, "astore.needs")) + a.manifest.min_portalos;
+    } else if (inst && update_available(*inst)) {
+      tag = std::string(tr(cfg_.language, "astore.update")) + a.manifest.version;
+      tag_color = kAccentText;
+    } else if (inst) {
+      tag = tr(cfg_.language, "common.installed");
+      tag_color = kGoodText;
+    } else if (!a.downloadable()) {
+      tag = tr(cfg_.language, "astore.soon");
+    } else {
+      tag = tr(cfg_.language, "common.available");
+    }
+    const float tag_w = static_cast<float>(r.measure_text_width(tag, 17));
+    r.draw_text(tag, 1116.0f, ry + 8.0f, 17, tag_color, false, true);
+    r.draw_text(fit_text(r, a.manifest.name.get(lang), 22, 1116.0f - 238.0f - tag_w - 24.0f), 238.0f,
+                ry + 4.0f, 22, kWhite);
+
+    std::string meta = category_label(a.manifest.category);
+    if (a.downloadable()) meta += "  •  v" + a.manifest.version;
+    if (!a.manifest.author.empty()) meta += "  •  " + a.manifest.author;
+    const std::string size = format_size(a.size);
+    if (!size.empty()) meta += "  •  " + size;
+    r.draw_text(fit_text(r, a.manifest.description.get(lang), 17, 860.0f), 238.0f, ry + 34.0f, 17, kSubText);
+    r.draw_text(fit_text(r, meta, 15, 860.0f), 238.0f, ry + 56.0f, 15, kDimText);
+  }
+  draw_bottom_bar(r, tr(cfg_.language, "help.install"), tr(cfg_.language, "help.back"),
+                  tr(cfg_.language, "help.refresh"), tr(cfg_.language, "help.sub_right"));
+}
+
+void XmbApp::render_my_apps(Renderer& r) {
+  const std::string lang = app_lang();
+  r.draw_rounded_rect(110.0f, 86.0f, 1060.0f, 560.0f, style::kRadius, style::kSurface);
+  r.draw_text(tr(cfg_.language, "apps.title"), 150.0f, 114.0f, 28, kWhite);
+  r.draw_text(tr(cfg_.language, "apps.hint"), 150.0f, 152.0f, 17, kDimText);
+
+  const auto rows = my_app_rows();
+  const int total = static_cast<int>(rows.size());
+  const int first = window_start(my_apps_cursor_, total);
+  const int last = std::min(total, first + kVisibleRows);
+  if (total > kVisibleRows) {
+    r.draw_text(std::to_string(my_apps_cursor_ + 1) + " / " + std::to_string(total), 1130.0f, 114.0f, 17,
+                kDimText, false, true);
+  }
+  const std::string icons = cfg_.assets_root + "/icons/";
+  const bool online = !sysinfo_ip_.empty() && sysinfo_ip_ != "Not connected";
+  for (int i = first; i < last; ++i) {
+    const MyAppRow& row = rows[i];
+    const float ry = kRowTop + static_cast<float>(i - first) * kRowStep;
+    if (i == my_apps_cursor_) {
+      r.draw_rounded_rect(142.0f, ry - 6.0f, 996.0f, kRowStep - 8.0f, style::kRadius, style::kFocus);
+    }
+    std::string name, sub, tag, icon = icons + "sub_app.png";
+    Color4 tag_color = kDimText;
+    if (row.kind == MyAppRow::Kind::InputTester) {
+      name = tr(cfg_.language, "apps.input_tester");
+      sub = tr(cfg_.language, "apps.input_tester_sub");
+      tag = tr(cfg_.language, "apps.builtin");
+    } else if (row.kind == MyAppRow::Kind::KeyMapper) {
+      name = tr(cfg_.language, "apps.keymapper");
+      sub = tr(cfg_.language, "apps.keymapper_sub");
+      tag = tr(cfg_.language, "apps.builtin");
+    } else {
+      const InstalledApp& a = installed_apps_[row.index];
+      name = a.display_name(lang);
+      if (!a.icon_path.empty()) icon = a.icon_path;
+      if (a.kind == InstalledKind::Package) {
+        sub = a.manifest.description.get(lang);
+        if (a.is_service()) {
+          const bool running = service_running_[a.id];
+          tag = tr(cfg_.language, running ? "apps.running" : "apps.stopped");
+          tag_color = running ? kGoodText : kDimText;
+          if (running && !a.manifest.service_info.empty()) {
+            sub = online ? service_info_text(a, sysinfo_ip_) : tr(cfg_.language, "apps.no_network");
+          }
+        }
+        if (update_available(a)) {
+          tag = std::string(tr(cfg_.language, "astore.update")) + catalog_entry(a.id)->manifest.version;
+          tag_color = kAccentText;
+        }
+      } else if (!a.replaced_by.empty()) {
+        sub = tr(cfg_.language, "apps.legacy_hint");
+        tag = tr(cfg_.language, "apps.legacy");
+        tag_color = kAccentText;
+      } else {
+        sub = "/Apps/" + a.id;
+        tag = tr(cfg_.language, "apps.external");
+      }
+      if (app_job_pending(a.id)) {
+        tag = tr(cfg_.language, "astore.working");
+        tag_color = kAccentText;
+      }
+    }
+    if (GLuint tex = r.load_image_texture(icon)) r.draw_texture(tex, 164.0f, ry + 4.0f, 56.0f, 56.0f);
+    const float tag_w = tag.empty() ? 0.0f : static_cast<float>(r.measure_text_width(tag, 17));
+    if (!tag.empty()) r.draw_text(tag, 1116.0f, ry + 8.0f, 17, tag_color, false, true);
+    r.draw_text(fit_text(r, name, 22, 1116.0f - 238.0f - tag_w - 24.0f), 238.0f, ry + 4.0f, 22, kWhite);
+    r.draw_text(fit_text(r, sub, 17, 860.0f), 238.0f, ry + 36.0f, 17, kSubText);
+  }
+  if (app_menu_open_) {
+    render_app_menu(r);
+    return;
+  }
+  draw_bottom_bar(r, tr(cfg_.language, "help.open"), tr(cfg_.language, "help.back"),
+                  tr(cfg_.language, "help.app_options"), tr(cfg_.language, "help.sub_right"));
+}
+
+void XmbApp::render_app_menu(Renderer& r) {
+  const int n = static_cast<int>(app_menu_items_.size());
+  const float w = 520.0f;
+  const float h = 92.0f + static_cast<float>(n) * 50.0f;
+  const float x = (Renderer::kWidth - w) * 0.5f;
+  const float y = (Renderer::kHeight - h) * 0.5f;
+  r.draw_rounded_rect(0.0f, 0.0f, Renderer::kWidth, Renderer::kHeight, 0.0f, {0.0f, 0.0f, 0.0f, 0.45f});
+  r.draw_rounded_rect(x, y, w, h, style::kRadius, style::kSurfaceRaised);
+  r.draw_text(fit_text(r, app_menu_title_, 22, w - 60.0f), x + 30.0f, y + 24.0f, 22, kWhite);
+  for (int i = 0; i < n; ++i) {
+    const float ry = y + 72.0f + static_cast<float>(i) * 50.0f;
+    if (i == app_menu_cursor_) {
+      r.draw_rounded_rect(x + 16.0f, ry - 6.0f, w - 32.0f, 42.0f, style::kRadius, style::kFocus);
+    }
+    const bool confirming = (i == app_menu_confirm_);
+    r.draw_text(confirming ? std::string(tr(cfg_.language, "apps.menu_confirm")) : app_menu_items_[i].label,
+                x + 34.0f, ry + 2.0f, 20, confirming ? kAccentText : kWhite);
+  }
+  draw_bottom_bar(r, tr(cfg_.language, "help.confirm"), tr(cfg_.language, "help.back"),
+                  tr(cfg_.language, "help.close"), "");
+}
+
+}  // namespace portal

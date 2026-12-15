@@ -1,0 +1,15 @@
+{
+  "schema": 1,
+  "id": "hello-app",
+  "version": "1.0.0",
+  "type": "app",
+  "name": { "en": "Hello App", "de": "Hallo-App" },
+  "description": {
+    "en": "Minimal example: writes its environment to the log and returns.",
+    "de": "Minimales Beispiel: schreibt seine Umgebung ins Log und kehrt zurück."
+  },
+  "author": "PortalOS",
+  "license": "MIT",
+  "category": "Developer Tools",
+  "launch": "launch.sh"
+}

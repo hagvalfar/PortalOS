@@ -90,68 +90,12 @@ my-theme.ptheme  (standard .zip file)
 
 ---
 
-## 2. Packaging & Adding Apps to the App Store
+## 2. Apps for the App Store
 
-Apps installed through **Store → App Store** are extracted into `/Apps/` on the SD card (or `portal_data/Apps/` on PC) and appear automatically under the **Game** (`Spiel`) category in the XMB.
+Apps have their own package format with an `app.json` manifest, either as fullscreen apps or as background services. The full specification, the runtime environment and the publishing steps are in **[APP_FORMAT.md](APP_FORMAT.md)**; two complete examples are in [`docs/examples/`](examples/).
 
-### App `.zip` Package Structure
+In short:
 
-Your `.zip` archive must extract a top-level folder matching your app's `id`, containing either `launch.sh` or `PortMaster.sh`:
-
-```text
-MyApp.zip
-└── MyApp/
-    ├── launch.sh
-    └── (binaries, assets, configs...)
-```
-
-Example `launch.sh`:
-
-```sh
-#!/bin/sh
-PROGDIR="$(cd "$(dirname "$0")" && pwd)"
-cd "$PROGDIR" || exit 1
-export LD_LIBRARY_PATH="$PROGDIR:/mnt/SDCARD/lib:/usr/trimui/lib:/lib:/usr/lib"
-exec ./my_app_binary
-```
-
-> **Important:** Make sure `launch.sh` and your `aarch64` binary have executable permissions (`chmod +x`) before zipping (`zip -r MyApp.zip MyApp/`).
-
-### Adding an App to `catalog.json`
-
-Edit `assets/app_store/catalog.json` (for built-in apps) or your remote `app_catalog.json`:
-
-```json
-{
-  "catalog_version": 1,
-  "apps": [
-    {
-      "id": "MyApp",
-      "name": "My App",
-      "author": "YourName",
-      "version": "1.0.0",
-      "category": "Utility",
-      "description": "Short 1-line description of your app.",
-      "url": "https://github.com/<user>/<repo>/releases/download/v1.0.0/MyApp.zip",
-      "exec": "MyApp/launch.sh"
-    }
-  ]
-}
-```
-
-| Field | Description |
-|---|---|
-| `id` | Folder name created under `/Apps/<id>/` (`a-z`, `0-9`, `-`, `_` only) |
-| `name` | Display name in the App Store & Setup Wizard |
-| `author` | Developer / maintainer |
-| `version` | Version shown in the App Store |
-| `category` | Short category label (e.g. `Ports & Games`, `Emulation`, `System`) |
-| `description` | Concise 1-line summary |
-| `url` | Direct HTTPS URL to the `.zip` archive (if empty `""`, PortalOS creates a local stub `launch.sh`) |
-| `exec` | Entry script relative to `/Apps/` |
-
-### Hosting the Online App Store Catalog
-
-1. Upload your `.zip` archives to GitHub Releases.
-2. Host your `catalog.json` in a GitHub repository and set `app_store_url` in `portal.conf` (or `src/core/config.hpp`) to its `raw.githubusercontent.com` URL.
-3. Users can press **`X` / `△`** inside **Store → App Store** at any time to refresh the online catalog and install new apps.
+1. Put `app.json`, `icon.png` and `launch.sh` (or the service scripts) into a folder and zip it.
+2. Test it by copying the folder to `/mnt/SDCARD/PortalOS/apps/<id>/` and opening **Store → My Apps**.
+3. Publish the zip as a release in your repository and add it to the catalog repository with a pull request.

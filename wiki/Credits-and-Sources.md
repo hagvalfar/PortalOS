@@ -28,8 +28,8 @@ PortalOS builds on top of, integrates, or takes inspiration from the following o
 - **[curl CA extract](https://curl.se/docs/caextract.html)** — Mozilla CA certificate bundle (`PortalOS/certs/cacert.pem`, MPL-2.0) for HTTPS; the stock firmware ships no CA certificates. Refreshed with `scripts/update-cacert.sh`
 - **[viveris/uMTP-Responder](https://github.com/viveris/uMTP-Responder)** — `umtprd`, the MTP responder behind USB file transfer. GPL-3.0; shipped unmodified as a separate program (`PortalOS/bin/umtprd`), built by `scripts/build-umtprd.sh`; license text and source revision in `PortalOS/licenses/`
 
-### App Store Catalog & NextUI `.pak.zip` Ecosystem
-- **[NextUI Pak Store](https://nextui.loveretro.games/pak-store/)** — Inspiration and `.pak.zip` packaging compatibility
+### App Store Catalog (apps being repackaged for PortalOS)
+- **[NextUI Pak Store](https://nextui.loveretro.games/pak-store/)** — Inspiration for the first App Store
 - **[PortsMaster/PortMaster-GUI](https://github.com/PortsMaster/PortMaster-GUI)** — PortMaster for Trimui
 - **[josegonzalez](https://github.com/josegonzalez)** — MinUI / Trimui Paks:
   - [minui-ftpserver-pak](https://github.com/josegonzalez/minui-ftpserver-pak) (FTP Server)
