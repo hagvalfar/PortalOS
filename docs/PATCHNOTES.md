@@ -1,5 +1,11 @@
 # PortalOS Patch Notes
 
+## v0.45.7 (Ports: MENU and Theme)
+
+- **MENU ends a running port** and brings you back to PortalOS, like on the stock firmware. Before, only the port's own exit (often SELECT + START) worked.
+- **PortalOS theme for PortMaster** (PortMaster app 2026.12.19): blue XMB waves, the PortalOS font and sound. It is chosen once when the app updates, as long as PortMaster still uses its default theme; switch under *Options → Themes* in PortMaster.
+- `ports.log` now records the input devices when a port starts, to track down ports that get no button presses.
+
 ## v0.45.6 (PortMaster Fixes)
 
 - **Ports start through the PortMaster app.** PortalOS now runs ports with `run_port.sh` of the PortMaster app, which adds what ports expect from a TrimUI system but the stock firmware lacks: `pkill`, the launch splash and **RetroArch** (the TrimUI RetroArch in `/RetroArch`) for RetroArch based ports such as 2048. Before, those went back to the menu after a black screen. If RetroArch is missing, PortalOS says so.

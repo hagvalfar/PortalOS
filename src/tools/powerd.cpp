@@ -42,8 +42,12 @@ bool test_bit(const unsigned char* bits, int bit) {
   return (bits[bit / 8] & (1 << (bit % 8))) != 0;
 }
 
-// Opens every input device that reports the power key, the volume keys or
-// the headphone jack switch.
+bool is_home_key(int code) {
+  return code == KEY_HOME || code == KEY_HOMEPAGE || code == BTN_MODE;
+}
+
+// Opens every input device that reports the power key, the volume keys,
+// the MENU (home/guide) key or the headphone jack switch.
 std::vector<int> open_input_devices() {
   std::vector<int> fds;
   for (int i = 0; i < 16; ++i) {
@@ -56,7 +60,8 @@ std::vector<int> open_input_devices() {
     const bool has_sws = ioctl(fd, EVIOCGBIT(EV_SW, sizeof(sws)), sws) >= 0;
     const bool wanted =
         (has_keys && (test_bit(keys, KEY_POWER) || test_bit(keys, KEY_VOLUMEUP) ||
-                      test_bit(keys, KEY_VOLUMEDOWN))) ||
+                      test_bit(keys, KEY_VOLUMEDOWN) || test_bit(keys, KEY_HOME) ||
+                      test_bit(keys, KEY_HOMEPAGE) || test_bit(keys, BTN_MODE))) ||
         (has_sws && test_bit(sws, SW_HEADPHONE_INSERT));
     if (wanted) {
       fds.push_back(fd);
@@ -456,6 +461,21 @@ void trigger_reboot() {
   (void)rc;
 }
 
+// A running PortMaster port: runportal.sh writes its process group to this
+// file. Ports have no menu of their own, so MENU ends them (the stock
+// firmware does the same); TERM first, KILL if it is still there.
+constexpr const char* kPortPgidFile = "/tmp/portal_port_pgid";
+constexpr long kPortKillGraceMs = 2000;
+
+pid_t running_port_group() {
+  const std::string s = read_trimmed(kPortPgidFile);
+  if (s.empty()) return 0;
+  char* end = nullptr;
+  const long v = std::strtol(s.c_str(), &end, 10);
+  if (end == s.c_str() || v <= 1) return 0;
+  return static_cast<pid_t>(v);
+}
+
 }  // namespace
 
 int main(int argc, char** argv) {
@@ -494,6 +514,8 @@ int main(int argc, char** argv) {
   bool key_down = false;
   long key_down_since = 0;
   long ignore_until = 0;
+  pid_t port_group = 0;  // a port that got TERM after MENU
+  long port_kill_at = 0;
 
   while (g_running) {
     const int timeout_ms = key_down ? 100 : 250;
@@ -518,6 +540,10 @@ int main(int argc, char** argv) {
     }
 
     const long now = monotonic_ms();
+    if (port_group > 0 && now >= port_kill_at) {
+      if (kill(-port_group, 0) == 0) kill(-port_group, SIGKILL);
+      port_group = 0;
+    }
     if (key_down && now - key_down_since >= kPoweroffHoldMs) {
       trigger_poweroff();
       break;
@@ -551,6 +577,14 @@ int main(int argc, char** argv) {
           apply_volume(volume);
           publish_volume(volume);
           show_volume_osd(volume);
+          continue;
+        }
+        if (ev.type == EV_KEY && is_home_key(ev.code) && ev.value == 1) {
+          const pid_t group = running_port_group();
+          if (group > 0 && port_group == 0 && kill(-group, SIGTERM) == 0) {
+            port_group = group;
+            port_kill_at = now + kPortKillGraceMs;
+          }
           continue;
         }
         if (ev.type != EV_KEY || ev.code != KEY_POWER) continue;

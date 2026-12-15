@@ -52,7 +52,7 @@ PortMaster comes in its official **TrimUI edition**, which needs fixed places on
 | `/Roms/PORTS`, `/Ports` | copies of the launch scripts PortMaster makes for the TrimUI launcher |
 | `/System/etc/ex_config`, `/System/resources` | small files from the TrimUI firmware layout that PortMaster reads, created by PortalOS |
 
-Installed ports appear in **Game** after the PSP games. Confirm starts a port; most quit with **SELECT + START**. Their output goes to `PortalOS/logs/ports.log`, PortMaster's own log to `/Apps/PortMaster/PortMaster/log.txt`. The Smart Pro S is not on PortMaster's official device list; PortMaster treats it as a TrimUI Smart Pro (same screen, same glibc), so most ports for that device work, but not all are tested.
+Installed ports appear in **Game** after the PSP games. Confirm starts a port; **MENU** ends it and returns to PortalOS (most ports also quit with **SELECT + START**). PortMaster uses a PortalOS theme (XMB waves and font); others can be chosen in PortMaster under *Options → Themes*. Their output goes to `PortalOS/logs/ports.log`, PortMaster's own log to `/Apps/PortMaster/PortMaster/log.txt`. The Smart Pro S is not on PortMaster's official device list; PortMaster treats it as a TrimUI Smart Pro (same screen, same glibc), so most ports for that device work, but not all are tested.
 
 The stock firmware lacks a few things PortMaster and the ports expect; the PortMaster app fills them in:
 

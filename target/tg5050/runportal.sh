@@ -384,11 +384,18 @@ run_port() {
   # from TrimUI (pkill, RetroArch, ...); it updates with the app.
   runner="${PORTAL_DIR}/apps/portmaster/run_port.sh"
   [ -f "${runner}" ] || runner=""
-  ( cd "$(dirname "${port_script}")" &&
+  # The port runs in its own session; portal-powerd ends that process group
+  # when MENU is pressed (/tmp/portal_port_pgid).
+  ( cd "$(dirname "${port_script}")" || exit 1
     XDG_DATA_HOME="${PM_TOOLS}" HOME="${SDCARD}/Data/home" LD_LIBRARY_PATH="${SYS_LD_PATH}" \
       PORTAL_SDCARD="${SDCARD}" PORTAL_LANG="$(portal_lang)" \
-      bash ${runner:+"${runner}"} "${port_script}" ) </dev/null >> "${PORTAL_DIR}/logs/ports.log" 2>&1
-  echo "=== exit $?" >> "${PORTAL_DIR}/logs/ports.log"
+      exec setsid bash ${runner:+"${runner}"} "${port_script}" ) </dev/null >> "${PORTAL_DIR}/logs/ports.log" 2>&1 &
+  port_pid=$!
+  echo "${port_pid}" > /tmp/portal_port_pgid
+  wait "${port_pid}"
+  port_rc=$?
+  rm -f /tmp/portal_port_pgid
+  echo "=== exit ${port_rc}" >> "${PORTAL_DIR}/logs/ports.log"
   rm -f /tmp/stay_awake
   # Ports may leave gptokeyb behind (it maps buttons to keys for the next app).
   killall gptokeyb gptokeyb2 2>/dev/null || true
