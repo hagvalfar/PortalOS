@@ -54,6 +54,11 @@ PortMaster comes in its official **TrimUI edition**, which needs fixed places on
 
 Installed ports appear in **Game** after the PSP games. Confirm starts a port; most quit with **SELECT + START**. Their output goes to `PortalOS/logs/ports.log`, PortMaster's own log to `/Apps/PortMaster/PortMaster/log.txt`. The Smart Pro S is not on PortMaster's official device list; PortMaster treats it as a TrimUI Smart Pro (same screen, same glibc), so most ports for that device work, but not all are tested.
 
+The stock firmware lacks a few things PortMaster and the ports expect; the PortMaster app fills them in:
+
+- PortMaster's Python needs the `xml` package and `pyexpat`, which the stock Python 3.10 does not have. The app installs both to `/Data/home/.local/lib/python3.10/site-packages`.
+- PortalOS starts ports through the app's `run_port.sh`, which provides `pkill`, the launch splash and RetroArch. RetroArch based ports (such as 2048) run the TrimUI RetroArch in `/RetroArch` (`ra64.trimui`, part of the PortalOS SD image).
+
 Uninstalling the PortMaster app keeps `/Apps/PortMaster` and your ports; delete those folders over USB to remove them completely.
 
 ## 2. My Apps

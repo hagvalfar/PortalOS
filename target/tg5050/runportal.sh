@@ -361,6 +361,14 @@ setup_time() {
 # Runs a PortMaster port (launch script in Data/ports, TrimUI layout of the
 # PortMaster package). XDG_DATA_HOME makes the port scripts find PortMaster's
 # control.txt in /Apps/PortMaster/PortMaster without TrimUI's /roms link.
+# Language code for messages of scripts (only German has its own texts).
+portal_lang() {
+  case "$(sed -n 's/^language=//p' "${PORTAL_DIR}/portal.conf" 2>/dev/null)" in
+    German) echo de ;;
+    *) echo en ;;
+  esac
+}
+
 run_port() {
   port_script="$1"
   PM_TOOLS="${SDCARD}/Apps/PortMaster"
@@ -372,9 +380,14 @@ run_port() {
     return 1
   fi
   echo 1 > /tmp/stay_awake
+  # The PortMaster app ships run_port.sh, which fills in what ports expect
+  # from TrimUI (pkill, RetroArch, ...); it updates with the app.
+  runner="${PORTAL_DIR}/apps/portmaster/run_port.sh"
+  [ -f "${runner}" ] || runner=""
   ( cd "$(dirname "${port_script}")" &&
     XDG_DATA_HOME="${PM_TOOLS}" HOME="${SDCARD}/Data/home" LD_LIBRARY_PATH="${SYS_LD_PATH}" \
-      bash "${port_script}" ) </dev/null >> "${PORTAL_DIR}/logs/ports.log" 2>&1
+      PORTAL_SDCARD="${SDCARD}" PORTAL_LANG="$(portal_lang)" \
+      bash ${runner:+"${runner}"} "${port_script}" ) </dev/null >> "${PORTAL_DIR}/logs/ports.log" 2>&1
   echo "=== exit $?" >> "${PORTAL_DIR}/logs/ports.log"
   rm -f /tmp/stay_awake
   # Ports may leave gptokeyb behind (it maps buttons to keys for the next app).

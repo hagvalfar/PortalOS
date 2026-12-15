@@ -1,5 +1,10 @@
 # PortalOS Patch Notes
 
+## v0.45.6 (PortMaster Fixes)
+
+- **Ports start through the PortMaster app.** PortalOS now runs ports with `run_port.sh` of the PortMaster app, which adds what ports expect from a TrimUI system but the stock firmware lacks: `pkill`, the launch splash and **RetroArch** (the TrimUI RetroArch in `/RetroArch`) for RetroArch based ports such as 2048. Before, those went back to the menu after a black screen. If RetroArch is missing, PortalOS says so.
+- **PortMaster app 2026.12.18** (App Store) makes PortMaster itself work on the stock firmware, whose Python lacks some modules: it adds the `xml` package and `pyexpat`, unpacks PortMaster's fonts itself and fixes a PortMaster bug that stopped every port install on TrimUI.
+
 ## v0.45.5 (PortMaster)
 
 - **PortMaster in the App Store.** It installs the official TrimUI edition of PortMaster to `/Apps/PortMaster` on first start and adds the files it expects from the TrimUI firmware (`/System/etc/ex_config`). Install ports there as usual; PortMaster keeps itself up to date.

@@ -29,6 +29,8 @@ Download both editions from **[GitHub Releases](https://github.com/hagvalfar/Por
 
 ## What's New
 
+**v0.45.6:** PortMaster works on the stock firmware: port installs, RetroArch based ports (e.g. 2048).
+
 **v0.45.5:** PortMaster in the App Store; installed ports start from the Game list.
 
 **v0.45.4:** new apps Moonlight, Pocket Controller and PICO-8; apps can show a message when they return.
