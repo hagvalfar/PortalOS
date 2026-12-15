@@ -13,7 +13,7 @@
 
 Designed to turn the Trimui Smart Pro S into a sleek, dedicated modern PSP & media handheld, PortalOS replaces the stock interface while keeping the official `TG5050` Linux kernel and hardware drivers (Mali-G57 Vulkan, Wi-Fi 6, Bluetooth 5.4, active cooling fan, and RGB joystick rings).
 
-🌐 **[Website](https://hagvalfar.github.io/PortalOS/)** · 📖 **[Full Documentation & Guides in the PortalOS Wiki](https://github.com/hagvalfar/PortalOS/wiki)** · 📦 **[Download Latest Release (`v0.44`)](https://github.com/hagvalfar/PortalOS/releases)** · 📝 **[Patch Notes](docs/PATCHNOTES.md)**
+🌐 **[Website](https://hagvalfar.github.io/PortalOS/)** · 📖 **[Full Documentation & Guides in the PortalOS Wiki](https://github.com/hagvalfar/PortalOS/wiki)** · 📦 **[Download Latest Release (`v0.45`)](https://github.com/hagvalfar/PortalOS/releases)** · 📝 **[Patch Notes](docs/PATCHNOTES.md)**
 
 ---
 
@@ -26,7 +26,7 @@ Designed to turn the Trimui Smart Pro S into a sleek, dedicated modern PSP & med
 | ![Theme Store](docs/screenshots/themestore.png) | ![Bootscreens](docs/screenshots/bootscreens.png) | ![December Crimson theme](docs/screenshots/theme-december.png) |
 | Theme Store with the PSP month colours | Bootscreen selection | PSP December Crimson theme |
 | ![App Store](docs/screenshots/appstore.png) | ![My Apps](docs/screenshots/myapps.png) | ![Store column](docs/screenshots/store.png) |
-| App Store (v0.45) | My Apps with a running service (v0.45) | Store column |
+| App Store | My Apps with a running service | Store column |
 
 ---
 
@@ -152,11 +152,14 @@ PortalOS builds on top of and draws inspiration or packages from these awesome o
   - [libsdl-org/SDL](https://github.com/libsdl-org/SDL) & [libsdl-org/SDL_ttf](https://github.com/libsdl-org/SDL_ttf) — SDL2 (XMB) & static SDL3/SDL3_ttf (PPSSPP 2.0)
   - [libretro-thumbnails/Sony_-_PlayStation_Portable](https://github.com/libretro-thumbnails/Sony_-_PlayStation_Portable) — Automatic background PSP boxart scraper
   - [ya-mouse/fatresize](https://github.com/ya-mouse/fatresize) — Automatic post-setup FAT32 SD card partition expansion
-- **App Store Catalog (apps being repackaged for PortalOS):**
-  - [NextUI Pak Store](https://nextui.loveretro.games/pak-store/) — Inspiration for the first App Store
-  - [PortsMaster/PortMaster-GUI](https://github.com/PortsMaster/PortMaster-GUI) — PortMaster for Trimui
-  - [josegonzalez](https://github.com/josegonzalez) — [FTP Server](https://github.com/josegonzalez/minui-ftpserver-pak), [Moonlight](https://github.com/josegonzalez/trimui-brick-moonlight-pak), [PICO-8](https://github.com/josegonzalez/minui-pico-8-pak), [HTTP Filebrowser](https://github.com/josegonzalez/minui-filebrowser-pak), [HTTP Server (dufs)](https://github.com/josegonzalez/minui-dufs-server-pak), [Syncthing](https://github.com/josegonzalez/minui-syncthing-pak), [SSH Server (Dropbear)](https://github.com/josegonzalez/minui-dropbear-server-pak)
-  - [ExpandedPlum](https://github.com/ExpandedPlum) — [Another Cheat Downloader](https://github.com/ExpandedPlum/another-nextui-cheat-downloader), [Audiobookshelf](https://github.com/ExpandedPlum/ABS-NextUi)
-  - [rommapp/grout](https://github.com/rommapp/grout) — Grout (RomM client)
-  - [carroarmato0/NextUI-Itchio-Pak](https://github.com/carroarmato0/NextUI-Itchio-Pak) — itch.io client
-  - [fnune/pocket-controller](https://github.com/fnune/pocket-controller) — Pocket Controller
+- **Apps in the PortalOS catalog** ([hagvalfar/PortalOS-Apps](https://github.com/hagvalfar/PortalOS-Apps), each package carries its licenses):
+  - [sigoden/dufs](https://github.com/sigoden/dufs), [filebrowser/filebrowser](https://github.com/filebrowser/filebrowser), [syncthing/syncthing](https://github.com/syncthing/syncthing), [fclairamb/ftpserver](https://github.com/fclairamb/ftpserver), [tsl0922/ttyd](https://github.com/tsl0922/ttyd) and [Dropbear](https://matt.ucc.asn.au/dropbear/dropbear.html) (build from [josegonzalez/minui-dropbear-server-pak](https://github.com/josegonzalez/minui-dropbear-server-pak)) — the services
+  - [rommapp/grout](https://github.com/rommapp/grout) (RomM client), [carroarmato0/NextUI-Itchio-Pak](https://github.com/carroarmato0/NextUI-Itchio-Pak) (itch.io) and [ExpandedPlum/ABS-NextUi](https://github.com/ExpandedPlum/ABS-NextUi) (Audiobookshelf, downloaded from its author on first start)
+  - [josegonzalez](https://github.com/josegonzalez)'s MinUI paks and the [NextUI Pak Store](https://nextui.loveretro.games/pak-store/) — the apps of the first App Store and the inspiration for it
+  - Planned: [PortMaster](https://github.com/PortsMaster/PortMaster-GUI), [Moonlight](https://github.com/josegonzalez/trimui-brick-moonlight-pak), [PICO-8](https://github.com/josegonzalez/minui-pico-8-pak), [Another Cheat Downloader](https://github.com/ExpandedPlum/another-nextui-cheat-downloader), [Pocket Controller](https://github.com/fnune/pocket-controller)
+
+---
+
+## License
+
+PortalOS is free and open source under the [MIT License](LICENSE): use, change and share it as you like, also commercially; keep the copyright notice. Bundled third-party parts keep their own licenses: uMTP-Responder (GPL-3.0, `PortalOS/licenses/`), the M PLUS 1p font (SIL OFL 1.1), PPSSPP (GPL-2.0+) and the TrimUI stock components.

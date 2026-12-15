@@ -62,6 +62,8 @@ void draw_ui_button(Renderer& r,
               true);
 }
 
+}  // namespace
+
 Color4 theme_glow_color(const ThemeSpec& theme, bool use_monthly, float alpha) {
   RgbColor c = theme.wave_secondary;
   if (use_monthly && theme.use_monthly_colors) {
@@ -75,6 +77,8 @@ Color4 theme_glow_color(const ThemeSpec& theme, bool use_monthly, float alpha) {
   return {std::min(1.0f, c.r * 0.75f + 0.25f), std::min(1.0f, c.g * 0.75f + 0.25f),
           std::min(1.0f, c.b * 0.75f + 0.25f), alpha};
 }
+
+namespace {
 
 std::string format_size_mb(uint64_t bytes) {
   const double mb = static_cast<double>(bytes) / (1024.0 * 1024.0);
@@ -256,6 +260,9 @@ XmbApp::~XmbApp() {
   if (app_job_thread_.joinable()) {
     app_job_thread_.join();
   }
+  if (update_thread_.joinable()) {
+    update_thread_.join();
+  }
   if (config_dirty_) {
     save_config(config_path_, cfg_);
   }
@@ -289,7 +296,7 @@ void XmbApp::init() {
     resize_target_progress_ = 0.05f;
     resize_poll_timer_ = 0.0f;
     resize_done_timer_ = -1.0f;
-    resize_status_text_ = tr(cfg_.language, "sd.preparing");
+    resize_status_text_ = tr(cfg_.language, ota_ui_mode_ ? "ota.preparing" : "sd.preparing");
     return;
   }
 #ifdef PORTAL_HAS_SDL_MIXER
@@ -951,6 +958,18 @@ XmbUpdateResult XmbApp::update(float dt, const InputState& input) {
   poll_volume_indicator(dt);
   poll_usb_mtp(dt);
   poll_app_jobs();
+  if (poll_update_task(dt)) {
+    save_config(config_path_, cfg_);
+#ifdef PORTAL_TARGET_TG5050
+    std::ofstream pf("/tmp/portal_power_action", std::ios::trunc);
+    if (pf.is_open()) pf << "apply_ota\n";
+    res.should_quit = true;
+    res.exit_code = 0;
+    return res;
+#else
+    show_toast("OTA package staged (installs on the device)");
+#endif
+  }
   // Switch to the time zone as soon as the first NTP sync has happened.
   clock_check_ -= dt;
   if (clock_check_ <= 0.0f) {
@@ -1034,6 +1053,8 @@ XmbUpdateResult XmbApp::update(float dt, const InputState& input) {
           setup_cursor_ = 0;
         }
       }
+    } else if (setup_step_ == 2 && update_busy()) {
+      // Wait for the check or download (see poll_update_task).
     } else if (setup_step_ == 2) {
       const int total = update_info_.available ? 3 : 2;
       if (input.is_pressed(Action::Up)) {
@@ -1047,25 +1068,10 @@ XmbUpdateResult XmbApp::update(float dt, const InputState& input) {
       if (input.is_pressed(Action::Confirm)) {
         play_sfx(sfx_select_);
         if (setup_cursor_ == 0) {
-          update_info_ = check_github_update(cfg_.update_repo);
-          show_toast(update_info_.available
-                         ? ("Update: " + update_info_.latest_version)
-                         : (update_info_.error.empty() ? std::string(tr(cfg_.language, "upd.uptodate"))
-                                                       : update_info_.error));
+          start_update_task(false);
         } else if (update_info_.available && !update_info_.download_url.empty() &&
                    setup_cursor_ == 1) {
-          std::string msg;
-          if (download_and_stage_update(update_info_, cfg_.data_root, msg)) {
-            save_config(config_path_, cfg_);
-#ifdef PORTAL_TARGET_TG5050
-            std::ofstream pf("/tmp/portal_power_action", std::ios::trunc);
-            if (pf.is_open()) pf << "apply_ota\n";
-            res.should_quit = true;
-            res.exit_code = 0;
-            return res;
-#endif
-          }
-          show_toast(msg);
+          start_update_task(true);
         } else {
           setup_step_ = 3;
           setup_cursor_ = 0;
@@ -1212,7 +1218,7 @@ XmbUpdateResult XmbApp::update(float dt, const InputState& input) {
     resize_poll_timer_ += dt;
     if (resize_poll_timer_ >= 0.15f) {
       resize_poll_timer_ = 0.0f;
-      std::ifstream pf("/tmp/portal_sd_progress");
+      std::ifstream pf(ota_ui_mode_ ? "/tmp/portal_ota_progress" : "/tmp/portal_sd_progress");
       std::string line;
       if (std::getline(pf, line) && !line.empty()) {
         const auto sep = line.find('|');
@@ -1224,14 +1230,20 @@ XmbUpdateResult XmbApp::update(float dt, const InputState& input) {
           } catch (...) {
           }
           const std::string msg = line.substr(sep + 1);
-          if (!msg.empty()) resize_status_text_ = msg;
+          // "@key" is a translation key (runportal.sh cannot translate).
+          if (msg.size() > 1 && msg[0] == '@') {
+            resize_status_text_ = tr(cfg_.language, msg.c_str() + 1);
+          } else if (!msg.empty()) {
+            resize_status_text_ = msg;
+          }
         }
       }
-      if (resize_done_timer_ < 0.0f && std::filesystem::exists("/tmp/portal_sd_done")) {
+      if (resize_done_timer_ < 0.0f &&
+          std::filesystem::exists(ota_ui_mode_ ? "/tmp/portal_ota_done" : "/tmp/portal_sd_done")) {
         resize_target_progress_ = 1.0f;
         resize_done_timer_ = 0.0f;
         if (resize_status_text_.empty()) {
-          resize_status_text_ = tr(cfg_.language, "sd.complete");
+          resize_status_text_ = tr(cfg_.language, ota_ui_mode_ ? "ota.complete" : "sd.complete");
         }
       }
     }
@@ -1246,7 +1258,10 @@ XmbUpdateResult XmbApp::update(float dt, const InputState& input) {
     } else {
       resize_done_timer_ += dt;
       resize_progress_ = std::min(1.0f, resize_progress_ + dt * 1.2f);
-      if (resize_done_timer_ >= 2.5f && state_timer_ >= 10.0f) {
+      // The SD screen stays at least 10 s so it can be read; an update only
+      // needs the bar to fill.
+      if (resize_done_timer_ >= (ota_ui_mode_ ? 1.2f : 2.5f) &&
+          state_timer_ >= (ota_ui_mode_ ? 2.0f : 10.0f)) {
         res.should_quit = true;
       }
     }
@@ -1666,6 +1681,9 @@ XmbUpdateResult XmbApp::update(float dt, const InputState& input) {
   }
 
   if (screen_ == AppScreen::UpdateSettingsView) {
+    // The download cannot be stopped; leaving would allow a game launch
+    // that ends PortalOS in the middle of it.
+    if (update_task_.load() == kUpdateDownloading) return res;
     if (input.is_pressed(Action::Cancel)) {
       play_sfx(sfx_back_);
       screen_ = AppScreen::MainXmb;
@@ -1678,27 +1696,12 @@ XmbUpdateResult XmbApp::update(float dt, const InputState& input) {
       update_cursor_ = (update_cursor_ + 1) % total;
       play_sfx(sfx_scroll_);
     }
-    if (input.is_pressed(Action::Confirm)) {
+    if (input.is_pressed(Action::Confirm) && !update_busy()) {
       play_sfx(sfx_select_);
       if (update_cursor_ == 0) {
-        update_info_ = check_github_update(cfg_.update_repo);
-        show_toast(update_info_.available
-                       ? ("Update: v" + update_info_.latest_version)
-                       : (update_info_.error.empty() ? std::string(tr(cfg_.language, "upd.uptodate"))
-                                                     : update_info_.error));
+        start_update_task(false);
       } else if (can_install) {
-        std::string msg;
-        if (download_and_stage_update(update_info_, cfg_.data_root, msg)) {
-          save_config(config_path_, cfg_);
-#ifdef PORTAL_TARGET_TG5050
-          std::ofstream pf("/tmp/portal_power_action", std::ios::trunc);
-          if (pf.is_open()) pf << "apply_ota\n";
-          res.should_quit = true;
-          res.exit_code = 0;
-          return res;
-#endif
-        }
-        show_toast(msg);
+        start_update_task(true);
       }
     }
     return res;
@@ -2425,6 +2428,10 @@ void XmbApp::render_active_screen(Renderer& r) {
               : (update_info_.error.empty() ? std::string(tr(cfg_.language, "upd.press_confirm"))
                                             : update_info_.error);
       r.draw_text(fit_text(r, st, 20, 940.0f), 160.0f, 216.0f, 20, {1.0f, 1.0f, 1.0f, 1.0f});
+      if (update_busy()) {
+        draw_update_task(r, 200.0f, 290.0f, 880.0f);
+        return;
+      }
       const float ry0 = 286.0f;
       draw_ui_button(r, 340.0f, ry0, 320.0f, 46.0f, tr(cfg_.language, "upd.check"),
                      setup_cursor_ == 0);
@@ -2672,12 +2679,14 @@ void XmbApp::render_active_screen(Renderer& r) {
   }
 
   if (screen_ == AppScreen::ExpandingSdView) {
-    r.draw_rounded_rect(180.0f, 180.0f, 920.0f, 340.0f, style::kRadius, style::kSurface);
-    r.draw_text(tr(cfg_.language, "sd.expanding_title"), Renderer::kWidth * 0.5f, 214.0f, 28,
-                {1.0f, 1.0f, 1.0f, 1.0f}, true);
-    r.draw_text(fit_text(r, tr(cfg_.language, "sd.expanding_desc"), 17, 840.0f),
+    // The update screen has no "large cards" note below the bar.
+    r.draw_rounded_rect(180.0f, 180.0f, 920.0f, ota_ui_mode_ ? 260.0f : 340.0f, style::kRadius,
+                        style::kSurface);
+    r.draw_text(tr(cfg_.language, ota_ui_mode_ ? "ota.title" : "sd.expanding_title"),
+                Renderer::kWidth * 0.5f, 214.0f, 28, {1.0f, 1.0f, 1.0f, 1.0f}, true);
+    r.draw_text(fit_text(r, tr(cfg_.language, ota_ui_mode_ ? "ota.desc" : "sd.expanding_desc"), 17, 840.0f),
                 Renderer::kWidth * 0.5f, 256.0f, 17, {0.80f, 0.80f, 0.80f, 0.92f}, true);
-    if (resize_done_timer_ < 0.0f && state_timer_ >= 60.0f) {
+    if (!ota_ui_mode_ && resize_done_timer_ < 0.0f && state_timer_ >= 60.0f) {
       r.draw_text(fit_text(r, tr(cfg_.language, "sd.long"), 17, 840.0f), Renderer::kWidth * 0.5f,
                   440.0f, 17, {1.0f, 0.85f, 0.55f, 0.95f}, true);
     }
@@ -2688,7 +2697,8 @@ void XmbApp::render_active_screen(Renderer& r) {
     const float bar_h = 28.0f;
     const float pct = std::clamp(resize_progress_, 0.02f, 1.0f);
     const std::string status_lbl =
-        resize_status_text_.empty() ? tr(cfg_.language, "sd.preparing") : resize_status_text_;
+        resize_status_text_.empty() ? tr(cfg_.language, ota_ui_mode_ ? "ota.preparing" : "sd.preparing")
+                                    : resize_status_text_;
     r.draw_text(fit_text(r, status_lbl, 18, 680.0f), bar_x, bar_y - 32.0f, 18,
                 {1.0f, 1.0f, 1.0f, 0.95f});
     r.draw_text(std::to_string(static_cast<int>(pct * 100.0f + 0.5f)) + "%", bar_x + bar_w,
@@ -3127,6 +3137,12 @@ void XmbApp::render_active_screen(Renderer& r) {
                   {1.0f, 0.78f, 0.45f, 0.95f});
     }
 
+    if (update_busy()) {
+      draw_update_task(r, 220.0f, 316.0f, 840.0f);
+      if (update_task_.load() == kUpdateDownloading) return;
+      draw_bottom_bar(r, "", tr(cfg_.language, "help.back"), "", "");
+      return;
+    }
     if (update_cursor_ == 0) {
       r.draw_rounded_rect(206.0f, 304.0f, 868.0f, 48.0f, style::kRadius, style::kFocus);
     }

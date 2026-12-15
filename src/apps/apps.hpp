@@ -150,7 +150,12 @@ bool service_start(const InstalledApp& app, const std::string& data_root, const 
                    std::string& err);
 bool service_stop(const InstalledApp& app, const std::string& data_root, const std::string& lang);
 bool service_running(const InstalledApp& app, const std::string& data_root);
-std::string service_info_text(const InstalledApp& app, const std::string& ip);
+// Text shown in My Apps while a service runs, with {ip} replaced. A service
+// can write its own line (address, user, generated password) to
+// $PORTAL_DATA_DIR/service-info.txt when it starts; that line wins over the
+// manifest's service.info. Pass data_root to look for it.
+std::string service_info_text(const InstalledApp& app, const std::string& ip,
+                              const std::string& data_root = "");
 
 std::set<std::string> load_autostart(const std::string& data_root);
 bool set_autostart(const InstalledApp& app, const std::string& data_root, bool enabled);

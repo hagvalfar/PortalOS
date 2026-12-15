@@ -1,18 +1,24 @@
 # PortalOS Patch Notes
 
-## Unreleased (App Store rebuild)
+## v0.45.0 (App Store, My Apps & Update Screen)
+
+### Updates you can see
+- **Download progress:** *Settings → System Update* and the setup wizard check and download in the background and show a progress bar with megabytes. Before, the screen froze until the download was done. A stalled download (under 2 KB/s for 45 s) is stopped; slow Wi-Fi no longer fails after 3 minutes.
+- **Install screen:** while an update is installed after the restart, PortalOS shows *Installing Update...* with a progress bar instead of a black screen, and a message if the package is damaged (the previous version is kept). The screen comes from the new package, so it already appears when updating from v0.45 to a later version.
 
 ### New App Store and My Apps
 - **The App Store no longer installs NextUI `.pak` bundles.** Most of them needed NextUI libraries that the stock firmware does not have, so they did not start or showed a black screen. PortalOS now has its own catalog and package format (`docs/APP_FORMAT.md`).
 - **Fix: black screen when starting an app.** Apps ran while the XMB still held the display. PortalOS now unloads itself before an app starts, as it does for games, and returns to *My Apps* when the app exits.
-- **Store → My Apps** lists installed apps. Apps start fullscreen; background services (FTP, SSH, file sync, …) are switched on and off with Confirm, show their address while they run and can start at boot. Options (`X` / `△`) offer update, start/stop, autostart and uninstall.
+- **Store → My Apps** lists installed apps. Apps start fullscreen; background services are switched on and off with Confirm, show their address and password while they run and can start at boot. Options (`X` / `△`) offer update, start/stop, autostart, **uninstall** and **uninstall with data**. Apps of the old store (and anything else in `/Apps`) can be removed there too.
+- **10 apps at launch**, packaged by PortalOS: Wi-Fi File Server (dufs), File Browser, FTP Server, Syncthing, SSH Server (with SFTP), the new **Web Terminal**, Grout (RomM), itch.io, Audiobookshelf and RetroArch. Services protect themselves with a password generated on first start (shown in *My Apps*, kept in `PortalOS/appdata/<id>/password`). PortMaster, Moonlight, PICO-8, Cheat Downloader and Pocket Controller are listed as *Coming soon*.
 - **Input Tester and Button Remapper** moved from *Game* to *My Apps*. The *Game* category now only lists games.
 - Installs and updates run in the background and are checked with SHA-256; a failed install keeps the previous version. Each app gets a data folder that survives updates (`PortalOS/appdata/<id>/`) and a log (`PortalOS/logs/<id>.log`); store activity goes to `PortalOS/logs/appstore.log`.
-- Updates of installed apps appear in the store and in *My Apps*.
-- The apps of the old store are listed as *Coming soon* until their repackaged versions are published. Apps installed by the old store stay in *My Apps* as *Old version*, with an option to remove them.
+- The selection bar of App Store and My Apps is taller, so the third line of an entry fits.
 - The setup wizard offers the catalog's featured apps and installs them in the background.
-
 - The online catalog lives in [hagvalfar/PortalOS-Apps](https://github.com/hagvalfar/PortalOS-Apps); developers add their apps there with a pull request.
+
+### License
+- PortalOS is now under the **MIT License** (free to use, change and share).
 
 ## v0.44.1 (OTA Hotfix — Category Icon Texture Eviction Fix)
 

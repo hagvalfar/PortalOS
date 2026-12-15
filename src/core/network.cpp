@@ -1,4 +1,5 @@
 #include "core/network.hpp"
+#include "core/json.hpp"
 
 #include <algorithm>
 #include <array>
@@ -507,6 +508,17 @@ UpdateInfo check_github_update(const std::string& repo_slug, const std::string& 
   info.checked = true;
   info.latest_version = strip_v(extract_json_field(json, "tag_name"));
   info.download_url = select_ota_asset_url(json, &info.asset_name, &info.sha256_url);
+  {
+    JsonValue release;
+    if (!info.download_url.empty() && JsonValue::parse(json, release)) {
+      for (const auto& asset : release["assets"].items()) {
+        if (asset["browser_download_url"].string_or("") == info.download_url) {
+          info.asset_size = static_cast<long long>(asset["size"].as_number(0.0));
+          break;
+        }
+      }
+    }
+  }
   if (info.latest_version.empty()) {
     info.error = "No published release found";
     return info;
@@ -521,6 +533,10 @@ UpdateInfo check_github_update(const std::string& repo_slug, const std::string& 
   return info;
 }
 
+std::string ota_partial_download_path(const std::string& data_root) {
+  return data_root + "/PortalOS/updates/pending_ota.tar.gz.tmp";
+}
+
 bool download_and_stage_update(const UpdateInfo& info,
                                const std::string& data_root,
                                std::string& out_msg) {
@@ -532,12 +548,15 @@ bool download_and_stage_update(const UpdateInfo& info,
   std::error_code ec;
   const fs::path upd_dir = fs::path(data_root) / "PortalOS" / "updates";
   fs::create_directories(upd_dir, ec);
-  const fs::path tmp_pkg = upd_dir / "pending_ota.tar.gz.tmp";
+  const fs::path tmp_pkg = ota_partial_download_path(data_root);
   const fs::path final_pkg = upd_dir / "pending_ota.tar.gz";
   fs::remove(tmp_pkg, ec);
 
   const std::string dl_cmd =
-      "curl -fsSL --connect-timeout 15 --max-time 180 -H 'User-Agent: PortalOS-Updater' -o " +
+      // No fixed total time: slow Wi-Fi may need several minutes. A stalled
+      // transfer (under 2 KB/s for 45 s) still fails.
+      "curl -fsSL --connect-timeout 15 --speed-limit 2048 --speed-time 45 --max-time 3600 "
+      "-H 'User-Agent: PortalOS-Updater' -o " +
       shell_quote(tmp_pkg.string()) + " " + shell_quote(info.download_url) + " >/dev/null 2>" +
       kCurlErr;
   ota_log("download " + info.download_url);

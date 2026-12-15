@@ -1,7 +1,97 @@
 {
   "schema": 1,
-  "note": "Bundled fallback. The live catalog is built from github.com/hagvalfar/PortalOS-Apps; entries without \"download\" are shown as coming soon.",
   "apps": [
+    {
+      "schema": 1,
+      "id": "retroarch",
+      "version": "1.0.0",
+      "type": "app",
+      "name": {
+        "en": "RetroArch",
+        "de": "RetroArch"
+      },
+      "description": {
+        "en": "Start the RetroArch of the PortalOS SD card for PS1, GBA, SNES, arcade and more.",
+        "de": "Startet das RetroArch der PortalOS-SD-Karte für PS1, GBA, SNES, Arcade und mehr."
+      },
+      "author": "Libretro, launcher by PortalOS",
+      "category": "Emulation",
+      "homepage": "https://www.retroarch.com",
+      "min_portalos": "0.45",
+      "launch": "launch.sh",
+      "license": "Launcher MIT; RetroArch GPL-3.0 (on the SD card)",
+      "download": {
+        "url": "https://github.com/hagvalfar/PortalOS-Apps/releases/download/retroarch-v1.0.0/retroarch-1.0.0.zip",
+        "sha256": "e9665eda204e7297f6358a6d9296aae163470f5d7c52a53fed4a564542c86bf7",
+        "size": 12210
+      },
+      "icon_url": "https://github.com/hagvalfar/PortalOS-Apps/releases/download/retroarch-v1.0.0/icon-retroarch.png",
+      "featured": true
+    },
+    {
+      "schema": 1,
+      "id": "syncthing",
+      "version": "2.2.0",
+      "type": "service",
+      "name": {
+        "en": "Syncthing",
+        "de": "Syncthing"
+      },
+      "description": {
+        "en": "Keep saves and files in sync with your PC or phone, directly and without a cloud.",
+        "de": "Spielstände und Dateien direkt mit PC oder Handy synchron halten, ohne Cloud."
+      },
+      "author": "Syncthing Foundation, packaged by PortalOS",
+      "category": "Sync",
+      "homepage": "https://syncthing.net",
+      "min_portalos": "0.45",
+      "service": {
+        "start": "start.sh",
+        "stop": "stop.sh",
+        "status": "status.sh",
+        "info": "http://{ip}:8384"
+      },
+      "license": "MPL-2.0",
+      "download": {
+        "url": "https://github.com/hagvalfar/PortalOS-Apps/releases/download/syncthing-v2.2.0/syncthing-2.2.0.zip",
+        "sha256": "e64f23297ca607ded60c0eadd49b4069b02d6ce78e6991ab3298997814785a80",
+        "size": 13138161
+      },
+      "icon_url": "https://github.com/hagvalfar/PortalOS-Apps/releases/download/syncthing-v2.2.0/icon-syncthing.png",
+      "featured": true
+    },
+    {
+      "schema": 1,
+      "id": "dufs",
+      "version": "0.47.0",
+      "type": "service",
+      "name": {
+        "en": "Wi-Fi File Server",
+        "de": "WLAN-Dateiserver"
+      },
+      "description": {
+        "en": "Web page to upload and download files on the SD card. Open the address in any browser.",
+        "de": "Webseite zum Hoch- und Herunterladen von Dateien auf der SD-Karte. Adresse im Browser öffnen."
+      },
+      "author": "sigoden (dufs), packaged by PortalOS",
+      "category": "File Transfer",
+      "homepage": "https://github.com/sigoden/dufs",
+      "min_portalos": "0.45",
+      "service": {
+        "start": "start.sh",
+        "stop": "stop.sh",
+        "status": "status.sh",
+        "info": "http://{ip}:5000"
+      },
+      "license": "MIT OR Apache-2.0",
+      "download": {
+        "url": "https://github.com/hagvalfar/PortalOS-Apps/releases/download/dufs-v0.47.0/dufs-0.47.0.zip",
+        "sha256": "1521d0d759cee6e88e110c007fab997872bd8b3969fc2221e4de60865fcad3c3",
+        "size": 1911343
+      },
+      "icon_url": "https://github.com/hagvalfar/PortalOS-Apps/releases/download/dufs-v0.47.0/icon-dufs.png",
+      "featured": true
+    },
     {
       "schema": 1,
       "id": "portmaster",
@@ -22,89 +112,205 @@
     },
     {
       "schema": 1,
-      "id": "retroarch",
-      "version": "0.0.0",
-      "type": "app",
-      "name": {
-        "en": "RetroArch",
-        "de": "RetroArch"
-      },
-      "description": {
-        "en": "Play PS1, GBA, SNES, arcade & more with libretro cores.",
-        "de": "PS1, GBA, SNES, Arcade & mehr mit libretro-Cores spielen."
-      },
-      "author": "Libretro",
-      "category": "Emulation",
-      "homepage": "https://www.retroarch.com",
-      "featured": true
-    },
-    {
-      "schema": 1,
       "id": "audiobookshelf",
-      "version": "0.0.0",
+      "version": "0.4.1",
       "type": "app",
       "name": {
         "en": "Audiobookshelf",
         "de": "Audiobookshelf"
       },
       "description": {
-        "en": "Stream audiobooks & podcasts from your Audiobookshelf server.",
-        "de": "Hörbücher & Podcasts vom eigenen Audiobookshelf-Server hören."
+        "en": "Stream audiobooks and podcasts from your own Audiobookshelf server.",
+        "de": "Hörbücher und Podcasts vom eigenen Audiobookshelf-Server hören."
       },
-      "author": "ExpandedPlum",
+      "author": "ExpandedPlum (ABS-NextUi)",
       "category": "Media",
-      "homepage": "https://github.com/ExpandedPlum/ABS-NextUi"
+      "homepage": "https://github.com/ExpandedPlum/ABS-NextUi",
+      "min_portalos": "0.45",
+      "launch": "portal-launch.sh",
+      "license": "Launcher MIT; the app is downloaded from its author",
+      "download": {
+        "url": "https://github.com/hagvalfar/PortalOS-Apps/releases/download/audiobookshelf-v0.4.1/audiobookshelf-0.4.1.zip",
+        "sha256": "02b9527e354f5ae71529fb5b5c9617d6fa1fa90abadd0d1eca5d819db4b4187c",
+        "size": 15988
+      },
+      "icon_url": "https://github.com/hagvalfar/PortalOS-Apps/releases/download/audiobookshelf-v0.4.1/icon-audiobookshelf.png"
+    },
+    {
+      "schema": 1,
+      "id": "filebrowser",
+      "version": "2.63.23",
+      "type": "service",
+      "name": {
+        "en": "File Browser",
+        "de": "Dateibrowser"
+      },
+      "description": {
+        "en": "Manage the SD card in your web browser: upload, download, rename, edit and share files.",
+        "de": "SD-Karte im Webbrowser verwalten: Dateien hochladen, laden, umbenennen, bearbeiten und teilen."
+      },
+      "author": "File Browser team, packaged by PortalOS",
+      "category": "File Transfer",
+      "homepage": "https://filebrowser.org",
+      "min_portalos": "0.45",
+      "service": {
+        "start": "start.sh",
+        "stop": "stop.sh",
+        "status": "status.sh",
+        "info": "http://{ip}:8080"
+      },
+      "license": "Apache-2.0",
+      "download": {
+        "url": "https://github.com/hagvalfar/PortalOS-Apps/releases/download/filebrowser-v2.63.23/filebrowser-2.63.23.zip",
+        "sha256": "c5a62fc1428b4391dc7c04f044e39c956c8f1b5081c49a122c399db9d63853d3",
+        "size": 14580367
+      },
+      "icon_url": "https://github.com/hagvalfar/PortalOS-Apps/releases/download/filebrowser-v2.63.23/icon-filebrowser.png"
+    },
+    {
+      "schema": 1,
+      "id": "ftp-server",
+      "version": "0.16.10",
+      "type": "service",
+      "name": {
+        "en": "FTP Server",
+        "de": "FTP-Server"
+      },
+      "description": {
+        "en": "Copy games, music and saves with any FTP client (FileZilla, Windows Explorer, phone apps).",
+        "de": "Spiele, Musik und Spielstände mit jedem FTP-Programm kopieren (FileZilla, Explorer, Handy-Apps)."
+      },
+      "author": "Florent Clairambault (ftpserver), packaged by PortalOS",
+      "category": "File Transfer",
+      "homepage": "https://github.com/fclairamb/ftpserver",
+      "min_portalos": "0.45",
+      "service": {
+        "start": "start.sh",
+        "stop": "stop.sh",
+        "status": "status.sh",
+        "info": "ftp://{ip}:2121"
+      },
+      "license": "MIT",
+      "download": {
+        "url": "https://github.com/hagvalfar/PortalOS-Apps/releases/download/ftp-server-v0.16.10/ftp-server-0.16.10.zip",
+        "sha256": "17995732ea8325425d629a80c0aedc221ee0d5878a955cbb17aa4548083882f6",
+        "size": 13226285
+      },
+      "icon_url": "https://github.com/hagvalfar/PortalOS-Apps/releases/download/ftp-server-v0.16.10/icon-ftp-server.png"
     },
     {
       "schema": 1,
       "id": "grout",
-      "version": "0.0.0",
+      "version": "5.4.1.0",
       "type": "app",
       "name": {
         "en": "Grout (RomM)",
         "de": "Grout (RomM)"
       },
       "description": {
-        "en": "Browse & download your self-hosted RomM library.",
-        "de": "Die eigene RomM-Bibliothek durchsuchen & herunterladen."
+        "en": "Browse and download games from your own RomM server. Map PSP to /ISO in its settings.",
+        "de": "Spiele vom eigenen RomM-Server durchsuchen und laden. PSP in den Einstellungen auf /ISO legen."
       },
-      "author": "rommapp",
+      "author": "The RomM Team",
       "category": "ROM Management",
-      "homepage": "https://github.com/rommapp/grout"
-    },
-    {
-      "schema": 1,
-      "id": "moonlight",
-      "version": "0.0.0",
-      "type": "app",
-      "name": {
-        "en": "Moonlight",
-        "de": "Moonlight"
+      "homepage": "https://github.com/rommapp/grout",
+      "min_portalos": "0.45",
+      "launch": "portal-launch.sh",
+      "license": "MIT",
+      "download": {
+        "url": "https://github.com/hagvalfar/PortalOS-Apps/releases/download/grout-v5.4.1.0/grout-5.4.1.0.zip",
+        "sha256": "c15dc6e4f98d9a5f1df824ee346bef1ddc52552c16145f9ae7fc7852b563f7f2",
+        "size": 24834761
       },
-      "description": {
-        "en": "Stream PC games from Sunshine / GameStream.",
-        "de": "PC-Spiele per Sunshine / GameStream streamen."
-      },
-      "author": "Moonlight",
-      "category": "Streaming",
-      "homepage": "https://moonlight-stream.org"
+      "icon_url": "https://github.com/hagvalfar/PortalOS-Apps/releases/download/grout-v5.4.1.0/icon-grout.png"
     },
     {
       "schema": 1,
       "id": "itchio",
-      "version": "0.0.0",
+      "version": "1.1.1",
       "type": "app",
       "name": {
         "en": "itch.io",
         "de": "itch.io"
       },
       "description": {
-        "en": "Browse & download indie games and homebrew from itch.io.",
-        "de": "Indie-Spiele & Homebrew von itch.io finden & laden."
+        "en": "Browse and download indie games and homebrew from itch.io.",
+        "de": "Indie-Spiele und Homebrew von itch.io durchsuchen und laden."
       },
       "author": "carroarmato0",
       "category": "Games",
-      "homepage": "https://github.com/carroarmato0/NextUI-Itchio-Pak"
+      "homepage": "https://github.com/carroarmato0/NextUI-Itchio-Pak",
+      "min_portalos": "0.45",
+      "launch": "portal-launch.sh",
+      "license": "MIT",
+      "download": {
+        "url": "https://github.com/hagvalfar/PortalOS-Apps/releases/download/itchio-v1.1.1/itchio-1.1.1.zip",
+        "sha256": "f3e605d228040a5cb3b2d0dc00e10ac0aea75716b372ccde44c833d26f040829",
+        "size": 14919229
+      },
+      "icon_url": "https://github.com/hagvalfar/PortalOS-Apps/releases/download/itchio-v1.1.1/icon-itchio.png"
+    },
+    {
+      "schema": 1,
+      "id": "ssh-server",
+      "version": "2024.86",
+      "type": "service",
+      "name": {
+        "en": "SSH Server",
+        "de": "SSH-Server"
+      },
+      "description": {
+        "en": "Log in from a PC terminal (ssh) or copy files over SFTP, e.g. with WinSCP or FileZilla.",
+        "de": "Vom PC-Terminal einloggen (ssh) oder Dateien per SFTP kopieren, z. B. mit WinSCP oder FileZilla."
+      },
+      "author": "Matt Johnston (Dropbear), packaged by PortalOS",
+      "category": "Developer Tools",
+      "homepage": "https://matt.ucc.asn.au/dropbear/dropbear.html",
+      "min_portalos": "0.45",
+      "service": {
+        "start": "start.sh",
+        "stop": "stop.sh",
+        "status": "status.sh",
+        "info": "ssh root@{ip}"
+      },
+      "license": "MIT",
+      "download": {
+        "url": "https://github.com/hagvalfar/PortalOS-Apps/releases/download/ssh-server-v2024.86/ssh-server-2024.86.zip",
+        "sha256": "628b3b7aa7d55b816b70254b8e468d98564b43a7a591de61e074fceed4a1e693",
+        "size": 158728
+      },
+      "icon_url": "https://github.com/hagvalfar/PortalOS-Apps/releases/download/ssh-server-v2024.86/icon-ssh-server.png"
+    },
+    {
+      "schema": 1,
+      "id": "web-terminal",
+      "version": "1.7.7",
+      "type": "service",
+      "name": {
+        "en": "Web Terminal",
+        "de": "Web-Terminal"
+      },
+      "description": {
+        "en": "A command line of the device in your web browser, for tinkering and troubleshooting.",
+        "de": "Die Kommandozeile des Geräts im Webbrowser, zum Basteln und zur Fehlersuche."
+      },
+      "author": "Shuanglei Tao (ttyd), packaged by PortalOS",
+      "category": "Developer Tools",
+      "homepage": "https://github.com/tsl0922/ttyd",
+      "min_portalos": "0.45",
+      "service": {
+        "start": "start.sh",
+        "stop": "stop.sh",
+        "status": "status.sh",
+        "info": "http://{ip}:7681"
+      },
+      "license": "MIT",
+      "download": {
+        "url": "https://github.com/hagvalfar/PortalOS-Apps/releases/download/web-terminal-v1.7.7/web-terminal-1.7.7.zip",
+        "sha256": "7c2e540ff088d6581ec5ffc600954095a9bef12d752a95eb278a1060da8b995a",
+        "size": 772651
+      },
+      "icon_url": "https://github.com/hagvalfar/PortalOS-Apps/releases/download/web-terminal-v1.7.7/icon-web-terminal.png"
     },
     {
       "schema": 1,
@@ -122,6 +328,23 @@
       "author": "ExpandedPlum",
       "category": "ROM Management",
       "homepage": "https://github.com/ExpandedPlum/another-nextui-cheat-downloader"
+    },
+    {
+      "schema": 1,
+      "id": "moonlight",
+      "version": "0.0.0",
+      "type": "app",
+      "name": {
+        "en": "Moonlight",
+        "de": "Moonlight"
+      },
+      "description": {
+        "en": "Stream PC games from Sunshine / GameStream.",
+        "de": "PC-Spiele per Sunshine / GameStream streamen."
+      },
+      "author": "Moonlight",
+      "category": "Streaming",
+      "homepage": "https://moonlight-stream.org"
     },
     {
       "schema": 1,
@@ -156,117 +379,6 @@
       "author": "fnune",
       "category": "Tools",
       "homepage": "https://github.com/fnune/pocket-controller"
-    },
-    {
-      "schema": 1,
-      "id": "ftp-server",
-      "version": "0.0.0",
-      "type": "service",
-      "name": {
-        "en": "FTP Server",
-        "de": "FTP-Server"
-      },
-      "description": {
-        "en": "Copy games, music & saves over Wi-Fi with any FTP client.",
-        "de": "Spiele, Musik & Spielstände per WLAN mit jedem FTP-Programm kopieren."
-      },
-      "author": "PortalOS",
-      "category": "File Transfer",
-      "service": {
-        "start": "start.sh",
-        "stop": "stop.sh",
-        "info": "ftp://{ip}:21"
-      }
-    },
-    {
-      "schema": 1,
-      "id": "filebrowser",
-      "version": "0.0.0",
-      "type": "service",
-      "name": {
-        "en": "File Browser",
-        "de": "Dateibrowser"
-      },
-      "description": {
-        "en": "Manage the SD card from any web browser.",
-        "de": "Die SD-Karte aus jedem Webbrowser verwalten."
-      },
-      "author": "PortalOS",
-      "category": "File Transfer",
-      "license": "Apache-2.0",
-      "homepage": "https://filebrowser.org",
-      "service": {
-        "start": "start.sh",
-        "stop": "stop.sh",
-        "info": "http://{ip}:8080"
-      }
-    },
-    {
-      "schema": 1,
-      "id": "dufs",
-      "version": "0.0.0",
-      "type": "service",
-      "name": {
-        "en": "Wi-Fi File Server",
-        "de": "WLAN-Dateiserver"
-      },
-      "description": {
-        "en": "Simple web page to upload & download files.",
-        "de": "Einfache Webseite zum Hoch- & Herunterladen von Dateien."
-      },
-      "author": "PortalOS",
-      "category": "File Transfer",
-      "homepage": "https://github.com/sigoden/dufs",
-      "service": {
-        "start": "start.sh",
-        "stop": "stop.sh",
-        "info": "http://{ip}:5000"
-      }
-    },
-    {
-      "schema": 1,
-      "id": "syncthing",
-      "version": "0.0.0",
-      "type": "service",
-      "name": {
-        "en": "Syncthing",
-        "de": "Syncthing"
-      },
-      "description": {
-        "en": "Keep saves in sync with your PC and other devices.",
-        "de": "Spielstände mit PC & anderen Geräten synchron halten."
-      },
-      "author": "PortalOS",
-      "category": "Sync",
-      "license": "MPL-2.0",
-      "homepage": "https://syncthing.net",
-      "service": {
-        "start": "start.sh",
-        "stop": "stop.sh",
-        "info": "http://{ip}:8384"
-      }
-    },
-    {
-      "schema": 1,
-      "id": "ssh-server",
-      "version": "0.0.0",
-      "type": "service",
-      "name": {
-        "en": "SSH Server",
-        "de": "SSH-Server"
-      },
-      "description": {
-        "en": "Remote terminal access (Dropbear).",
-        "de": "Fernzugriff per Terminal (Dropbear)."
-      },
-      "author": "PortalOS",
-      "category": "Developer Tools",
-      "homepage": "https://matt.ucc.asn.au/dropbear/dropbear.html",
-      "service": {
-        "start": "start.sh",
-        "stop": "stop.sh",
-        "info": "ssh root@{ip}"
-      }
     }
   ]
 }

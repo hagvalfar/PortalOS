@@ -384,6 +384,12 @@ void test_app_install_and_services(const fs::path& tmp) {
   assert(portal::service_start(svc, root.string(), "en", err));
   assert(portal::service_running(svc, root.string()));
   assert(fs::exists(fs::path(paths.data_dir) / "test-svc" / "up"));
+  {
+    std::ofstream info(fs::path(paths.data_dir) / "test-svc" / "service-info.txt");
+    info << "ftp://{ip}:2121  user portal  pw abc\n";
+  }
+  assert(portal::service_info_text(svc, "10.0.0.2", root.string()) ==
+         "ftp://10.0.0.2:2121  user portal  pw abc");
   assert(portal::service_stop(svc, root.string(), "en"));
   assert(!portal::service_running(svc, root.string()));
   assert(portal::set_autostart(svc, root.string(), true));

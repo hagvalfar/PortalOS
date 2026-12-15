@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.20)
-project(PortalOS VERSION 0.44.1 LANGUAGES CXX)
+project(PortalOS VERSION 0.45.0 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -53,6 +53,7 @@ if(SDL2_FOUND AND SDL2_TTF_FOUND AND GLESV2_FOUND)
     src/ui/vsh_menu.cpp
     src/ui/xmb.cpp
     src/ui/xmb_apps.cpp
+    src/ui/xmb_update.cpp
   )
 
   target_include_directories(portal-xmb PRIVATE

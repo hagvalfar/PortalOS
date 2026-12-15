@@ -659,8 +659,17 @@ bool service_running(const InstalledApp& app, const std::string& data_root) {
   return std::system(app_runner_command(data_root, "status", app.dir, script, "en").c_str()) == 0;
 }
 
-std::string service_info_text(const InstalledApp& app, const std::string& ip) {
+std::string service_info_text(const InstalledApp& app, const std::string& ip,
+                              const std::string& data_root) {
   std::string s = app.manifest.service_info;
+  if (!data_root.empty()) {
+    std::ifstream in(fs::path(AppPaths::for_root(data_root).data_dir) / app.id / "service-info.txt");
+    std::string line;
+    if (std::getline(in, line)) {
+      while (!line.empty() && (line.back() == '\r' || line.back() == ' ')) line.pop_back();
+      if (!line.empty()) s = line;
+    }
+  }
   const std::string key = "{ip}";
   for (auto pos = s.find(key); pos != std::string::npos; pos = s.find(key, pos + ip.size())) {
     s.replace(pos, key.size(), ip);

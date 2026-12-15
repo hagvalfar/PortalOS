@@ -17,6 +17,7 @@ int main(int argc, char* argv[]) {
   bool fullscreen = false;
   bool skip_coldboot_override = false;
   bool resize_ui = false;
+  bool ota_ui = false;
 #ifdef PORTAL_TARGET_TG5050
   fullscreen = true;
   cfg.data_root = "/mnt/SDCARD";
@@ -37,6 +38,7 @@ int main(int argc, char* argv[]) {
     else if (arg == "--windowed") fullscreen = false;
     else if (arg == "--skip-coldboot") skip_coldboot_override = true;
     else if (arg == "--resize-ui") resize_ui = true;
+    else if (arg == "--ota-ui") ota_ui = true;
   }
 
   const std::string config_path = cfg.data_root + "/PortalOS/portal.conf";
@@ -45,7 +47,7 @@ int main(int argc, char* argv[]) {
   if (!cli_assets_root.empty()) cfg.assets_root = cli_assets_root;
 
   const Uint32 sdl_flags =
-      resize_ui ? SDL_INIT_VIDEO : (SDL_INIT_VIDEO | SDL_INIT_AUDIO | SDL_INIT_GAMECONTROLLER);
+      (resize_ui || ota_ui) ? SDL_INIT_VIDEO : (SDL_INIT_VIDEO | SDL_INIT_AUDIO | SDL_INIT_GAMECONTROLLER);
   if (SDL_Init(sdl_flags) != 0) {
     std::cerr << "[PortalOS] SDL_Init failed: " << SDL_GetError() << "\n";
     return 1;
@@ -98,6 +100,7 @@ int main(int argc, char* argv[]) {
     portal::XmbApp app(cfg, config_path);
     app.set_input_manager(&input_mgr);
     if (resize_ui) app.set_resize_ui_mode(true);
+    if (ota_ui) app.set_ota_ui_mode(true);
     // Restart after a game or a resize: straight into the XMB. Not stored in
     // the config, unlike the "Skip Coldboot" setting.
     if (skip_coldboot_override) app.set_fast_start(true);

@@ -150,7 +150,7 @@ void XmbApp::run_app_jobs() {
       }
       case AppJob::Kind::Uninstall: {
         if (job.installed.is_service()) service_stop(job.installed, job.data_root, job.lang);
-        if (uninstall_app(job.id, job.data_root, false, err)) {
+        if (uninstall_app(job.id, job.data_root, job.remove_data, err)) {
           message = std::string(tr(lang, "toast.app_removed")) + job.name;
         } else {
           message = std::string(tr(lang, "toast.app_failed")) + job.name + ": " + err;
@@ -242,8 +242,14 @@ void XmbApp::refresh_installed_apps() {
   installed_apps_ = discover_installed_apps(cfg_.data_root);
   autostart_ids_ = load_autostart(cfg_.data_root);
   service_running_.clear();
+  service_info_.clear();
   for (const auto& a : installed_apps_) {
-    if (a.is_service()) service_running_[a.id] = service_running(a, cfg_.data_root);
+    if (a.is_service()) {
+      const bool running = service_running(a, cfg_.data_root);
+      service_running_[a.id] = running;
+      // The service may have written its own line (generated password).
+      if (running) service_info_[a.id] = service_info_text(a, "{ip}", cfg_.data_root);
+    }
   }
 }
 
@@ -335,6 +341,16 @@ void XmbApp::open_preview_screen(const std::string& name) {
       const auto rows = my_app_rows();
       if (!rows.empty()) open_app_menu(rows[std::clamp(my_apps_cursor_, 0, static_cast<int>(rows.size()) - 1)]);
     }
+  } else if (name == "update-dl") {
+    // Download screen without a download: progress is the size of an
+    // existing PortalOS/updates/pending_ota.tar.gz.tmp.
+    screen_ = AppScreen::UpdateSettingsView;
+    update_info_.checked = true;
+    update_info_.available = true;
+    update_info_.latest_version = "0.45.0";
+    update_info_.asset_name = "PortalOS-TG5050-OTA.tar.gz";
+    update_info_.asset_size = 31LL * 1024 * 1024;
+    update_task_.store(kUpdateDownloading);
   }
 }
 
@@ -461,9 +477,21 @@ void XmbApp::open_app_menu(const MyAppRow& row) {
     }
     app_menu_items_.push_back({tr(cfg_.language, "apps.menu_uninstall"),
                                [queue]() { queue(AppJob::Kind::Uninstall); }, true});
-  } else if (!app.replaced_by.empty()) {
-    // An app of the old NextUI-based store.
-    if (const CatalogApp* c = catalog_entry(app.replaced_by)) {
+    app_menu_items_.push_back({tr(cfg_.language, "apps.menu_uninstall_data"),
+                               [this, app, lang]() {
+                                 AppJob job;
+                                 job.kind = AppJob::Kind::Uninstall;
+                                 job.id = app.id;
+                                 job.name = app.display_name(lang);
+                                 job.installed = app;
+                                 job.remove_data = true;
+                                 queue_app_job(std::move(job));
+                               },
+                               true});
+  } else {
+    // An app in /Apps (old NextUI-based store or copied by hand). Ones the
+    // PortalOS catalog replaces point to the new package.
+    if (const CatalogApp* c = app.replaced_by.empty() ? nullptr : catalog_entry(app.replaced_by)) {
       const std::string target = c->manifest.id;
       app_menu_items_.push_back({tr(cfg_.language, "apps.menu_show_store"),
                                  [this, target]() {
@@ -474,7 +502,8 @@ void XmbApp::open_app_menu(const MyAppRow& row) {
                                  },
                                  false});
     }
-    app_menu_items_.push_back({tr(cfg_.language, "apps.menu_remove_old"),
+    app_menu_items_.push_back({tr(cfg_.language, app.replaced_by.empty() ? "apps.menu_uninstall"
+                                                                           : "apps.menu_remove_old"),
                                [queue]() { queue(AppJob::Kind::RemoveLegacy); }, true});
   }
 
@@ -732,8 +761,13 @@ void XmbApp::render_my_apps(Renderer& r) {
           const bool running = service_running_[a.id];
           tag = tr(cfg_.language, running ? "apps.running" : "apps.stopped");
           tag_color = running ? kGoodText : kDimText;
-          if (running && !a.manifest.service_info.empty()) {
-            sub = online ? service_info_text(a, sysinfo_ip_) : tr(cfg_.language, "apps.no_network");
+          const auto info = service_info_.find(a.id);
+          if (running && info != service_info_.end() && !info->second.empty()) {
+            std::string text = info->second;
+            for (auto p = text.find("{ip}"); p != std::string::npos; p = text.find("{ip}", p)) {
+              text.replace(p, 4, sysinfo_ip_);
+            }
+            sub = online ? text : tr(cfg_.language, "apps.no_network");
           }
         }
         if (update_available(a)) {

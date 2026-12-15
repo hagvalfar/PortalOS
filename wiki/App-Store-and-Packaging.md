@@ -3,7 +3,7 @@
 PortalOS has its own app catalog and package format. Apps come in two kinds:
 
 - **Apps** run fullscreen. PortalOS steps aside while they run and comes back when they exit.
-- **Services** run in the background (FTP, SSH, file sync, …). You switch them on and off in *My Apps*, which also shows their address.
+- **Services** run in the background (FTP, SSH, file sync, …). You switch them on and off in *My Apps*, which also shows their address and password.
 
 | | |
 |---|---|
@@ -21,19 +21,33 @@ PortalOS has its own app catalog and package format. Apps come in two kinds:
 
 Apps marked *Coming soon* are listed but have no package yet.
 
+### Apps in the catalog
+
+| App | Kind | Address while it runs |
+|---|---|---|
+| Wi-Fi File Server (dufs) | service | `http://<ip>:5000` |
+| File Browser | service | `http://<ip>:8080` |
+| FTP Server | service | `ftp://<ip>:2121` |
+| Syncthing | service | `http://<ip>:8384` |
+| SSH Server (also SFTP) | service | `ssh root@<ip>` |
+| Web Terminal | service | `http://<ip>:7681` |
+| Grout (RomM), itch.io, Audiobookshelf, RetroArch | app | — |
+
+The services log in with user **`portal`** (SSH: **`root`**) and a password that is generated on first start. *My Apps* shows it next to the address while the service runs; it is stored in `PortalOS/appdata/<id>/password`. Write your own password into that file and restart the service to change it. Audiobookshelf downloads the app from its author on the first start (Wi-Fi needed once).
+
 ## 2. My Apps
 
 **Store → My Apps** lists everything installed:
 
 | Entry | Confirm | Options (`X` / `△`) |
 |---|---|---|
-| App | Start it fullscreen | Update, Uninstall |
-| Service | Switch on / off (*Running* / *Off*) | Update, Start / Stop, **Start at boot**, Uninstall |
+| App | Start it fullscreen | Update, Uninstall, Uninstall and delete its data |
+| Service | Switch on / off (*Running* / *Off*) | Update, Start / Stop, **Start at boot**, Uninstall, Uninstall and delete its data |
 | Input Tester, Button Remapper | Open the built-in tool | — |
 | *Old version* | Start the app of the old store | Show the new version in the App Store, Remove old version |
-| *TrimUI app* | Start a stock app from `/Apps/` | — |
+| *TrimUI app* | Start an app from `/Apps/` | Uninstall (deletes its folder) |
 
-Uninstall asks for a second press and keeps the app's data in `PortalOS/appdata/<id>/`, so a reinstall picks up where you left off.
+Uninstall asks for a second press and keeps the app's data in `PortalOS/appdata/<id>/`, so a reinstall picks up where you left off. *Uninstall and delete its data* removes that folder as well.
 
 ### Where things are on the SD card
 

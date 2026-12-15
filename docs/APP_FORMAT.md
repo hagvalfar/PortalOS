@@ -84,7 +84,7 @@ my-app-1.0.0.zip
 | `service.start` | `service` | Starts the service and **returns** (see 5). |
 | `service.stop` | `service` | Stops the service. |
 | `service.status` | no | Exits 0 while the service runs. Without it, PortalOS remembers whether it started the service (until the next reboot). |
-| `service.info` | no | Shown in *My Apps* while the service runs. `{ip}` is replaced by the device's IP address. |
+| `service.info` | no | Shown in *My Apps* while the service runs. `{ip}` is replaced by the device's IP address. A service can show its own line instead (for example a password it generated): the start script writes it to `$PORTAL_DATA_DIR/service-info.txt` (first line, `{ip}` allowed). |
 
 ---
 

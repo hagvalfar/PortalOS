@@ -5,7 +5,7 @@
 
 namespace portal {
 
-constexpr const char* kPortalOsVersion = "0.44.1";
+constexpr const char* kPortalOsVersion = "0.45.0";
 
 struct WifiNetwork {
   std::string ssid;
@@ -29,6 +29,7 @@ struct UpdateInfo {
   std::string asset_name;
   std::string download_url;
   std::string sha256_url;
+  long long asset_size = 0;  // bytes of the OTA package, 0 if unknown
   std::string notes;
   std::string error;
 };
@@ -53,5 +54,8 @@ UpdateInfo check_github_update(const std::string& repo_slug,
 bool download_and_stage_update(const UpdateInfo& info,
                                const std::string& data_root,
                                std::string& out_msg);
+// Partial download written by download_and_stage_update; its size is the
+// download progress.
+std::string ota_partial_download_path(const std::string& data_root);
 
 }  // namespace portal

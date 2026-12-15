@@ -90,6 +90,10 @@ struct XmbUpdateResult {
   std::string status_message;
 };
 
+// Accent colour of the theme (wave colour, or the month colour), lifted
+// toward white; used for glows and progress bars.
+Color4 theme_glow_color(const ThemeSpec& theme, bool use_monthly, float alpha);
+
 class XmbApp {
  public:
   XmbApp(PortalConfig& cfg, const std::string& config_path);
@@ -98,6 +102,9 @@ class XmbApp {
   void init();
   void set_input_manager(InputManager* mgr) { input_mgr_ = mgr; }
   void set_resize_ui_mode(bool enabled) { resize_ui_mode_ = enabled; }
+  // Progress screen for an OTA update (runportal.sh --ota-ui): same screen as
+  // the SD resize, fed by /tmp/portal_ota_progress and /tmp/portal_ota_done.
+  void set_ota_ui_mode(bool enabled) { resize_ui_mode_ = enabled; ota_ui_mode_ = enabled; }
   void set_fast_start(bool enabled) { fast_start_ = enabled; }
   // Development aid for the PC build (see main.cpp): open a screen directly.
   void open_preview_screen(const std::string& name);
@@ -142,6 +149,7 @@ class XmbApp {
     CatalogApp catalog_app;
     InstalledApp installed;
     bool was_running = false;  // Install of a running service: restart after
+    bool remove_data = false;  // Uninstall: also delete appdata/<id>
   };
   // One line of My Apps: a built-in tool or an installed app.
   struct MyAppRow {
@@ -158,6 +166,7 @@ class XmbApp {
   std::vector<InstalledApp> installed_apps_;
   std::set<std::string> autostart_ids_;
   std::map<std::string, bool> service_running_;
+  std::map<std::string, std::string> service_info_;  // running services: info line, {ip} kept
   int app_store_cursor_ = 0;
   int my_apps_cursor_ = 0;
   bool catalog_fetched_ = false;
@@ -250,6 +259,27 @@ class XmbApp {
   UpdateInfo update_info_;
   int update_cursor_ = 0;
 
+  // System update worker (xmb_update.cpp): check or download in the
+  // background, results picked up by poll_update_task().
+  static constexpr int kUpdateIdle = 0;
+  static constexpr int kUpdateChecking = 1;
+  static constexpr int kUpdateDownloading = 2;
+  std::thread update_thread_;
+  std::atomic<int> update_task_{kUpdateIdle};
+  std::atomic<bool> update_task_done_{false};
+  std::mutex update_mutex_;
+  UpdateInfo update_result_;    // guarded by update_mutex_
+  std::string update_msg_;      // guarded by update_mutex_
+  bool update_staged_ = false;  // guarded by update_mutex_
+  long long update_dl_bytes_ = 0;
+  float update_poll_timer_ = 0.0f;
+  void start_update_task(bool download);
+  // True once a downloaded package is staged and PortalOS should exit to
+  // install it.
+  bool poll_update_task(float dt);
+  bool update_busy() const { return update_task_.load() != kUpdateIdle; }
+  void draw_update_task(Renderer& r, float x, float y, float w);
+
   // Storage Management state (async scan)
   StorageBreakdown storage_stats_;
   std::mutex storage_mutex_;
@@ -318,6 +348,7 @@ class XmbApp {
   bool pending_library_reload_ = false;
 
   bool resize_ui_mode_ = false;
+  bool ota_ui_mode_ = false;
   bool fast_start_ = false;  // --skip-coldboot: no coldboot, no bootscreen
   // Device boot logo (internal boot-resource partition): "portalos", "stock",
   // "unknown"; empty until first asked. Changing it needs a second press.

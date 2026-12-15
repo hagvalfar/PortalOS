@@ -151,6 +151,61 @@ setup_wifi() {
   echo "[PortalOS] Wi-Fi interface: $(ip -o link show wlan0 2>/dev/null || ifconfig wlan0 2>/dev/null | head -n 1 || echo unavailable)"
 }
 
+# Progress for the update screen (portal-xmb --ota-ui): "<percent>|<text>",
+# where "@key" is a translation key. Written via rename so the UI never reads
+# half a line.
+ota_progress() {
+  printf '%s|%s\n' "$1" "$2" > /tmp/portal_ota_progress.tmp && \
+    mv -f /tmp/portal_ota_progress.tmp /tmp/portal_ota_progress
+}
+
+# Shows the update screen while the package is extracted. The UI runs from
+# /tmp because the files on the card are replaced underneath it. The binary
+# comes from the package itself when possible, so even an update from a
+# version without the update screen shows one; the installed binary is only
+# used if it knows --ota-ui (an older one would open the full XMB instead).
+start_ota_ui() {
+  OTA_UI_PID=""
+  rm -rf /tmp/portal_ota_ui /tmp/portal_ota_progress /tmp/portal_ota_done
+  mkdir -p /tmp/portal_ota_ui/assets/fonts /tmp/portal_ota_ui/assets/lang
+  if gzip -dc "${OTA_PKG}" | tar -xf - -C /tmp/portal_ota_ui PortalOS/bin/portal-xmb 2>/dev/null && \
+     [ -f /tmp/portal_ota_ui/PortalOS/bin/portal-xmb ]; then
+    mv -f /tmp/portal_ota_ui/PortalOS/bin/portal-xmb /tmp/portal_ota_ui/portal-xmb
+  elif grep -q -- "--ota-ui" "${BIN}" 2>/dev/null; then
+    cp "${BIN}" /tmp/portal_ota_ui/portal-xmb
+  else
+    return 0
+  fi
+  chmod +x /tmp/portal_ota_ui/portal-xmb
+  cp "${ASSETS}/fonts/"PortalSans* /tmp/portal_ota_ui/assets/fonts/ 2>/dev/null || true
+  cp "${ASSETS}/lang/"*.lang /tmp/portal_ota_ui/assets/lang/ 2>/dev/null || true
+  ota_progress 3 "@ota.preparing"
+  (cd /tmp && HOME=/tmp/portal_ota_ui SDL_GAMECONTROLLERCONFIG_FILE="" \
+     LD_LIBRARY_PATH="${SYS_LD_PATH}" /tmp/portal_ota_ui/portal-xmb \
+     --data-root "${SDCARD}" --assets /tmp/portal_ota_ui/assets \
+     --fullscreen --ota-ui </dev/null >/tmp/portal_ota_ui.log 2>&1) &
+  OTA_UI_PID=$!
+}
+
+# Lets the update screen fill its bar and close (it needs about two
+# seconds); stops it after ten so a stuck UI cannot block the boot.
+stop_ota_ui() {
+  if [ -z "${OTA_UI_PID:-}" ]; then
+    rm -f /tmp/portal_ota_progress /tmp/portal_ota_done
+    return 0
+  fi
+  touch /tmp/portal_ota_done
+  i=0
+  while kill -0 "${OTA_UI_PID}" 2>/dev/null && [ "${i}" -lt 10 ]; do
+    sleep 1
+    i=$((i + 1))
+  done
+  kill -9 "${OTA_UI_PID}" 2>/dev/null || true
+  wait "${OTA_UI_PID}" 2>/dev/null || true
+  rm -rf /tmp/portal_ota_ui /tmp/portal_ota_progress /tmp/portal_ota_done
+  OTA_UI_PID=""
+}
+
 apply_pending_ota() {
   OTA_PKG="${PORTAL_DIR}/updates/pending_ota.tar.gz"
   if [ ! -f "${OTA_PKG}" ]; then
@@ -158,30 +213,59 @@ apply_pending_ota() {
   fi
   echo "[PortalOS] Applying staged OTA update: ${OTA_PKG}"
   echo "$(date '+%Y-%m-%d %H:%M:%S')  apply $(cat "${PORTAL_DIR}/updates/pending_version.txt" 2>/dev/null)" >> "${PORTAL_DIR}/ota.log"
+  start_ota_ui
   cp "${BIN}" "${BIN}.bak" 2>/dev/null || true
   cp "${PORTAL_DIR}/runportal.sh" "${PORTAL_DIR}/runportal.sh.bak" 2>/dev/null || true
   killall -9 portal-powerd 2>/dev/null || true
 
   # The stock busybox tar has no -z option: decompress with gzip and pipe.
-  if gzip -t "${OTA_PKG}" 2>>"${PORTAL_DIR}/ota.log" && \
-     gzip -dc "${OTA_PKG}" | tar -xf - -C "${SDCARD}" 2>>"${PORTAL_DIR}/ota.log"; then
+  # The file count drives the progress bar; listing also reads the whole
+  # archive, so a damaged package fails here before anything is replaced.
+  ota_ok=0
+  ota_progress 8 "@ota.preparing"
+  if gzip -t "${OTA_PKG}" 2>>"${PORTAL_DIR}/ota.log"; then
+    total="$(gzip -dc "${OTA_PKG}" | tar -tf - 2>>"${PORTAL_DIR}/ota.log" | wc -l)"
+    [ "${total:-0}" -gt 0 ] 2>/dev/null || total=1
+    ota_progress 15 "@ota.extract"
+    rm -f /tmp/portal_ota_rc
+    { gzip -dc "${OTA_PKG}" | tar -xvf - -C "${SDCARD}" 2>>"${PORTAL_DIR}/ota.log"
+      echo $? > /tmp/portal_ota_rc; } | {
+      n=0
+      while read -r _; do
+        n=$((n + 1))
+        [ $((n % 8)) -eq 0 ] && ota_progress $((15 + n * 80 / total)) "@ota.extract"
+      done
+    }
+    [ "$(cat /tmp/portal_ota_rc 2>/dev/null)" = "0" ] && ota_ok=1
+    rm -f /tmp/portal_ota_rc
+  fi
+
+  if [ "${ota_ok}" = 1 ]; then
+    ota_progress 97 "@ota.finish"
     chmod +x "${PORTAL_DIR}/bin/portal-xmb" "${PORTAL_DIR}/bin/portal-powerd" \
              "${PORTAL_DIR}/runportal.sh" "${PORTAL_DIR}/launch_ppsspp.sh" \
              "${PORTAL_DIR}/expand_sdcard.sh" "${PORTAL_DIR}/install_bootlogo.sh" \
-             "${SDCARD}/.tmp_update/updater" 2>/dev/null || true
+             "${PORTAL_DIR}/app_runner.sh" "${SDCARD}/.tmp_update/updater" 2>/dev/null || true
     rm -f "${OTA_PKG}" "${PORTAL_DIR}/updates/pending_version.txt" \
           "${BIN}.bak" "${PORTAL_DIR}/runportal.sh.bak"
     sync
+    ota_progress 100 "@ota.complete"
+    stop_ota_ui
     echo "[PortalOS] OTA update applied cleanly — restarting PortalOS!"
     echo "$(date '+%Y-%m-%d %H:%M:%S')    applied, restarting" >> "${PORTAL_DIR}/ota.log"
     exec sh "${PORTAL_DIR}/runportal.sh"
   else
     echo "[PortalOS] OTA extraction failed — rolling back previous binaries"
     echo "$(date '+%Y-%m-%d %H:%M:%S')    extraction failed, rolled back" >> "${PORTAL_DIR}/ota.log"
+    ota_progress 100 "@ota.failed"
     [ -f "${BIN}.bak" ] && mv -f "${BIN}.bak" "${BIN}"
     [ -f "${PORTAL_DIR}/runportal.sh.bak" ] && mv -f "${PORTAL_DIR}/runportal.sh.bak" "${PORTAL_DIR}/runportal.sh"
     rm -f "${OTA_PKG}"
     sync
+    [ -n "${OTA_UI_PID:-}" ] && sleep 2
+    stop_ota_ui
+    # portal-powerd was stopped above; the XMB needs it for power and volume.
+    start_system_daemons
     return 1
   fi
 }
