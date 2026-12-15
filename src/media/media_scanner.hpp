@@ -18,9 +18,15 @@ struct MediaEntry {
   std::string display_name;
   std::string extension;
   std::string cover_path;
-  uint64_t size_bytes = 0;
+  // Filled on first use (media_size()): stat() of every file during the
+  // scan costs a directory search each on FAT/exFAT, quadratic in folders
+  // with thousands of files.
+  mutable uint64_t size_bytes = 0;
+  mutable bool size_known = false;
   MediaKind kind = MediaKind::Photo;
 };
+
+uint64_t media_size(const MediaEntry& m);
 
 std::vector<MediaEntry> scan_media_dir(const std::string& data_root, MediaKind kind);
 

@@ -394,6 +394,7 @@ class XmbApp {
   // UI thread.
   struct LibraryScan {
     std::vector<MediaEntry> photos, music, videos;
+    long long music_ms = 0;
     std::vector<InstalledApp> apps;
     std::set<std::string> autostart;
     std::map<std::string, bool> running;

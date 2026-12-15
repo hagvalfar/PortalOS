@@ -1,5 +1,10 @@
 # PortalOS Patch Notes
 
+## v0.45.3 (Music Scan)
+
+- **Large music folders scan much faster.** The size of each song is no longer read during the scan, only when the song is shown. On FAT/exFAT every size lookup searches the whole folder, which made folders with thousands of files slow (a test device spent 4.8 s on 2,788 songs in one folder).
+- `boot.log` shows the music scan time separately.
+
 ## v0.45.2 (Boot Tuning)
 
 - **Up to 4 s faster to the menu:** Wi-Fi is brought up alongside the XMB instead of before it (the driver and `wpa_supplicant` took 3.7 s on a test device). The connection comes up a moment after the menu, as before.

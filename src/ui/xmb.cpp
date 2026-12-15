@@ -471,7 +471,10 @@ void XmbApp::start_background_scraper() {
 XmbApp::LibraryScan XmbApp::scan_library(const std::string& data_root) {
   LibraryScan scan;  // games: see reload_libraries()
   scan.photos = scan_media_dir(data_root, MediaKind::Photo);
+  const auto music_start = std::chrono::steady_clock::now();
   scan.music = scan_media_dir(data_root, MediaKind::Music);
+  scan.music_ms = static_cast<long long>(std::chrono::duration_cast<std::chrono::milliseconds>(
+                                             std::chrono::steady_clock::now() - music_start).count());
   scan.videos = scan_media_dir(data_root, MediaKind::Video);
   scan.apps = discover_installed_apps(data_root);
   scan.autostart = load_autostart(data_root);
@@ -510,9 +513,10 @@ void XmbApp::reload_libraries() {
     library_result_ = scan_library(root);
     char msg[200];
     std::snprintf(msg, sizeof(msg),
-                  "library scanned: %zu games in %lld ms, %zu songs, %zu photos, %zu videos (media + apps %lld ms) "
+                  "library scanned: %zu games in %lld ms, %zu songs in %lld ms, %zu photos, %zu videos (media + apps %lld ms) "
                   "(total %lld ms)",
-                  n_games, games_ms, library_result_.music.size(), library_result_.photos.size(),
+                  n_games, games_ms, library_result_.music.size(), library_result_.music_ms,
+                  library_result_.photos.size(),
                   library_result_.videos.size(), ms_since(media_start), ms_since(started));
     boot_mark(root, msg);
     library_done_.store(true);
@@ -1118,13 +1122,13 @@ std::string XmbApp::item_sublabel(XmbCategory cat, int idx) const {
     case XmbCategory::Settings: return tr(cfg_.language, kSettingsEntries[idx].sub_key);
     case XmbCategory::Photo:
       return photos_.empty() ? tr(cfg_.language, "empty.photo_sub")
-                             : format_size_mb(photos_[idx].size_bytes);
+                             : format_size_mb(media_size(photos_[idx]));
     case XmbCategory::Music:
       return music_.empty() ? tr(cfg_.language, "empty.music_sub")
-                            : format_size_mb(music_[idx].size_bytes);
+                            : format_size_mb(media_size(music_[idx]));
     case XmbCategory::Video:
       return videos_.empty() ? tr(cfg_.language, "empty.video_sub")
-                             : format_size_mb(videos_[idx].size_bytes);
+                             : format_size_mb(media_size(videos_[idx]));
     case XmbCategory::Game: {
       if (games_.empty()) return tr(cfg_.language, "empty.game_sub");
       return games_[idx].format + "  •  " +

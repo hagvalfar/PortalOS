@@ -179,6 +179,16 @@ std::string extract_mp3_apic(const std::filesystem::path& mp3_path,
 
 }  // namespace
 
+uint64_t media_size(const MediaEntry& m) {
+  if (!m.size_known) {
+    std::error_code ec;
+    const auto sz = std::filesystem::file_size(m.path, ec);
+    m.size_bytes = ec ? 0 : static_cast<uint64_t>(sz);
+    m.size_known = true;
+  }
+  return m.size_bytes;
+}
+
 std::vector<MediaEntry> scan_media_dir(const std::string& data_root, MediaKind kind) {
   namespace fs = std::filesystem;
   std::vector<MediaEntry> items;
@@ -203,7 +213,6 @@ std::vector<MediaEntry> scan_media_dir(const std::string& data_root, MediaKind k
     m.filename = entry.path().filename().string();
     m.display_name = entry.path().stem().string();
     m.extension = ext;
-    m.size_bytes = entry.file_size(ec);
     m.kind = kind;
 
     if (kind == MediaKind::Photo) {
