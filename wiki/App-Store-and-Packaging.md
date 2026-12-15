@@ -59,6 +59,7 @@ my-app/
 
 - Every script gets `PORTAL_APP_DIR`, `PORTAL_DATA_DIR`, `PORTAL_LOG_FILE`, `PORTAL_LANG` and more; output goes to the app's log.
 - Test on the device by copying the folder to `PortalOS/apps/my-app/` and opening *My Apps*.
-- Publish: zip it (`cd my-app && zip -r ../my-app-1.0.0.zip .`), attach it to a GitHub release of your repository, and add it to the catalog repository with a pull request (`download.url` + `download.sha256`).
+- Tools and templates: [hagvalfar/PortalOS-Apps](https://github.com/hagvalfar/PortalOS-Apps) (`tools/portalapp.py init / validate / pack`).
+- Publish: attach the zip to a GitHub release of your repository and add `apps/<id>/app.json` to the catalog repository with a pull request; CI verifies the package.
 
 A custom catalog can be set with `app_store_url` in `PortalOS/portal.conf`.

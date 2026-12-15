@@ -176,15 +176,15 @@ Provide a way to quit with the gamepad (for example *MENU* or *START + SELECT*).
 
 **On a PC:** `scripts/build-pc.sh` runs the XMB with `portal_data/` as the SD card. Copy your app to `portal_data/PortalOS/apps/<id>/`. Apps started from *My Apps* run through the same runner (as a desktop program, so x86 builds only).
 
-**Check the package:** install the zip once through the code path the store uses. The core tests (`tests/test_core.cpp`) show how; a command-line validator will come with the catalog repository.
+**Check the package:** `tools/portalapp.py` in the [catalog repository](https://github.com/hagvalfar/PortalOS-Apps) applies the same rules as the device (`validate <dir|zip>`), creates a new app from a template (`init`) and packs it (`pack`).
 
 ---
 
 ## 8. Publishing
 
-1. Build the zip and compute its checksum: `sha256sum my-app-1.0.0.zip`.
+1. Build the zip and the catalog entry: `python3 tools/portalapp.py pack my-app --url <release URL> --entry apps/my-app/app.json` (in the catalog repository), or zip it yourself and run `sha256sum my-app-1.0.0.zip`.
 2. Attach the zip (and, optionally, `icon.png`) to a release in **your own** GitHub repository.
-3. Add your app to the catalog repository ([`hagvalfar/PortalOS-Apps`](https://github.com/hagvalfar/PortalOS-Apps), coming soon) with a pull request: a folder `apps/<id>/` with your `app.json` extended by the download information below. CI checks the manifest, downloads the zip, verifies the checksum and that `id` and `version` match the package.
+3. Add your app to the catalog repository [`hagvalfar/PortalOS-Apps`](https://github.com/hagvalfar/PortalOS-Apps) with a pull request: a folder `apps/<id>/` with your `app.json` extended by the download information below. CI checks the manifest, downloads the zip, verifies the checksum and that `id` and `version` match the package.
 4. For an update, publish a new release and change `version` and `download` in the same file.
 
 ### Catalog entry

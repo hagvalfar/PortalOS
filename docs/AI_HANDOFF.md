@@ -46,7 +46,7 @@ These were found by reading the stock rootfs and binaries. Check any new idea ag
 
 ## App Store v2 (branch `feature/app-store-v2`, not released)
 
-Why: the old store installed NextUI `.pak` bundles into `/Apps/` and started them with `system()` while `portal-xmb` kept the display, so SDL apps showed a black screen. Most paks also need NextUI's `libmsettings`/`libsamplerate` (missing on stock) and NextUI env vars. The user decided: own format, own catalog repo (`hagvalfar/PortalOS-Apps`, not created yet), developers host packages in their own GitHub releases, installed apps live in *Store → My Apps* (own screen, not in the Game column).
+Why: the old store installed NextUI `.pak` bundles into `/Apps/` and started them with `system()` while `portal-xmb` kept the display, so SDL apps showed a black screen. Most paks also need NextUI's `libmsettings`/`libsamplerate` (missing on stock) and NextUI env vars. The user decided: own format, own catalog repo (`hagvalfar/PortalOS-Apps`, public; local clone `~/Documents/PortalOS-Apps`: `apps/<id>/app.json` entries, `tools/portalapp.py`, CI that verifies packages on PRs and rebuilds `catalog.json` on main), developers host packages in their own GitHub releases, installed apps live in *Store → My Apps* (own screen, not in the Game column).
 
 | Part | Files |
 |---|---|
@@ -62,7 +62,8 @@ Why: the old store installed NextUI `.pak` bundles into `/Apps/` and started the
 - Install: zip listing checked for unsafe paths, unzip to `apps/.staging-<id>`, validate, swap via `.old-<id>`. Downloads need `sha256` in the catalog.
 - PC preview aid: `PORTAL_PREVIEW_SCREEN=appstore|myapps|myapps-menu|store` and `PORTAL_SCREENSHOT=<file.ppm>` (`src/main.cpp`, PC build only).
 - New strings exist in EN/DE (`i18n.cpp`, `en.lang`, `de.lang`); the other six languages only got `store.apps*`, `store.myapps*`, `setup.step6` and fall back to English otherwise.
-- **Next steps:** create the catalog repo (CI validation, catalog build, `portalapp` CLI), then repackage the 14 apps (services first: ftp, filebrowser, dufs, dropbear, syncthing; then Audiobookshelf and Grout, which only need stock SDL2 libs). Check each upstream license before redistributing.
+- **Next steps:** repackage the 14 apps (recipes in the catalog repo's `packaging/`) (services first: ftp, filebrowser, dufs, dropbear, syncthing; then Audiobookshelf and Grout, which only need stock SDL2 libs). Check each upstream license before redistributing.
+- **Release:** templates use `"min_portalos": "0.45"`, so the version bump for this work should be 0.45.
 - **Not tested on device yet:** everything in this section.
 
 ## Conventions

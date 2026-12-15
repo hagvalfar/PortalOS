@@ -12,8 +12,7 @@
 - The apps of the old store are listed as *Coming soon* until their repackaged versions are published. Apps installed by the old store stay in *My Apps* as *Old version*, with an option to remove them.
 - The setup wizard offers the catalog's featured apps and installs them in the background.
 
-### Known issues
-- The online catalog (`hagvalfar/PortalOS-Apps`) does not exist yet; the store shows the bundled list.
+- The online catalog lives in [hagvalfar/PortalOS-Apps](https://github.com/hagvalfar/PortalOS-Apps); developers add their apps there with a pull request.
 
 ## v0.44.1 (OTA Hotfix — Category Icon Texture Eviction Fix)
 
