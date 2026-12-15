@@ -32,7 +32,48 @@ bool parse_bool(const std::string& v, bool fallback) {
 }  // namespace
 
 const char* to_string(Language lang) {
-  return (lang == Language::German) ? "German" : "English";
+  switch (lang) {
+    case Language::English: return "English";
+    case Language::German: return "German";
+    case Language::Spanish: return "Spanish";
+    case Language::French: return "French";
+    case Language::Italian: return "Italian";
+    case Language::Portuguese: return "Portuguese";
+    case Language::Polish: return "Polish";
+    case Language::Japanese: return "Japanese";
+    case Language::Count: break;
+  }
+  return "English";
+}
+
+const char* language_code(Language lang) {
+  switch (lang) {
+    case Language::English: return "en";
+    case Language::German: return "de";
+    case Language::Spanish: return "es";
+    case Language::French: return "fr";
+    case Language::Italian: return "it";
+    case Language::Portuguese: return "pt";
+    case Language::Polish: return "pl";
+    case Language::Japanese: return "ja";
+    case Language::Count: break;
+  }
+  return "en";
+}
+
+const char* language_native_name(Language lang) {
+  switch (lang) {
+    case Language::English: return "English";
+    case Language::German: return "Deutsch";
+    case Language::Spanish: return "Español";
+    case Language::French: return "Français";
+    case Language::Italian: return "Italiano";
+    case Language::Portuguese: return "Português";
+    case Language::Polish: return "Polski";
+    case Language::Japanese: return "日本語";
+    case Language::Count: break;
+  }
+  return "English";
 }
 
 const char* to_string(CpuProfile profile) {
@@ -98,6 +139,14 @@ const char* to_string(FnAction action) {
 Language language_from_string(const std::string& s) {
   const std::string l = lower_copy(trim(s));
   if (l == "german" || l == "de" || l == "deutsch") return Language::German;
+  if (l == "spanish" || l == "es" || l == "español" || l == "espanol") return Language::Spanish;
+  if (l == "french" || l == "fr" || l == "français" || l == "francais") return Language::French;
+  if (l == "italian" || l == "it" || l == "italiano") return Language::Italian;
+  if (l == "portuguese" || l == "pt" || l == "português" || l == "portugues") {
+    return Language::Portuguese;
+  }
+  if (l == "polish" || l == "pl" || l == "polski") return Language::Polish;
+  if (l == "japanese" || l == "ja" || l == "jp" || l == "日本語") return Language::Japanese;
   return Language::English;
 }
 

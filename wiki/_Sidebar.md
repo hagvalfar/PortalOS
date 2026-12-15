@@ -13,4 +13,4 @@
 ---
 
 - [GitHub Repository](https://github.com/hagvalfar/PortalOS)
-- [Latest Releases (`v0.43`)](https://github.com/hagvalfar/PortalOS/releases)
+- [Latest Releases (`v0.44`)](https://github.com/hagvalfar/PortalOS/releases)

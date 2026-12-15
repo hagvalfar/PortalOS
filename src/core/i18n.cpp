@@ -1,7 +1,11 @@
 #include "core/i18n.hpp"
 
+#include <array>
 #include <cstring>
+#include <fstream>
+#include <string>
 #include <string_view>
+#include <unordered_map>
 
 namespace portal {
 namespace {
@@ -345,10 +349,44 @@ constexpr Entry kStrings[] = {
     {"toast.no_ppsspp", "PPSSPP not found on PC", "Kein PPSSPP auf PC gefunden"},
 };
 
+constexpr int kLangCount = static_cast<int>(Language::Count);
+std::array<std::unordered_map<std::string, std::string>, kLangCount> g_tables;
+
+void load_lang_file(int idx, const std::string& path) {
+  std::ifstream in(path);
+  if (!in.is_open()) return;
+  std::string line;
+  while (std::getline(in, line)) {
+    if (!line.empty() && line.back() == '\r') line.pop_back();
+    if (line.empty() || line[0] == '#') continue;
+    const auto eq = line.find('=');
+    if (eq == std::string::npos || eq == 0) continue;
+    std::string k = line.substr(0, eq);
+    std::string v = line.substr(eq + 1);
+    g_tables[idx][std::move(k)] = std::move(v);
+  }
+}
+
 }  // namespace
+
+void init_i18n(const std::string& assets_root) {
+  for (int i = 0; i < kLangCount; ++i) {
+    g_tables[i].clear();
+    const std::string code = language_code(static_cast<Language>(i));
+    load_lang_file(i, assets_root + "/lang/" + code + ".lang");
+  }
+}
 
 const char* tr(Language lang, const char* key) {
   if (!key) return "";
+  const int idx = static_cast<int>(lang);
+  if (idx >= 0 && idx < kLangCount) {
+    const auto& tbl = g_tables[idx];
+    const auto it = tbl.find(key);
+    if (it != tbl.end() && !it->second.empty()) {
+      return it->second.c_str();
+    }
+  }
   for (const auto& e : kStrings) {
     if (std::strcmp(e.key, key) == 0) {
       return (lang == Language::German) ? e.de : e.en;

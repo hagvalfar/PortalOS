@@ -273,6 +273,7 @@ void XmbApp::start_storage_scan() {
 }
 
 void XmbApp::init() {
+  init_i18n(cfg_.assets_root);
   if (resize_ui_mode_) {
     installed_themes_ = discover_installed_themes(cfg_.data_root, cfg_.assets_root);
     apply_active_theme();
@@ -340,7 +341,7 @@ void XmbApp::init() {
 
 void XmbApp::init_setup_wizard() {
   setup_step_ = 0;
-  setup_cursor_ = (cfg_.language == Language::German) ? 1 : 0;
+  setup_cursor_ = static_cast<int>(cfg_.language);
   std::time_t now = std::time(nullptr);
   std::tm tm_now{};
   localtime_r(&now, &tm_now);
@@ -973,10 +974,15 @@ XmbUpdateResult XmbApp::update(float dt, const InputState& input) {
     }
 
     if (setup_step_ == 0) {
-      if (input.is_pressed(Action::Up) || input.is_pressed(Action::Down) ||
-          input.is_pressed(Action::Left) || input.is_pressed(Action::Right)) {
-        setup_cursor_ = 1 - setup_cursor_;
-        cfg_.language = (setup_cursor_ == 1) ? Language::German : Language::English;
+      const int n_langs = static_cast<int>(Language::Count);
+      if (input.is_pressed(Action::Up) || input.is_pressed(Action::Left)) {
+        setup_cursor_ = (setup_cursor_ - 1 + n_langs) % n_langs;
+        cfg_.language = static_cast<Language>(setup_cursor_);
+        play_sfx(sfx_scroll_);
+      }
+      if (input.is_pressed(Action::Down) || input.is_pressed(Action::Right)) {
+        setup_cursor_ = (setup_cursor_ + 1) % n_langs;
+        cfg_.language = static_cast<Language>(setup_cursor_);
         play_sfx(sfx_scroll_);
       }
       if (input.is_pressed(Action::Confirm)) {
@@ -2016,10 +2022,12 @@ std::vector<SettingRow> XmbApp::build_settings_rows(SettingsEntry page) {
       break;
 
     case SettingsEntry::System:
-      rows.push_back({t("set.lang"), cfg_.language == Language::German ? "Deutsch" : "English",
-                      [this](int) {
-                        cfg_.language =
-                            (cfg_.language == Language::German) ? Language::English : Language::German;
+      rows.push_back({t("set.lang"), language_native_name(cfg_.language),
+                      [this](int dir) {
+                        const int n = static_cast<int>(Language::Count);
+                        const int step = (dir < 0) ? -1 : 1;
+                        cfg_.language = static_cast<Language>(
+                            (static_cast<int>(cfg_.language) + step + n) % n);
                         config_dirty_ = true;
                         save_config_if_dirty();
                       },
@@ -2376,14 +2384,23 @@ void XmbApp::render_active_screen(Renderer& r) {
                 {0.80f, 0.80f, 0.80f, 0.95f});
 
     if (setup_step_ == 0) {
-      const char* langs[2] = {"English (Default)", "Deutsch"};
-      for (int i = 0; i < 2; ++i) {
-        const float ry = 220.0f + i * 68.0f;
+      const int n_langs = static_cast<int>(Language::Count);
+      constexpr int kVis = 5;
+      const int max_start = std::max(0, n_langs - kVis);
+      const int start = std::clamp(setup_cursor_ - kVis / 2, 0, max_start);
+      const int end = std::min(n_langs, start + kVis);
+      r.draw_text(std::to_string(setup_cursor_ + 1) + " / " + std::to_string(n_langs),
+                  1120.0f, 134.0f, 17, {0.72f, 0.78f, 0.86f, 0.90f}, false, true);
+      for (int i = start; i < end; ++i) {
+        const float ry = 200.0f + (i - start) * 66.0f;
         const bool sel = (i == setup_cursor_);
         if (sel) {
           r.draw_rounded_rect(160.0f, ry - 10.0f, 960.0f, 54.0f, style::kRadius, style::kFocus);
         }
-        r.draw_text(langs[i], 190.0f, ry + 4.0f, 22,
+        const auto l = static_cast<Language>(i);
+        std::string label = language_native_name(l);
+        if (l == Language::English) label += " (Default)";
+        r.draw_text(label, 190.0f, ry + 4.0f, 22,
                     sel ? Color4{1.0f, 1.0f, 1.0f, 1.0f} : Color4{1.0f, 1.0f, 1.0f, 0.90f});
       }
     } else if (setup_step_ == 1) {

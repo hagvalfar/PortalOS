@@ -263,6 +263,21 @@ void test_storage_breakdown(const fs::path& tmp) {
   assert(freed > 0);
 }
 
+void test_i18n_languages() {
+  portal::init_i18n(SOURCE_DIR_ASSETS);
+  assert(std::string(portal::tr(portal::Language::English, "cat.settings")) == "Settings");
+  assert(std::string(portal::tr(portal::Language::German, "cat.settings")) == "Einstellungen");
+  assert(std::string(portal::tr(portal::Language::Spanish, "cat.settings")) == "Ajustes");
+  assert(std::string(portal::tr(portal::Language::French, "cat.settings")) == "Paramètres");
+  assert(std::string(portal::tr(portal::Language::Italian, "cat.settings")) == "Impostazioni");
+  assert(std::string(portal::tr(portal::Language::Portuguese, "cat.settings")) == "Configurações");
+  assert(std::string(portal::tr(portal::Language::Polish, "cat.settings")) == "Ustawienia");
+  assert(std::string(portal::tr(portal::Language::Japanese, "cat.settings")) == "設定");
+  assert(portal::language_from_string("fr") == portal::Language::French);
+  assert(portal::language_from_string("ja") == portal::Language::Japanese);
+  assert(portal::language_from_string("Polski") == portal::Language::Polish);
+}
+
 }  // namespace
 
 int main() {
@@ -276,6 +291,7 @@ int main() {
   test_media_and_themes(tmp);
   test_ota_helpers();
   test_storage_breakdown(tmp);
+  test_i18n_languages();
 
   fs::remove_all(tmp, ec);
   std::cout << "[PortalOS] All core tests passed!\n";

@@ -7,6 +7,13 @@ namespace portal {
 enum class Language {
   English = 0,
   German = 1,
+  Spanish = 2,
+  French = 3,
+  Italian = 4,
+  Portuguese = 5,
+  Polish = 6,
+  Japanese = 7,
+  Count = 8,
 };
 
 enum class CpuProfile {
@@ -92,6 +99,8 @@ struct PortalConfig {
 };
 
 const char* to_string(Language lang);
+const char* language_code(Language lang);
+const char* language_native_name(Language lang);
 const char* to_string(CpuProfile profile);
 const char* to_string(FanMode mode);
 const char* to_string(PpssppBackend backend);

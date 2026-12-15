@@ -1,5 +1,13 @@
 # PortalOS Patch Notes
 
+## v0.44 (8 Languages, File-Based Translations + Full Images & OTA)
+
+### Multi-Language Support (8 Languages)
+- **File-based translations (`assets/lang/<code>.lang`):** UI translations now live in simple UTF-8 `key=value` files so new languages can be added or edited without touching C++ (with built-in English fallback for missing keys).
+- **6 new languages added** alongside **English** and **Deutsch**: **Español**, **Français**, **Italiano**, **Português**, **Polski**, and **日本語** (Japanese, rendered natively by the bundled `M PLUS 1p` font).
+- **Scrolling language picker** in Step 1 of the Setup Wizard (with live preview and position counter) and left/right/A cycling under *Settings → System → Language*.
+- **PPSSPP language sync:** `launch_ppsspp.sh` now maps all 8 PortalOS languages directly into `ppsspp.ini` (both UI locale and PSP system language).
+
 ## v0.43.2 (OTA fix — install once by hand)
 
 > **Devices on v0.42 to v0.43 cannot install this version over the air** (see below). Install it once by hand, then later updates work over the air again:

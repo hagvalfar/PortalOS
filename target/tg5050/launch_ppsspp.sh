@@ -78,13 +78,18 @@ if [ -f "${PPSSPP_INI}" ]; then
     sed -i 's/^GraphicsBackend = .*/GraphicsBackend = 3 (VULKAN)/' "${PPSSPP_INI}"
   fi
   sed -i "s/^InternalResolution = .*/InternalResolution = ${RES}/" "${PPSSPP_INI}"
-  if [ "${PORTAL_LANG}" = "German" ]; then
-    sed -i 's/^Language = [a-z][a-z]_[A-Z][A-Z].*/Language = de_DE/' "${PPSSPP_INI}"
-    sed -i 's/^Language = [0-9][0-9]*/Language = 4/' "${PPSSPP_INI}"
-  else
-    sed -i 's/^Language = [a-z][a-z]_[A-Z][A-Z].*/Language = en_US/' "${PPSSPP_INI}"
-    sed -i 's/^Language = [0-9][0-9]*/Language = 1/' "${PPSSPP_INI}"
-  fi
+  case "${PORTAL_LANG}" in
+    German)     PPSSPP_LOCALE="de_DE"; PPSSPP_SYSLANG="4" ;;
+    Spanish)    PPSSPP_LOCALE="es_ES"; PPSSPP_SYSLANG="3" ;;
+    French)     PPSSPP_LOCALE="fr_FR"; PPSSPP_SYSLANG="2" ;;
+    Italian)    PPSSPP_LOCALE="it_IT"; PPSSPP_SYSLANG="5" ;;
+    Portuguese) PPSSPP_LOCALE="pt_BR"; PPSSPP_SYSLANG="7" ;;
+    Polish)     PPSSPP_LOCALE="pl_PL"; PPSSPP_SYSLANG="1" ;;
+    Japanese)   PPSSPP_LOCALE="ja_JP"; PPSSPP_SYSLANG="0" ;;
+    *)          PPSSPP_LOCALE="en_US"; PPSSPP_SYSLANG="1" ;;
+  esac
+  sed -i "s/^Language = [a-z][a-z]_[A-Z][A-Z].*/Language = ${PPSSPP_LOCALE}/" "${PPSSPP_INI}"
+  sed -i "s/^Language = [0-9][0-9]*/Language = ${PPSSPP_SYSLANG}/" "${PPSSPP_INI}"
 fi
 
 CONTROLS_INI="${SDCARD}/.config/ppsspp/PSP/SYSTEM/controls.ini"
