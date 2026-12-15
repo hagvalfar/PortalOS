@@ -19,7 +19,7 @@ Community feedback, bug reports, translations and pull requests are always welco
 
 ---
 
-## Done (`v0.2.1` → `v0.43`)
+## Done (`v0.2.1` → `v0.45.7`)
 
 Tested on a real Trimui Smart Pro S unless noted otherwise.
 
@@ -35,6 +35,10 @@ Tested on a real Trimui Smart Pro S unless noted otherwise.
 - ✅ **Restyled XMB**, M PLUS 1p font, VSH menu, 12 PSP monthly themes in the Theme Store.
 - ✅ **New logo, five selectable bootscreens, PortalOS power-on logo** (replaces the TRIMUI logo, reversible).
 - ✅ **Project website and screenshots.**
+- ✅ **Translations in per-language files** (`v0.44`): 8 languages, translatable without touching C++.
+- ✅ **App Store with its own package format** (`v0.45`): catalog repository, fullscreen apps and background services, updates, autostart, per-app logs. 14 apps, among them RetroArch, PortMaster, Moonlight, PICO-8, Syncthing and file servers.
+- ✅ **Fast boot with large libraries** (`v0.45.1`–`v0.45.3`): first frame under 1 s, background library scan, boot log, crash restart, power-cut-safe settings.
+- ✅ **PortMaster and ports** (`v0.45.5`–`v0.45.7`): installed ports start from *Game*, MENU ends them, PortMaster in a PortalOS theme.
 
 **Known issue:** switching audio between speaker and headphones does not work yet.
 
@@ -58,7 +62,6 @@ Tested on a real Trimui Smart Pro S unless noted otherwise.
 - **Auto-sleep timer:** screen dim, idle standby and optional power-off under *Settings → Power*.
 - **Brightness hotkeys** (`START + Vol+/Vol−`) with a PortalOS bar, also in games.
 - **`.cso` metadata:** title and icon read straight from compressed games.
-- **Translations moved into per-language files** (for example JSON), as preparation for more languages.
 
 ### `v0.6` — Trimui Smart Pro (`TG5040`) port
 - **Separate device layer:** move the device-specific parts (audio mixer values, power key, OSD service, boot partition, paths) out of the shared code, so both models use the same UI.

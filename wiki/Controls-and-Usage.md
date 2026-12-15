@@ -18,6 +18,8 @@ PortalOS is designed around the physical Nintendo-style diamond layout of the **
 | **START** | Quick Launch / Play-Pause | PSP Start |
 | **MENU** | Open **VSH Menu** from any screen | Open PPSSPP Pause / Settings Menu |
 | **HOME** | Return to Home Screen (`OK` / `Cancel` popup) | Open PPSSPP Pause / Exit Menu (`--pause-menu-exit`) |
+
+**Ports (PortMaster):** **MENU** ends a running port and returns to PortalOS. Most ports also quit with **SELECT + START**; the other buttons depend on the port.
 | **FN Switch** | Configurable quick action (Mute, Performance, RGB Off, etc.) | Configurable quick action |
 | **Power (Short Press)** | **Standby / Suspend** (blanks screen, turns off RGB rings and Wi-Fi, suspends SoC; press again to wake) | **Standby / Suspend** |
 | **Power (Hold ≥ 2.5s)** | **Clean Shutdown** | **Clean Shutdown** |
@@ -42,7 +44,7 @@ PortalOS uses a streamlined 6-category PSP XMB layout with zero legacy PSN/UMD c
 2. **Photo** — Browse `/Pictures/` with thumbnails, fullscreen viewer with zoom/pan, and press **`X`** to **Set as Wallpaper**.
 3. **Music** — Browse `/Music/` with folder/ID3 `APIC` album art, live spectrum visualizer, and background playback while navigating the XMB.
 4. **Video** — Fullscreen hardware-accelerated video playback via `mpv` from `/Videos/`.
-5. **Game** — Your PSP library (`/ISO` and `/PSP/GAME`).
+5. **Game** — Your PSP library (`/ISO` and `/PSP/GAME`), followed by installed PortMaster ports (`/Data/ports`).
 6. **Store** — Built-in **Theme Store** (including 12 themes in the original PSP monthly colors), **App Store** (online catalog, `X` refreshes), **My Apps** (installed apps and services, Input Tester, Button Remapper; `X` opens the options of an app), and **Bootscreens** to choose the screen shown during the coldboot (*Emblem*, *Silhouette*, *Glass*, *Wave*, *Classic*).
 
 | | |

@@ -36,4 +36,5 @@ PortalOS scans `/ISO/` and `/Roms/PSP/` **recursively** (subfolders are supporte
 | Category | SD Card Folder | Supported Formats | Details |
 |---|---|---|---|
 | **Themes** | `/Themes/` | `.ptheme` (ZIP) or `/Themes/<id>/theme.json` | See [Theme Creation Guide](Theme-Creation-Guide) |
+| **Ports** | `/Data/ports/` | `<name>.sh` + folder, installed by **PortMaster** | Listed in *Game* after the PSP games, with name and picture from the port's `gameinfo.xml` |
 | **Apps** | `/Apps/` | `.zip` or NextUI `.pak.zip` (`<AppId>/launch.sh` or `PortMaster.sh`) | See [App Store & App Packaging](App-Store-and-Packaging) |
