@@ -118,6 +118,7 @@ class Renderer {
   static constexpr std::size_t kImageCacheLimit = 96;
 
   TTF_Font* font_for_size(int size_px) const;
+  GLuint load_texture_uncached(const std::string& path, int* out_w = nullptr, int* out_h = nullptr);
   GLuint compile_shader(GLenum type, const char* src);
   GLuint link_program(const char* vs_src, const char* fs_src);
   void draw_quad_internal(GLuint prog, float x, float y, float w, float h, Color4 color, GLuint tex);

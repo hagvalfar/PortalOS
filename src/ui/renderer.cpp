@@ -406,7 +406,10 @@ bool Renderer::init(const std::string& assets_root) {
       "cat_store.png",
   }};
   for (std::size_t i = 0; i < icon_names.size(); ++i) {
-    cat_icons_[i] = load_image_texture(assets_root + "/icons/" + icon_names[i]);
+    // Load category icons outside image_cache_ so cache eviction (when scrolling
+    // through >96 game covers/PIC1s) never deletes them and leaves cat_icons_
+    // pointing at recycled GL texture IDs.
+    cat_icons_[i] = load_texture_uncached(assets_root + "/icons/" + icon_names[i]);
   }
 
   glEnable(GL_BLEND);
@@ -425,6 +428,9 @@ void Renderer::shutdown() {
     if (tex) glDeleteTextures(1, &tex);
   }
   image_cache_.clear();
+  for (GLuint tex : cat_icons_) {
+    if (tex) glDeleteTextures(1, &tex);
+  }
   cat_icons_.fill(0);
 
   if (quad_vbo_) { glDeleteBuffers(1, &quad_vbo_); quad_vbo_ = 0; }
@@ -688,14 +694,8 @@ void Renderer::draw_category_icon(CategoryIcon icon, float cx, float cy, float s
                             size * 0.18f, 2.5f, color);
 }
 
-GLuint Renderer::load_image_texture(const std::string& path, int* out_w, int* out_h) {
+GLuint Renderer::load_texture_uncached(const std::string& path, int* out_w, int* out_h) {
   if (path.empty() || !std::filesystem::exists(path)) return 0;
-  auto it = image_cache_.find(path);
-  if (it != image_cache_.end()) {
-    if (out_w) *out_w = it->second.w;
-    if (out_h) *out_h = it->second.h;
-    return it->second.tex;
-  }
 
   SDL_Surface* surf = nullptr;
 #ifdef PORTAL_HAS_SDL_IMAGE
@@ -731,7 +731,23 @@ GLuint Renderer::load_image_texture(const std::string& path, int* out_w, int* ou
     glGenerateMipmap(GL_TEXTURE_2D);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR);
   }
+  return tex;
+}
 
+GLuint Renderer::load_image_texture(const std::string& path, int* out_w, int* out_h) {
+  if (path.empty() || !std::filesystem::exists(path)) return 0;
+  auto it = image_cache_.find(path);
+  if (it != image_cache_.end()) {
+    if (out_w) *out_w = it->second.w;
+    if (out_h) *out_h = it->second.h;
+    return it->second.tex;
+  }
+
+  int img_w = 0, img_h = 0;
+  const GLuint tex = load_texture_uncached(path, &img_w, &img_h);
+  if (!tex) return 0;
+  if (out_w) *out_w = img_w;
+  if (out_h) *out_h = img_h;
   image_cache_[path] = CachedImage{tex, img_w, img_h};
   return tex;
 }

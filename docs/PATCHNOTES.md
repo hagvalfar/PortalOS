@@ -1,5 +1,10 @@
 # PortalOS Patch Notes
 
+## v0.44.1 (OTA Hotfix — Category Icon Texture Eviction Fix)
+
+### Bug Fixes
+- **Fixed corrupted/garbled XMB category icons with large game libraries (>96 images):** The 6 XMB category icons (`Settings`, `Photo`, `Music`, `Video`, `Game`, `Store`) were previously stored inside the bounded `image_cache_` (`kImageCacheLimit = 96`). Scrolling through large PSP libraries triggered cache eviction and deleted those OpenGL textures while `cat_icons_` kept dangling texture IDs that OpenGL immediately reused for newly rendered text or game covers. Category icons are now loaded outside `image_cache_` via `load_texture_uncached()` and cleanly freed on shutdown.
+
 ## v0.44 (8 Languages, File-Based Translations + Full Images & OTA)
 
 ### Multi-Language Support (8 Languages)
