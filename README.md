@@ -13,7 +13,7 @@
 
 Designed to turn both Trimui Smart Pro handhelds into sleek, dedicated modern PSP & media consoles, PortalOS replaces the stock interface while keeping Trimui's official Linux kernels and hardware drivers (Mali-G57 Vulkan, Wi-Fi 6, Bluetooth 5.4, active fan on `TG5050`; PowerVR GE8300 Vulkan, 2.4 GHz Wi-Fi on `TG5040`, and RGB joystick rings).
 
-🌐 **[Website](https://hagvalfar.github.io/PortalOS/)** · 📖 **[Full Documentation & Guides in the PortalOS Wiki](https://github.com/hagvalfar/PortalOS/wiki)** · 📦 **[Download Latest Release (`v0.50.0`)](https://github.com/hagvalfar/PortalOS/releases)** · 📝 **[Patch Notes](docs/PATCHNOTES.md)**
+🌐 **[Website](https://hagvalfar.github.io/PortalOS/)** · 📖 **[Full Documentation & Guides in the PortalOS Wiki](https://github.com/hagvalfar/PortalOS/wiki)** · 📦 **[Download Latest Release (`v0.50.1`)](https://github.com/hagvalfar/PortalOS/releases)** · 📝 **[Patch Notes](docs/PATCHNOTES.md)**
 
 ---
 

@@ -350,6 +350,8 @@ class XmbApp {
   bool music_paused_ = false;
   void* music_handle_ = nullptr;
   Mp3Player mp3_player_;
+  int music_vis_mode_ = 0;
+  std::array<float, 24> music_vis_peaks_{};
 
   // Pending game launch
   std::string pending_game_path_;

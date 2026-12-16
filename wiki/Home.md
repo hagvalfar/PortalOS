@@ -30,6 +30,8 @@ Download all editions from **[GitHub Releases](https://github.com/hagvalfar/Port
 
 ## What's New
 
+**v0.50.1:** Native `.m4a` (AAC-LC) & `.flac` music playback on both `TG5050` & `TG5040`, 5 real-time audio-reactive music visualizers (Spectrum, Mirror EQ, Waveform, Radial Pulse, Aurora) with album art, and **Cheat Downloader `v1.0.0`** live in the App Store.
+
 **v0.50.0:** Full **Trimui Smart Pro (`TG5040`)** port with dedicated PPSSPP 2.0 PowerVR SD image and OTA; CSO metadata, favorites/recent/playtime, Game/Port/Music delete, Music search & sort, auto-sleep & brightness hotkeys, green charging indicator, themed SD resize screen, and device-checked OTA rollback.
 
 **v0.45.7:** MENU ends a running port; PortMaster gets a PortalOS theme.

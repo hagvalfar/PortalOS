@@ -147,6 +147,33 @@
     },
     {
       "schema": 1,
+      "id": "cheat-downloader",
+      "version": "1.0.0",
+      "type": "app",
+      "name": {
+        "en": "Cheat Downloader",
+        "de": "Cheat Downloader"
+      },
+      "description": {
+        "en": "Downloads the PSP CWCheat database (cheat.db) over Wi-Fi and enables cheats in PPSSPP.",
+        "de": "Lädt die PSP-CWCheat-Datenbank (cheat.db) per WLAN und aktiviert Cheats in PPSSPP."
+      },
+      "author": "PortalOS",
+      "category": "ROM Management",
+      "homepage": "https://github.com/Saramagrean/CWCheat-Database-Plus-",
+      "license": "MIT",
+      "app": {
+        "launch": "launch.sh"
+      },
+      "download": {
+        "url": "https://github.com/hagvalfar/PortalOS-Apps/releases/download/cheat-downloader-v1.0.0/cheat-downloader-1.0.0.zip",
+        "sha256": "c0a256a37155eb586478a6624410f0fbb8d5b2edd0615ada83c77f93ca861a64",
+        "size": 13840
+      },
+      "icon_url": "https://github.com/hagvalfar/PortalOS-Apps/releases/download/cheat-downloader-v1.0.0/icon-cheat-downloader.png"
+    },
+    {
+      "schema": 1,
       "id": "filebrowser",
       "version": "2.63.23",
       "type": "service",
@@ -398,23 +425,6 @@
         "size": 772651
       },
       "icon_url": "https://github.com/hagvalfar/PortalOS-Apps/releases/download/web-terminal-v1.7.7/icon-web-terminal.png"
-    },
-    {
-      "schema": 1,
-      "id": "cheat-downloader",
-      "version": "0.0.0",
-      "type": "app",
-      "name": {
-        "en": "Cheat Downloader",
-        "de": "Cheat Downloader"
-      },
-      "description": {
-        "en": "Download cheat files for your games over Wi-Fi.",
-        "de": "Cheat-Dateien für deine Spiele per WLAN laden."
-      },
-      "author": "ExpandedPlum",
-      "category": "ROM Management",
-      "homepage": "https://github.com/ExpandedPlum/another-nextui-cheat-downloader"
     }
   ]
 }

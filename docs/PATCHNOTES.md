@@ -1,5 +1,11 @@
 # PortalOS Patch Notes
 
+## v0.50.1 (M4A/FLAC Audio, 5 Real-Time Visualizers & Cheat Downloader)
+
+- **Native `.m4a` (AAC-LC), `.flac` & `.mp3` playback on both devices:** Unified 64-bit-safe streaming audio engine (`minimp4` + `miniaac` + `dr_flac` + `dr_mp3`) with automatic resampling — `.m4a` and `.flac` now play natively on both Trimui Smart Pro S (`TG5050`) and Trimui Smart Pro (`TG5040`).
+- **5 real-time audio-reactive music visualizations:** Driven by live PCM analysis (`Mix_SetPostMix`, 24-band Goertzel spectrum + 64-point oscilloscope). Press `X`/`△`, `Y`/`□`, or `Up`/`Down` in the Music Player to switch between **Spectrum** (with peak-hold caps), **Mirror EQ**, **Waveform**, **Radial Pulse**, and **Aurora**. Also shows album art and artist/album metadata in the player.
+- **Cheat Downloader `v1.0.0` in the App Store:** Bundled catalog updated — downloads the PSP CWCheat database (`cheat.db`, 2,680 games) over Wi-Fi and enables cheats in PPSSPP on both `TG5050` and `TG5040`.
+
 ## v0.50.0 (Trimui Smart Pro TG5040, Comfort Features & OTA Hardening)
 
 - **Trimui Smart Pro (`TG5040`) support:** Full port for the Allwinner A133P / PowerVR GE8300 handheld alongside the Trimui Smart Pro S (`TG5050`).

@@ -334,6 +334,7 @@ void XmbApp::init() {
 #ifdef PORTAL_HAS_SDL_MIXER
   Mix_Init(MIX_INIT_MP3 | MIX_INIT_OGG | MIX_INIT_FLAC);
   Mix_OpenAudio(44100, MIX_DEFAULT_FORMAT, 2, 2048);
+  mp3_player_.init_analyzer();
   sfx_scroll_ = Mix_LoadWAV((cfg_.assets_root + "/sounds/scroll.wav").c_str());
   sfx_select_ = Mix_LoadWAV((cfg_.assets_root + "/sounds/select.wav").c_str());
   sfx_back_ = Mix_LoadWAV((cfg_.assets_root + "/sounds/back.wav").c_str());
@@ -947,27 +948,20 @@ void XmbApp::play_music_index(int idx) {
 #ifdef PORTAL_HAS_SDL_MIXER
   const std::string& path = music_[idx].path;
   std::fprintf(stderr, "[PortalOS] play_music_index(%d): %s\n", idx, path.c_str());
-#ifdef PORTAL_TARGET_TG5040
-  // Avoid libmad.so.0 heap corruption / SIGSEGV in TG5040's stock SDL2_mixer 2.0.1.
-  {
-    std::string ext;
-    const auto dot = path.rfind('.');
-    if (dot != std::string::npos) {
-      ext = path.substr(dot);
-      for (char& c : ext) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
-    }
-    if (ext == ".mp3") {
-      if (mp3_player_.play(path)) {
-        music_cursor_ = idx;
-        music_playing_ = true;
-        music_paused_ = false;
-        return;
-      }
-      show_toast(std::string(tr(cfg_.language, "toast.audio_preview")) + music_[idx].display_name);
+  if (Mp3Player::supports_extension(path)) {
+    if (mp3_player_.play(path)) {
+      music_cursor_ = idx;
+      music_playing_ = true;
+      music_paused_ = false;
+      music_vis_peaks_.fill(0.0f);
       return;
     }
-  }
+    // Fallback to SDL2_mixer for non-TG5040 if native decoder rejected an exotic profile
+#ifdef PORTAL_TARGET_TG5040
+    show_toast(std::string(tr(cfg_.language, "toast.audio_preview")) + music_[idx].display_name);
+    return;
 #endif
+  }
   Mix_Music* m = Mix_LoadMUS(path.c_str());
   if (m) {
     Mix_PlayMusic(m, 1);
@@ -975,6 +969,7 @@ void XmbApp::play_music_index(int idx) {
     music_cursor_ = idx;
     music_playing_ = true;
     music_paused_ = false;
+    music_vis_peaks_.fill(0.0f);
     return;
   }
   std::fprintf(stderr, "[PortalOS] Mix_LoadMUS failed: %s\n", Mix_GetError());
@@ -2288,6 +2283,17 @@ XmbUpdateResult XmbApp::update_frame(float dt, const InputState& input) {
         const int next = (music_cursor_ + 1) % static_cast<int>(music_.size());
         play_music_index(next);
       }
+    }
+    if (input.is_pressed(Action::Options) || input.is_pressed(Action::Square) ||
+        input.is_pressed(Action::Down)) {
+      music_vis_mode_ = (music_vis_mode_ + 1) % 5;
+      music_vis_peaks_.fill(0.0f);
+      play_sfx(sfx_scroll_);
+    }
+    if (input.is_pressed(Action::Up)) {
+      music_vis_mode_ = (music_vis_mode_ + 4) % 5;
+      music_vis_peaks_.fill(0.0f);
+      play_sfx(sfx_scroll_);
     }
     return res;
   }
@@ -3971,25 +3977,172 @@ void XmbApp::render_active_screen(Renderer& r) {
 
   if (screen_ == AppScreen::MusicPlayer && music_cursor_ >= 0 &&
       music_cursor_ < static_cast<int>(music_.size())) {
-    r.draw_rounded_rect(140.0f, 140.0f, 1000.0f, 440.0f, style::kRadius, style::kSurface);
-    r.draw_text(tr(cfg_.language, "music.title"), Renderer::kWidth * 0.5f, 168.0f, 18,
-                {0.80f, 0.80f, 0.80f, 0.95f}, true);
-    r.draw_text(music_[music_cursor_].display_name, Renderer::kWidth * 0.5f, 218.0f, 30,
-                {1.0f, 1.0f, 1.0f, 1.0f}, true);
-    r.draw_text(music_paused_ ? tr(cfg_.language, "music.paused")
-                              : tr(cfg_.language, "music.playing"),
-                Renderer::kWidth * 0.5f, 268.0f, 17, {0.80f, 0.80f, 0.80f, 0.9f}, true);
+    static const char* const kVisNames[5] = {
+        "1/5  Spectrum",
+        "2/5  Mirror EQ",
+        "3/5  Waveform",
+        "4/5  Radial Pulse",
+        "5/5  Aurora",
+    };
+    const auto& track = music_[music_cursor_];
+    r.draw_rounded_rect(120.0f, 112.0f, 1040.0f, 496.0f, style::kRadius, style::kSurface);
 
-    for (int b = 0; b < 24; ++b) {
-      const float amp = music_paused_
-                            ? 0.15f
-                            : (0.25f + 0.75f * std::abs(std::sin(time_sec_ * 4.5f + b * 0.48f)));
-      const float bh = 130.0f * amp;
-      r.draw_rounded_rect(260.0f + b * 32.0f, 480.0f - bh, 20.0f, bh, 6.0f,
-                          {0.45f, 0.82f, 1.0f, 0.85f});
+    // Header: optional album art + title + artist/album + visualizer badge
+    const bool has_cover = !track.cover_path.empty();
+    const float text_cx = has_cover ? 680.0f : Renderer::kWidth * 0.5f;
+    if (has_cover) {
+      GLuint ctex = r.load_image_texture(track.cover_path);
+      if (ctex) {
+        r.draw_rounded_rect(152.0f, 134.0f, 116.0f, 116.0f, 10.0f, {0.0f, 0.0f, 0.0f, 0.35f});
+        r.draw_texture(ctex, 156.0f, 138.0f, 108.0f, 108.0f, 1.0f);
+      }
     }
-    draw_bottom_bar(r, tr(cfg_.language, "help.play_pause"), tr(cfg_.language, "help.back"), "",
-                    tr(cfg_.language, "help.music_right"));
+    r.draw_text(tr(cfg_.language, "music.title"), text_cx, 138.0f, 16,
+                {0.75f, 0.85f, 0.98f, 0.92f}, true);
+    r.draw_text(kVisNames[music_vis_mode_ % 5], 1128.0f, 138.0f, 15,
+                {0.62f, 0.84f, 1.0f, 0.92f}, false, true);
+    r.draw_text(track.display_name, text_cx, 174.0f, 28,
+                {1.0f, 1.0f, 1.0f, 1.0f}, true);
+    std::string sub = music_paused_ ? tr(cfg_.language, "music.paused")
+                                    : tr(cfg_.language, "music.playing");
+    if (!track.artist.empty()) sub += "  •  " + track.artist;
+    if (!track.album.empty()) sub += "  •  " + track.album;
+    r.draw_text(sub, text_cx, 218.0f, 16, {0.80f, 0.84f, 0.90f, 0.92f}, true);
+
+    // Real-time audio analysis (falls back to gentle idle wave when paused)
+    AudioVisData vis{};
+    mp3_player_.get_vis_data(vis);
+    const Color4 accent = {
+        std::clamp(current_theme_.wave_secondary.r * 0.7f + 0.30f, 0.25f, 1.0f),
+        std::clamp(current_theme_.wave_secondary.g * 0.7f + 0.30f, 0.45f, 1.0f),
+        std::clamp(current_theme_.wave_secondary.b * 0.7f + 0.30f, 0.55f, 1.0f),
+        0.92f,
+    };
+
+    // Visualizer viewport: x = 156..1124 (w=968), y = 266..574 (h=308)
+    const float vx = 156.0f, vy = 266.0f, vw = 968.0f, vh = 308.0f;
+    r.draw_rounded_rect(vx, vy, vw, vh, 12.0f, {0.02f, 0.04f, 0.09f, 0.42f});
+
+    const int mode = music_vis_mode_ % 5;
+    if (mode == 0) {
+      // 1. Spectrum Bars + falling peak-hold caps
+      const float pad_x = 34.0f;
+      const float step = (vw - pad_x * 2.0f) / 24.0f;
+      const float bw = step * 0.68f;
+      const float base_y = vy + vh - 24.0f;
+      const float max_h = vh - 56.0f;
+      for (int b = 0; b < 24; ++b) {
+        const float raw = music_paused_ ? 0.06f : std::max(0.05f, vis.bands[b]);
+        if (raw >= music_vis_peaks_[b]) {
+          music_vis_peaks_[b] = raw;
+        } else {
+          music_vis_peaks_[b] = std::max(raw, music_vis_peaks_[b] - 0.012f);
+        }
+        const float bh = max_h * raw;
+        const float bx = vx + pad_x + b * step;
+        const float t = static_cast<float>(b) / 23.0f;
+        const Color4 col = {
+            std::clamp(accent.r * (1.0f - 0.35f * t) + 0.25f * t, 0.0f, 1.0f),
+            std::clamp(accent.g * (0.85f + 0.15f * raw), 0.0f, 1.0f),
+            std::clamp(accent.b, 0.0f, 1.0f),
+            0.88f,
+        };
+        r.draw_rounded_rect(bx, base_y - bh, bw, bh, 5.0f, col);
+        const float py = base_y - max_h * music_vis_peaks_[b] - 6.0f;
+        r.draw_rounded_rect(bx, py, bw, 4.0f, 2.0f, {0.95f, 0.98f, 1.0f, 0.92f});
+      }
+    } else if (mode == 1) {
+      // 2. Mirror Equalizer (symmetrical around center horizon)
+      const float pad_x = 34.0f;
+      const float step = (vw - pad_x * 2.0f) / 24.0f;
+      const float bw = step * 0.66f;
+      const float mid_y = vy + vh * 0.5f;
+      const float half_h = vh * 0.43f;
+      r.draw_rect(vx + 20.0f, mid_y - 1.0f, vw - 40.0f, 2.0f,
+                  {accent.r, accent.g, accent.b, 0.28f + 0.35f * vis.bass});
+      for (int b = 0; b < 24; ++b) {
+        const float amp = music_paused_ ? 0.05f : std::max(0.05f, vis.bands[b]);
+        const float bh = half_h * amp;
+        const float bx = vx + pad_x + b * step;
+        r.draw_rounded_rect(bx, mid_y - bh, bw, bh, 5.0f,
+                            {accent.r, accent.g, accent.b, 0.90f});
+        r.draw_rounded_rect(bx, mid_y + 2.0f, bw, bh * 0.85f, 5.0f,
+                            {accent.r * 0.75f, accent.g * 0.85f, accent.b, 0.45f});
+      }
+    } else if (mode == 2) {
+      // 3. Real-time Oscilloscope Waveform
+      const float pad_x = 28.0f;
+      const float span_w = vw - pad_x * 2.0f;
+      const float mid_y = vy + vh * 0.5f;
+      const float amp_y = vh * 0.40f;
+      r.draw_rect(vx + 20.0f, mid_y - 0.5f, vw - 40.0f, 1.0f, {1.0f, 1.0f, 1.0f, 0.14f});
+      const float seg_w = span_w / 63.0f;
+      for (int i = 0; i < 64; ++i) {
+        const float s = music_paused_ ? 0.0f : vis.wave[i];
+        const float x = vx + pad_x + i * seg_w;
+        const float y = mid_y - s * amp_y;
+        const float h = std::max(6.0f, std::abs(s) * amp_y * 1.15f);
+        // Vertical glow pillar + bright wave node
+        r.draw_rounded_rect(x - 3.0f, std::min(y, mid_y), 6.0f, h, 3.0f,
+                            {accent.r, accent.g, accent.b, 0.26f});
+        r.draw_rounded_rect(x - 4.5f, y - 4.5f, 9.0f, 9.0f, 4.5f,
+                            {0.85f + 0.15f * vis.energy, 0.95f, 1.0f, 0.95f});
+      }
+    } else if (mode == 3) {
+      // 4. Radial Pulse (concentric bass rings + 24 orbiting frequency spokes)
+      const float cx = vx + vw * 0.5f;
+      const float cy = vy + vh * 0.5f;
+      const float pulse = music_paused_ ? 0.1f : vis.bass;
+      const float core_r = 26.0f + pulse * 28.0f;
+      r.draw_rounded_rect(cx - core_r - 22.0f, cy - core_r - 22.0f,
+                          (core_r + 22.0f) * 2.0f, (core_r + 22.0f) * 2.0f,
+                          core_r + 22.0f, {accent.r, accent.g, accent.b, 0.14f + 0.18f * pulse});
+      r.draw_rounded_rect(cx - core_r, cy - core_r, core_r * 2.0f, core_r * 2.0f,
+                          core_r, {accent.r, accent.g, accent.b, 0.45f + 0.40f * pulse});
+      const float spin = time_sec_ * 0.45f;
+      for (int b = 0; b < 24; ++b) {
+        const float ang = spin + static_cast<float>(b) * (6.2831853f / 24.0f);
+        const float amp = music_paused_ ? 0.12f : std::max(0.10f, vis.bands[b]);
+        const float r_in = core_r + 12.0f;
+        const float r_out = r_in + amp * 82.0f;
+        for (int step = 0; step < 5; ++step) {
+          const float frac = static_cast<float>(step) / 4.0f;
+          const float rad = r_in + (r_out - r_in) * frac;
+          const float px = cx + std::cos(ang) * rad;
+          const float py = cy + std::sin(ang) * rad;
+          const float sz = 7.0f + (1.0f - frac) * 4.0f;
+          r.draw_rounded_rect(px - sz * 0.5f, py - sz * 0.5f, sz, sz, sz * 0.5f,
+                              {0.65f + 0.35f * frac, accent.g, 1.0f, 0.45f + 0.50f * frac});
+        }
+      }
+    } else {
+      // 5. Aurora Ribbons (audio-reactive drifting light ribbons + beat particles)
+      for (int row = 0; row < 6; ++row) {
+        const float band_val = music_paused_ ? 0.12f : vis.bands[row * 3 + 1];
+        const float ry = vy + 36.0f + row * 44.0f +
+                         std::sin(time_sec_ * (1.2f + row * 0.3f) + row) * (8.0f + band_val * 16.0f);
+        const float rw = (vw - 80.0f) * (0.28f + 0.72f * band_val);
+        const float rx = vx + (vw - rw) * 0.5f +
+                         std::cos(time_sec_ * (0.9f + row * 0.25f) + row * 1.3f) * 38.0f;
+        const float rh = 14.0f + band_val * 18.0f;
+        const float tint = static_cast<float>(row) / 5.0f;
+        r.draw_rounded_rect(rx, ry, rw, rh, rh * 0.5f,
+                            {std::clamp(accent.r * (1.0f - 0.3f * tint) + 0.35f * tint, 0.0f, 1.0f),
+                             std::clamp(accent.g * (0.8f + 0.2f * band_val), 0.0f, 1.0f),
+                             1.0f, 0.32f + 0.52f * band_val});
+      }
+      for (int p = 0; p < 16; ++p) {
+        const float b = music_paused_ ? 0.1f : vis.bands[p];
+        const float px = vx + 40.0f + std::fmod(p * 63.0f + time_sec_ * (28.0f + p * 4.0f), vw - 80.0f);
+        const float py = vy + 30.0f + (vh - 60.0f) * (0.5f + 0.42f * std::sin(time_sec_ * 1.8f + p * 0.9f));
+        const float sz = 6.0f + b * 14.0f;
+        r.draw_rounded_rect(px - sz * 0.5f, py - sz * 0.5f, sz, sz, sz * 0.5f,
+                            {0.85f, 0.95f, 1.0f, 0.35f + 0.60f * b});
+      }
+    }
+
+    draw_bottom_bar(r, tr(cfg_.language, "help.play_pause"), tr(cfg_.language, "help.back"),
+                    "Visualizer", tr(cfg_.language, "help.music_right"));
     return;
   }
 

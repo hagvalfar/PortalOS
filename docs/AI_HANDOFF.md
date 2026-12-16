@@ -1,4 +1,4 @@
-# Handoff: PortalOS state (v0.50.0 pre-release with TG5040 + TG5050 on `main`)
+# Handoff: PortalOS state (v0.50.1 pre-release with TG5040 + TG5050 on `main`)
 
 This is a briefing for an AI assistant that continues work on PortalOS. It explains what the system does on the device, why things are built the way they are, and what is still open. For the details, read the commit messages; they explain the reasoning behind each change. For the user-facing summary, see `docs/PATCHNOTES.md`.
 
