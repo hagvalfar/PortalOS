@@ -13,8 +13,10 @@
 #include <cstring>
 #include <filesystem>
 #include <fstream>
+#include <functional>
 #include <sstream>
 #include <unordered_map>
+#include <zlib.h>
 
 namespace portal {
 namespace {
@@ -28,6 +30,11 @@ uint16_t read_u16_le(const uint8_t* p) {
 uint32_t read_u32_le(const uint8_t* p) {
   return static_cast<uint32_t>(p[0]) | (static_cast<uint32_t>(p[1]) << 8) |
          (static_cast<uint32_t>(p[2]) << 16) | (static_cast<uint32_t>(p[3]) << 24);
+}
+
+uint64_t read_u64_le(const uint8_t* p) {
+  return static_cast<uint64_t>(read_u32_le(p)) |
+         (static_cast<uint64_t>(read_u32_le(p + 4)) << 32);
 }
 
 std::string lower_ext(const std::filesystem::path& p) {
@@ -60,6 +67,8 @@ struct IsoDirEntry {
   std::string name;
 };
 
+using ReadAtFn = std::function<bool(uint64_t offset, uint32_t size, std::vector<uint8_t>& out)>;
+
 bool read_bytes_at(std::ifstream& in, uint64_t offset, uint32_t size, std::vector<uint8_t>& out) {
   out.resize(size);
   in.seekg(static_cast<std::streamoff>(offset), std::ios::beg);
@@ -68,12 +77,103 @@ bool read_bytes_at(std::ifstream& in, uint64_t offset, uint32_t size, std::vecto
   return in.good() || static_cast<uint32_t>(in.gcount()) == size;
 }
 
-std::vector<IsoDirEntry> read_iso_dir(std::ifstream& in, uint32_t dir_lba, uint32_t dir_size) {
+class CsoStream {
+ public:
+  bool open(const std::string& path) {
+    in_.open(path, std::ios::binary);
+    if (!in_.is_open()) return false;
+    uint8_t hdr[24] = {};
+    in_.read(reinterpret_cast<char*>(hdr), 24);
+    if (in_.gcount() != 24 || std::memcmp(hdr, "CISO", 4) != 0) return false;
+
+    total_bytes_ = read_u64_le(&hdr[8]);
+    block_size_ = read_u32_le(&hdr[16]);
+    align_ = hdr[21];
+    if (block_size_ == 0 || block_size_ > 1024 * 1024 || total_bytes_ == 0 || align_ > 16) {
+      return false;
+    }
+    const uint64_t num_blocks = (total_bytes_ + block_size_ - 1) / block_size_;
+    if (num_blocks == 0 || num_blocks > 4 * 1024 * 1024) return false;
+
+    index_.resize(static_cast<size_t>(num_blocks + 1));
+    std::vector<uint8_t> raw(index_.size() * 4);
+    in_.read(reinterpret_cast<char*>(raw.data()), static_cast<std::streamsize>(raw.size()));
+    if (static_cast<size_t>(in_.gcount()) != raw.size()) return false;
+    for (size_t i = 0; i < index_.size(); ++i) {
+      index_[i] = read_u32_le(&raw[i * 4]);
+    }
+    return true;
+  }
+
+  bool read_at(uint64_t offset, uint32_t size, std::vector<uint8_t>& out) {
+    if (offset + size > total_bytes_) return false;
+    out.resize(size);
+    uint32_t copied = 0;
+    std::vector<uint8_t> block_buf(block_size_);
+
+    while (copied < size) {
+      const uint64_t cur = offset + copied;
+      const uint64_t blk = cur / block_size_;
+      const uint32_t blk_off = static_cast<uint32_t>(cur % block_size_);
+      const uint32_t chunk = std::min<uint32_t>(size - copied, block_size_ - blk_off);
+
+      if (!read_block(blk, block_buf)) return false;
+      std::memcpy(&out[copied], &block_buf[blk_off], chunk);
+      copied += chunk;
+    }
+    return true;
+  }
+
+ private:
+  bool read_block(uint64_t blk, std::vector<uint8_t>& out_block) {
+    if (blk + 1 >= index_.size()) return false;
+    const uint32_t idx = index_[static_cast<size_t>(blk)];
+    const uint32_t next_idx = index_[static_cast<size_t>(blk + 1)];
+    const bool plain = (idx & 0x80000000U) != 0;
+    const uint64_t pos = static_cast<uint64_t>(idx & 0x7FFFFFFFU) << align_;
+    const uint64_t next_pos = static_cast<uint64_t>(next_idx & 0x7FFFFFFFU) << align_;
+
+    if (plain) {
+      in_.clear();
+      in_.seekg(static_cast<std::streamoff>(pos), std::ios::beg);
+      in_.read(reinterpret_cast<char*>(out_block.data()), static_cast<std::streamsize>(block_size_));
+      return static_cast<uint32_t>(in_.gcount()) == block_size_;
+    }
+
+    if (next_pos <= pos || (next_pos - pos) > static_cast<uint64_t>(block_size_) * 2 + 64) {
+      return false;
+    }
+    const uint32_t comp_len = static_cast<uint32_t>(next_pos - pos);
+    std::vector<uint8_t> comp(comp_len);
+    in_.clear();
+    in_.seekg(static_cast<std::streamoff>(pos), std::ios::beg);
+    in_.read(reinterpret_cast<char*>(comp.data()), static_cast<std::streamsize>(comp_len));
+    if (static_cast<uint32_t>(in_.gcount()) != comp_len) return false;
+
+    z_stream zs{};
+    zs.next_in = comp.data();
+    zs.avail_in = comp_len;
+    zs.next_out = out_block.data();
+    zs.avail_out = block_size_;
+    if (inflateInit2(&zs, -15) != Z_OK) return false;
+    const int rc = inflate(&zs, Z_FINISH);
+    inflateEnd(&zs);
+    return (rc == Z_STREAM_END || rc == Z_OK) && zs.total_out == block_size_;
+  }
+
+  std::ifstream in_;
+  uint64_t total_bytes_ = 0;
+  uint32_t block_size_ = 0;
+  uint8_t align_ = 0;
+  std::vector<uint32_t> index_;
+};
+
+std::vector<IsoDirEntry> read_iso_dir(const ReadAtFn& read_at, uint32_t dir_lba, uint32_t dir_size) {
   std::vector<IsoDirEntry> entries;
   if (dir_size == 0 || dir_size > 4 * 1024 * 1024) return entries;
 
   std::vector<uint8_t> buf;
-  if (!read_bytes_at(in, static_cast<uint64_t>(dir_lba) * kIsoSectorSize, dir_size, buf)) {
+  if (!read_at(static_cast<uint64_t>(dir_lba) * kIsoSectorSize, dir_size, buf)) {
     return entries;
   }
 
@@ -217,33 +317,30 @@ PspSfoInfo parse_param_sfo(const std::vector<uint8_t>& data) {
   return info;
 }
 
-bool extract_iso_metadata(const std::string& iso_path,
-                          const std::string& cache_root,
-                          PspGameEntry& out) {
-  std::ifstream in(iso_path, std::ios::binary);
-  if (!in.is_open()) return false;
-
+bool extract_iso_metadata_from_reader(const ReadAtFn& read_at,
+                                      const std::string& image_path,
+                                      const std::string& cache_root,
+                                      PspGameEntry& out) {
   // Primary Volume Descriptor starts at sector 16 (offset 32768)
   std::vector<uint8_t> pvd;
-  if (!read_bytes_at(in, 16ULL * kIsoSectorSize, kIsoSectorSize, pvd)) return false;
+  if (!read_at(16ULL * kIsoSectorSize, kIsoSectorSize, pvd)) return false;
   if (pvd[0] != 0x01 || std::memcmp(&pvd[1], "CD001", 5) != 0) return false;
 
   const uint32_t root_lba = read_u32_le(&pvd[156 + 2]);
   const uint32_t root_size = read_u32_le(&pvd[156 + 10]);
 
-  const auto root_entries = read_iso_dir(in, root_lba, root_size);
+  const auto root_entries = read_iso_dir(read_at, root_lba, root_size);
   IsoDirEntry psp_game_dir;
   if (!find_iso_file(root_entries, "PSP_GAME", psp_game_dir) || !psp_game_dir.is_dir) {
     return false;
   }
 
-  const auto game_entries = read_iso_dir(in, psp_game_dir.lba, psp_game_dir.size);
+  const auto game_entries = read_iso_dir(read_at, psp_game_dir.lba, psp_game_dir.size);
   IsoDirEntry sfo_entry;
   if (find_iso_file(game_entries, "PARAM.SFO", sfo_entry) &&
       sfo_entry.size > 0 && sfo_entry.size < 1024 * 1024) {
     std::vector<uint8_t> sfo_buf;
-    if (read_bytes_at(in, static_cast<uint64_t>(sfo_entry.lba) * kIsoSectorSize, sfo_entry.size,
-                      sfo_buf)) {
+    if (read_at(static_cast<uint64_t>(sfo_entry.lba) * kIsoSectorSize, sfo_entry.size, sfo_buf)) {
       const PspSfoInfo info = parse_param_sfo(sfo_buf);
       if (info.valid) {
         if (!info.title.empty()) out.title = info.title;
@@ -254,7 +351,7 @@ bool extract_iso_metadata(const std::string& iso_path,
   }
 
   const std::string id_dir =
-      sanitize_id(out.disc_id.empty() ? std::filesystem::path(iso_path).stem().string()
+      sanitize_id(out.disc_id.empty() ? std::filesystem::path(image_path).stem().string()
                                       : out.disc_id);
   const std::filesystem::path game_cache = std::filesystem::path(cache_root) / id_dir;
 
@@ -264,8 +361,7 @@ bool extract_iso_metadata(const std::string& iso_path,
     const auto dest = game_cache / "ICON0.PNG";
     if (!path_exists(dest)) {
       std::vector<uint8_t> png;
-      if (read_bytes_at(in, static_cast<uint64_t>(icon_entry.lba) * kIsoSectorSize,
-                        icon_entry.size, png)) {
+      if (read_at(static_cast<uint64_t>(icon_entry.lba) * kIsoSectorSize, icon_entry.size, png)) {
         write_binary_file(dest, png);
       }
     }
@@ -278,8 +374,7 @@ bool extract_iso_metadata(const std::string& iso_path,
     const auto dest = game_cache / "PIC1.PNG";
     if (!path_exists(dest)) {
       std::vector<uint8_t> png;
-      if (read_bytes_at(in, static_cast<uint64_t>(pic1_entry.lba) * kIsoSectorSize,
-                        pic1_entry.size, png)) {
+      if (read_at(static_cast<uint64_t>(pic1_entry.lba) * kIsoSectorSize, pic1_entry.size, png)) {
         write_binary_file(dest, png);
       }
     }
@@ -287,6 +382,28 @@ bool extract_iso_metadata(const std::string& iso_path,
   }
 
   return true;
+}
+
+bool extract_iso_metadata(const std::string& iso_path,
+                          const std::string& cache_root,
+                          PspGameEntry& out) {
+  std::ifstream in(iso_path, std::ios::binary);
+  if (!in.is_open()) return false;
+  ReadAtFn reader = [&in](uint64_t offset, uint32_t size, std::vector<uint8_t>& buf) {
+    return read_bytes_at(in, offset, size, buf);
+  };
+  return extract_iso_metadata_from_reader(reader, iso_path, cache_root, out);
+}
+
+bool extract_cso_metadata(const std::string& cso_path,
+                          const std::string& cache_root,
+                          PspGameEntry& out) {
+  CsoStream cso;
+  if (!cso.open(cso_path)) return false;
+  ReadAtFn reader = [&cso](uint64_t offset, uint32_t size, std::vector<uint8_t>& buf) {
+    return cso.read_at(offset, size, buf);
+  };
+  return extract_iso_metadata_from_reader(reader, cso_path, cache_root, out);
 }
 
 namespace {
@@ -466,8 +583,10 @@ std::vector<PspGameEntry> scan_psp_games(const std::string& data_root) {
       const long long mtime = mtime_of(entry);
 
       const auto known = index.find(g.path);
+      const bool needs_cso_rescan = (ext == ".cso" && known != index.end() &&
+                                     known->second.disc_id.empty());
       if (known != index.end() && known->second.size == g.size_bytes &&
-          known->second.mtime == mtime) {
+          known->second.mtime == mtime && !needs_cso_rescan) {
         const IndexedGame& k = known->second;
         if (!k.title.empty()) g.title = k.title;
         g.disc_id = k.disc_id;
@@ -477,6 +596,7 @@ std::vector<PspGameEntry> scan_psp_games(const std::string& data_root) {
       } else {
         index_changed = true;
         if (ext == ".iso") extract_iso_metadata(g.path, cache_root, g);
+        else if (ext == ".cso") extract_cso_metadata(g.path, cache_root, g);
       }
       ++indexed;
       new_index << index_field(g.path) << '\t' << g.size_bytes << '\t' << mtime << '\t'
@@ -623,6 +743,151 @@ bool scrape_psp_boxart(PspGameEntry& game, const std::string& data_root, bool fo
 
   std::ofstream marker(notfound_marker, std::ios::trunc);
   return false;
+}
+
+bool delete_psp_game(const PspGameEntry& game, const std::string& data_root) {
+  namespace fs = std::filesystem;
+  if (game.path.empty() || data_root.empty()) return false;
+  std::error_code ec;
+
+  const fs::path root(data_root);
+  const fs::path iso_root = fs::weakly_canonical(root / "ISO", ec);
+  const fs::path roms_psp_root = fs::weakly_canonical(root / "Roms" / "PSP", ec);
+  const fs::path psp_game_root = fs::weakly_canonical(root / "PSP" / "GAME", ec);
+  const fs::path ports_root = fs::weakly_canonical(root / "Data" / "ports", ec);
+  const fs::path cache_root = fs::weakly_canonical(root / "cache", ec);
+  const fs::path target = fs::weakly_canonical(fs::path(game.path), ec);
+  if (ec || target.empty()) return false;
+
+  auto is_strictly_inside = [](const fs::path& child, const fs::path& parent) {
+    if (parent.empty() || child == parent) return false;
+    auto c_it = child.begin();
+    for (auto r_it = parent.begin(); r_it != parent.end(); ++r_it, ++c_it) {
+      if (c_it == child.end() || *c_it != *r_it) return false;
+    }
+    return c_it != child.end();
+  };
+
+  if (game.format == "Port") {
+    // PortMaster port: <data_root>/Data/ports/<name>.sh + its port folder + Roms/PORTS copy.
+    if (!is_strictly_inside(target, ports_root) || target.parent_path() != ports_root ||
+        target.extension() != ".sh" || !fs::is_regular_file(target, ec)) {
+      return false;
+    }
+    const std::string script_name = target.filename().string();
+    fs::path port_folder;
+    bool folder_shared = false;
+    for (fs::directory_iterator it(ports_root, ec), end; it != end; it.increment(ec)) {
+      std::error_code tec;
+      if (!it->is_directory(tec)) continue;
+      std::ifstream in(it->path() / "gameinfo.xml", std::ios::binary);
+      if (!in.is_open()) continue;
+      std::stringstream ss;
+      ss << in.rdbuf();
+      const std::string xml = ss.str();
+      bool matches = false;
+      bool has_other = false;
+      for (std::size_t g = xml.find("<game>"); g != std::string::npos; g = xml.find("<game>", g + 1)) {
+        const std::size_t ge = xml.find("</game>", g);
+        if (ge == std::string::npos) break;
+        const std::string s = strip_dot_slash(xml_child(xml, g, ge, "path"));
+        if (s == script_name) {
+          matches = true;
+        } else if (!s.empty() && s.find('/') == std::string::npos && path_exists(ports_root / s)) {
+          has_other = true;
+        }
+      }
+      if (matches) {
+        port_folder = it->path();
+        folder_shared = has_other;
+        break;
+      }
+    }
+    if (!fs::remove(target, ec) || ec) return false;
+    if (!port_folder.empty() && !folder_shared && is_strictly_inside(port_folder, ports_root)) {
+      fs::remove_all(port_folder, ec);
+    }
+    const fs::path rom_copy = root / "Roms" / "PORTS" / script_name;
+    if (fs::is_regular_file(rom_copy, ec)) fs::remove(rom_copy, ec);
+    return true;
+  }
+
+  bool removed = false;
+  if (game.format == "EBOOT") {
+    const fs::path game_dir = target.parent_path();
+    if (is_strictly_inside(game_dir, psp_game_root) && game_dir.parent_path() == psp_game_root) {
+      removed = fs::remove_all(game_dir, ec) > 0 && !ec;
+    }
+  } else {
+    if ((is_strictly_inside(target, iso_root) || is_strictly_inside(target, roms_psp_root)) &&
+        fs::is_regular_file(target, ec)) {
+      removed = fs::remove(target, ec) && !ec;
+    }
+  }
+
+  if (!removed) return false;
+
+  const std::string id_dir =
+      sanitize_id(game.disc_id.empty() ? fs::path(game.path).stem().string() : game.disc_id);
+  if (!id_dir.empty()) {
+    const fs::path game_cache = fs::weakly_canonical(cache_root / id_dir, ec);
+    if (!ec && is_strictly_inside(game_cache, cache_root) && fs::is_directory(game_cache, ec)) {
+      fs::remove_all(game_cache, ec);
+    }
+  }
+  return true;
+}
+
+std::string game_stats_key(const PspGameEntry& game) {
+  if (!game.disc_id.empty()) return sanitize_id(game.disc_id);
+  return sanitize_id(std::filesystem::path(game.path).stem().string());
+}
+
+GameStatsMap load_game_stats(const std::string& data_root) {
+  GameStatsMap map;
+  if (data_root.empty()) return map;
+  std::ifstream in(std::filesystem::path(data_root) / "PortalOS" / "game_stats.tsv");
+  if (!in.is_open()) return map;
+  std::string line;
+  while (std::getline(in, line)) {
+    if (line.empty() || line[0] == '#') continue;
+    std::istringstream ss(line);
+    std::string key;
+    int fav = 0;
+    uint64_t pt = 0;
+    int64_t lp = 0;
+    if (std::getline(ss, key, '\t') && (ss >> fav >> pt >> lp) && !key.empty()) {
+      map[key] = GameStats{fav != 0, pt, lp};
+    }
+  }
+  return map;
+}
+
+bool save_game_stats(const std::string& data_root, const GameStatsMap& stats) {
+  namespace fs = std::filesystem;
+  if (data_root.empty()) return false;
+  std::error_code ec;
+  const fs::path dir = fs::path(data_root) / "PortalOS";
+  fs::create_directories(dir, ec);
+  std::ofstream out(dir / "game_stats.tsv", std::ios::trunc);
+  if (!out.is_open()) return false;
+  out << "# PortalOS game stats: key\\tfavorite\\tplaytime_sec\\tlast_played\n";
+  for (const auto& [key, st] : stats) {
+    if (!st.favorite && st.playtime_sec == 0 && st.last_played == 0) continue;
+    out << key << '\t' << (st.favorite ? 1 : 0) << '\t' << st.playtime_sec << '\t'
+        << st.last_played << '\n';
+  }
+  return out.good();
+}
+
+std::string format_playtime(uint64_t seconds) {
+  if (seconds == 0) return {};
+  if (seconds < 60) return "< 1m";
+  const uint64_t mins = seconds / 60;
+  if (mins < 60) return std::to_string(mins) + "m";
+  const uint64_t hrs = mins / 60;
+  const uint64_t rem = mins % 60;
+  return std::to_string(hrs) + "h " + std::to_string(rem) + "m";
 }
 
 }  // namespace portal

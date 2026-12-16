@@ -20,7 +20,9 @@ add_library(portal_core STATIC
   src/ui/theme_store.cpp
 )
 
+find_package(ZLIB REQUIRED)
 target_include_directories(portal_core PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src)
+target_link_libraries(portal_core PUBLIC ZLIB::ZLIB)
 if(PORTAL_TARGET_TG5050)
   target_compile_definitions(portal_core PUBLIC PORTAL_TARGET_TG5050=1)
 endif()
@@ -33,6 +35,7 @@ target_compile_definitions(portal-core-tests PRIVATE
   SOURCE_DIR_ASSETS="${CMAKE_CURRENT_SOURCE_DIR}/assets"
   SOURCE_DIR_TARGET="${CMAKE_CURRENT_SOURCE_DIR}/target/tg5050"
 )
+target_compile_options(portal-core-tests PRIVATE -UNDEBUG)
 target_link_libraries(portal-core-tests PRIVATE portal_core)
 
 find_package(Threads REQUIRED)

@@ -84,6 +84,8 @@ struct PortalConfig {
   bool clock_12h = false;
   std::string timezone = "Europe/Berlin";  // IANA name, used once the clock was synced
   bool show_status_cpu = false;
+  int screen_dim_sec = 60;  // 0 = Off, 30, 60, 120, 300
+  int auto_sleep_min = 5;   // 0 = Off, 3, 5, 10, 15, 30
 
   std::string active_theme = "default";
   // Bootscreen shown during the coldboot (assets/boot/bootscreens/<id>.png).

@@ -61,7 +61,8 @@ std::vector<int> open_input_devices() {
     const bool wanted =
         (has_keys && (test_bit(keys, KEY_POWER) || test_bit(keys, KEY_VOLUMEUP) ||
                       test_bit(keys, KEY_VOLUMEDOWN) || test_bit(keys, KEY_HOME) ||
-                      test_bit(keys, KEY_HOMEPAGE) || test_bit(keys, BTN_MODE))) ||
+                      test_bit(keys, KEY_HOMEPAGE) || test_bit(keys, BTN_MODE) ||
+                      test_bit(keys, BTN_START))) ||
         (has_sws && test_bit(sws, SW_HEADPHONE_INSERT));
     if (wanted) {
       fds.push_back(fd);
@@ -102,6 +103,14 @@ constexpr long kVolumeRepeatMs = 90;
 const char* const kVolumeStore = "/mnt/UDISK/portal_volume";
 const char* const kVolumeNotify = "/tmp/portal_volume";
 const char* const kSpeakerMute = "/sys/class/speaker/mute";
+
+// ---- Brightness ----------------------------------------------------------
+// Level 1..10 (10%..100%), controlled via START + Vol+/Vol- anywhere (XMB or in-game).
+constexpr int kBrightnessMin = 1;
+constexpr int kBrightnessMax = 10;
+constexpr int kBrightnessDefault = 7;
+const char* const kBrightnessStore = "/mnt/UDISK/portal_brightness";
+const char* const kBrightnessNotify = "/tmp/portal_brightness";
 
 void run_quiet(const std::vector<std::string>& args) {
   const pid_t pid = fork();
@@ -217,6 +226,64 @@ void show_volume_osd(int level) {
       "  \"bg\":\"" + image + "\",\n"
       "  \"icon\":\"\",\n"
       "  \"fontsize\":17,\n"
+      "  \"fontcolor\":\"FFFFFFFF\"\n"
+      "}\n";
+  mkdir("/tmp/trimui_osd", 0755);
+  write_str("/tmp/trimui_osd/osd_toast_msg", json);
+}
+
+int load_brightness() {
+  int b = parse_volume(read_trimmed(kBrightnessStore));
+  if (b < kBrightnessMin || b > kBrightnessMax) b = kBrightnessDefault;
+  return b;
+}
+
+void apply_brightness(int level, bool dimmed = false) {
+  namespace fs = std::filesystem;
+  std::error_code ec;
+  const fs::path bl_dir("/sys/class/backlight");
+  if (!fs::exists(bl_dir, ec)) return;
+  for (const auto& entry : fs::directory_iterator(bl_dir, ec)) {
+    const fs::path bp = entry.path() / "brightness";
+    const fs::path mp = entry.path() / "max_brightness";
+    if (!fs::exists(bp, ec)) continue;
+    int max_b = parse_volume(read_trimmed(mp));
+    if (max_b <= 0) max_b = 255;
+    int raw = dimmed ? std::max(8, max_b / 16)
+                     : std::max(16, (level * max_b) / kBrightnessMax);
+    if (raw > max_b) raw = max_b;
+    write_str(bp, std::to_string(raw));
+  }
+}
+
+void publish_brightness(int level) {
+  write_str(kBrightnessStore, std::to_string(level));
+  const std::string tmp = std::string(kBrightnessNotify) + ".tmp";
+  if (write_str(tmp, std::to_string(level) + " " + std::to_string(monotonic_ms()))) {
+    std::rename(tmp.c_str(), kBrightnessNotify);
+  }
+}
+
+void show_brightness_osd(int level) {
+  if (xmb_running()) return;
+  const int pct = level * 10;
+  const std::string label = (osd_language() == "de") ? "Helligkeit" : "Brightness";
+  const std::string msg = label + ": " + std::to_string(pct) + "%";
+  const std::string json =
+      "{\n"
+      "  \"type\":\"default\",\n"
+      "  \"id\":\"com.trimui.osd.msg.brightnessglobal\",\n"
+      "  \"duration\":1500,\n"
+      "  \"size\":0,\n"
+      "  \"x\":480,\n"
+      "  \"y\":64,\n"
+      "  \"w\":320,\n"
+      "  \"h\":54,\n"
+      "  \"message\":\"" + msg + "\",\n"
+      "  \"font\":\"\",\n"
+      "  \"bg\":\"\",\n"
+      "  \"icon\":\"\",\n"
+      "  \"fontsize\":20,\n"
       "  \"fontcolor\":\"FFFFFFFF\"\n"
       "}\n";
   mkdir("/tmp/trimui_osd", 0755);
@@ -502,8 +569,12 @@ int main(int argc, char** argv) {
   int volume = load_volume();
   int pre_mute_volume = (volume > 0) ? volume : 12;
   apply_volume(volume);
+  int brightness = load_brightness();
+  apply_brightness(brightness);
   set_speaker_muted(headphones_inserted(fds));
   long volume_changed_at = 0;
+  long brightness_changed_at = 0;
+  bool start_held = false;
 
   std::vector<pollfd> pfds;
   pfds.reserve(fds.size());
@@ -539,6 +610,37 @@ int main(int argc, char** argv) {
       }
     }
 
+    // Handle external brightness commands (dim / restore / set from portal-xmb auto-sleep).
+    if (access("/tmp/portal_brightness_cmd", F_OK) == 0) {
+      const std::string cmd = read_trimmed("/tmp/portal_brightness_cmd");
+      unlink("/tmp/portal_brightness_cmd");
+      if (cmd == "dim") {
+        apply_brightness(brightness, true);
+      } else if (cmd == "restore") {
+        apply_brightness(brightness, false);
+      } else if (cmd.rfind("set ", 0) == 0) {
+        int nb = parse_volume(cmd.substr(4));
+        if (nb >= kBrightnessMin && nb <= kBrightnessMax) {
+          brightness = nb;
+          apply_brightness(brightness, false);
+          publish_brightness(brightness);
+        }
+      }
+    }
+
+    // Handle external power commands (e.g. auto-sleep standby from portal-xmb).
+    if (access("/tmp/portal_power_cmd", F_OK) == 0) {
+      const std::string cmd = read_trimmed("/tmp/portal_power_cmd");
+      unlink("/tmp/portal_power_cmd");
+      if (cmd == "suspend" && access("/tmp/portal_mtp_active", F_OK) != 0) {
+        ignore_until = enter_standby(fds);
+        apply_brightness(brightness, false);
+      } else if (cmd == "poweroff") {
+        trigger_poweroff();
+        break;
+      }
+    }
+
     const long now = monotonic_ms();
     if (port_group > 0 && now >= port_kill_at) {
       if (kill(-port_group, 0) == 0) kill(-port_group, SIGKILL);
@@ -559,8 +661,24 @@ int main(int argc, char** argv) {
           set_speaker_muted(ev.value != 0);
           continue;
         }
+        if (ev.type == EV_KEY && ev.code == BTN_START) {
+          start_held = (ev.value != 0);
+          continue;
+        }
         if (ev.type == EV_KEY && (ev.code == KEY_VOLUMEUP || ev.code == KEY_VOLUMEDOWN) &&
             ev.value != 0) {
+          if (start_held) {
+            if (now - brightness_changed_at < kVolumeRepeatMs) continue;
+            const int next = brightness + (ev.code == KEY_VOLUMEUP ? 1 : -1);
+            if (next >= kBrightnessMin && next <= kBrightnessMax) {
+              brightness = next;
+              apply_brightness(brightness, false);
+            }
+            brightness_changed_at = now;
+            publish_brightness(brightness);
+            show_brightness_osd(brightness);
+            continue;
+          }
           // value 1 = press, 2 = auto-repeat while held. The rate limit also
           // drops the duplicate when two devices report the same press.
           if (now - volume_changed_at < kVolumeRepeatMs) continue;

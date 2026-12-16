@@ -3,6 +3,7 @@
 #include <atomic>
 #include <cstdint>
 #include <string>
+#include <unordered_map>
 #include <vector>
 
 namespace portal {
@@ -35,6 +36,12 @@ bool extract_iso_metadata(const std::string& iso_path,
                           const std::string& cache_root,
                           PspGameEntry& out);
 
+// Extracts metadata (PARAM.SFO, ICON0.PNG, PIC1.PNG) from a compressed .cso (CISO v1) file
+// and caches PNGs under <cache_root>/<disc_id_or_hash>/.
+bool extract_cso_metadata(const std::string& cso_path,
+                          const std::string& cache_root,
+                          PspGameEntry& out);
+
 // Scans <data_root>/ISO and <data_root>/PSP/GAME for PSP games.
 std::vector<PspGameEntry> scan_psp_games(const std::string& data_root);
 
@@ -53,5 +60,29 @@ std::string normalize_libretro_title(const std::string& title);
 // is checked between downloads.
 bool scrape_psp_boxart(PspGameEntry& game, const std::string& data_root, bool force_retry = false,
                        const std::atomic<bool>* stop = nullptr);
+
+// Safely deletes a PSP game (.iso/.cso/.chd under ISO/ or Roms/PSP/, or EBOOT folder under
+// PSP/GAME/<dir>) plus its cover/PIC1 cache, OR uninstalls a PortMaster port (Data/ports/<port>.sh,
+// its port folder when unshared, and Roms/PORTS/<port>.sh). Never touches /PSP/SAVEDATA.
+bool delete_psp_game(const PspGameEntry& game, const std::string& data_root);
+
+struct GameStats {
+  bool favorite = false;
+  uint64_t playtime_sec = 0;
+  int64_t last_played = 0;  // Unix epoch seconds
+};
+
+using GameStatsMap = std::unordered_map<std::string, GameStats>;
+
+// Stable lookup key for a game or port (disc_id if available, otherwise filename stem).
+std::string game_stats_key(const PspGameEntry& game);
+
+// Loads / saves per-game favorites, playtime, and last-played timestamps in
+// <data_root>/PortalOS/game_stats.tsv.
+GameStatsMap load_game_stats(const std::string& data_root);
+bool save_game_stats(const std::string& data_root, const GameStatsMap& stats);
+
+// Formats playtime seconds as "", "< 1m", "42m", or "3h 15m".
+std::string format_playtime(uint64_t seconds);
 
 }  // namespace portal

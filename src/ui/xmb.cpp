@@ -333,6 +333,8 @@ void XmbApp::init() {
   apply_active_theme();
   apply_rgb_leds(cfg_, current_theme_);
   apply_timezone();
+  game_stats_ = load_game_stats(cfg_.data_root);
+  settle_play_session();
   recover_interrupted_installs(cfg_.data_root);
   reload_libraries();
   if (!cfg_.setup_completed) init_setup_wizard();
@@ -644,16 +646,21 @@ void XmbApp::poll_cover_search() {
 void XmbApp::apply_scanned_games(std::vector<PspGameEntry>&& games) {
   // Keep the selection on the same game when the list changes.
   int& idx = item_index_[static_cast<int>(XmbCategory::Game)];
-  const std::string old_game =
-      (idx >= 0 && idx < static_cast<int>(games_.size())) ? games_[idx].path : "";
+  std::string old_game;
+  if (idx >= 0 && idx < static_cast<int>(visible_game_indices_.size())) {
+    const int gi = visible_game_indices_[idx];
+    if (gi >= 0 && gi < static_cast<int>(games_.size())) old_game = games_[gi].path;
+  }
   {
     std::lock_guard<std::mutex> lock(games_mutex_);
     games_ = std::move(games);
   }
-  const int n = static_cast<int>(games_.size());
+  game_stats_ = load_game_stats(cfg_.data_root);
+  rebuild_visible_games();
+  const int n = static_cast<int>(visible_game_indices_.size());
   int found = -1;
   for (int i = 0; i < n && !old_game.empty(); ++i) {
-    if (games_[i].path == old_game) {
+    if (games_[visible_game_indices_[i]].path == old_game) {
       found = i;
       break;
     }
@@ -678,6 +685,7 @@ void XmbApp::poll_library_scan() {
 
   photos_ = std::move(scan.photos);
   music_ = std::move(scan.music);
+  rebuild_visible_music();
   videos_ = std::move(scan.videos);
   for (XmbCategory c : {XmbCategory::Photo, XmbCategory::Music, XmbCategory::Video}) {
     const int n = item_count_for_category(c);
@@ -1092,12 +1100,212 @@ void XmbApp::launch_video_player(const std::string& path) {
   }
 }
 
+void XmbApp::settle_play_session() {
+  const char* kSessionFile = "/tmp/portal_play_session";
+  if (!path_exists(kSessionFile)) return;
+  std::ifstream in(kSessionFile);
+  std::string key;
+  int64_t start_ts = 0;
+  if (std::getline(in, key) && (in >> start_ts) && !key.empty() && start_ts > 0) {
+    const int64_t now = static_cast<int64_t>(std::time(nullptr));
+    if (now > start_ts) {
+      const int64_t delta = std::clamp<int64_t>(now - start_ts, 1, 86400 * 7);
+      auto& st = game_stats_[key];
+      st.playtime_sec += static_cast<uint64_t>(delta);
+      st.last_played = now;
+      save_game_stats(cfg_.data_root, game_stats_);
+    }
+  }
+  std::error_code ec;
+  std::filesystem::remove(kSessionFile, ec);
+}
+
+bool XmbApp::is_game_favorite(const PspGameEntry& g) const {
+  auto it = game_stats_.find(game_stats_key(g));
+  return it != game_stats_.end() && it->second.favorite;
+}
+
+uint64_t XmbApp::game_playtime(const PspGameEntry& g) const {
+  auto it = game_stats_.find(game_stats_key(g));
+  return it != game_stats_.end() ? it->second.playtime_sec : 0;
+}
+
+void XmbApp::rebuild_visible_games() {
+  visible_game_indices_.clear();
+  for (int i = 0; i < static_cast<int>(games_.size()); ++i) {
+    const std::string key = game_stats_key(games_[i]);
+    auto it = game_stats_.find(key);
+    if (game_filter_ == GameFilter::All) {
+      visible_game_indices_.push_back(i);
+    } else if (game_filter_ == GameFilter::Favorites) {
+      if (it != game_stats_.end() && it->second.favorite) {
+        visible_game_indices_.push_back(i);
+      }
+    } else if (game_filter_ == GameFilter::Recent) {
+      if (it != game_stats_.end() && it->second.last_played > 0) {
+        visible_game_indices_.push_back(i);
+      }
+    }
+  }
+  if (game_filter_ == GameFilter::Recent) {
+    std::sort(visible_game_indices_.begin(), visible_game_indices_.end(),
+              [this](int a, int b) {
+                const auto ia = game_stats_.find(game_stats_key(games_[a]));
+                const auto ib = game_stats_.find(game_stats_key(games_[b]));
+                const int64_t ta = ia != game_stats_.end() ? ia->second.last_played : 0;
+                const int64_t tb = ib != game_stats_.end() ? ib->second.last_played : 0;
+                return ta > tb;
+              });
+  }
+  const int new_count = item_count_for_category(XmbCategory::Game);
+  int& g_idx = item_index_[static_cast<int>(XmbCategory::Game)];
+  g_idx = std::clamp(g_idx, 0, std::max(0, new_count - 1));
+}
+
+void XmbApp::rebuild_visible_music() {
+  auto lower_str = [](const std::string& s) {
+    std::string out = s;
+    std::transform(out.begin(), out.end(), out.begin(),
+                   [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
+    return out;
+  };
+  const std::string q = lower_str(music_search_query_);
+  visible_music_indices_.clear();
+  for (int i = 0; i < static_cast<int>(music_.size()); ++i) {
+    const auto& m = music_[i];
+    if (!q.empty()) {
+      const bool hit = lower_str(m.display_name).find(q) != std::string::npos ||
+                       lower_str(m.artist).find(q) != std::string::npos ||
+                       lower_str(m.album).find(q) != std::string::npos;
+      if (!hit) continue;
+    }
+    visible_music_indices_.push_back(i);
+  }
+  std::sort(visible_music_indices_.begin(), visible_music_indices_.end(),
+            [this, &lower_str](int a, int b) {
+              const auto& ma = music_[a];
+              const auto& mb = music_[b];
+              const std::string ta = lower_str(ma.display_name);
+              const std::string tb = lower_str(mb.display_name);
+              if (music_sort_ == MusicSort::Artist) {
+                const std::string aa = lower_str(ma.artist);
+                const std::string ab = lower_str(mb.artist);
+                if (aa.empty() != ab.empty()) return !aa.empty();
+                if (aa != ab) return aa < ab;
+              } else if (music_sort_ == MusicSort::Album) {
+                const std::string la = lower_str(ma.album);
+                const std::string lb = lower_str(mb.album);
+                if (la.empty() != lb.empty()) return !la.empty();
+                if (la != lb) return la < lb;
+              }
+              return ta < tb;
+            });
+  const int new_count = item_count_for_category(XmbCategory::Music);
+  int& m_idx = item_index_[static_cast<int>(XmbCategory::Music)];
+  m_idx = std::clamp(m_idx, 0, std::max(0, new_count - 1));
+}
+
+void XmbApp::handle_music_search_input(const InputState& input) {
+  static const char* kRowsLower[4] = {
+      "1234567890-",
+      "qwertyuiop_",
+      "asdfghjkl.@",
+      "zxcvbnm",
+  };
+  static const char* kRowsUpper[4] = {
+      "!@#$%^&*()_+",
+      "QWERTYUIOP+",
+      "ASDFGHJKL:,",
+      "ZXCVBNM",
+  };
+
+  if (!input.text_input.empty()) {
+    music_search_query_ += input.text_input;
+    rebuild_visible_music();
+  }
+  if (input.backspace_pressed && !music_search_query_.empty()) {
+    music_search_query_.pop_back();
+    rebuild_visible_music();
+  }
+
+  if (input.is_pressed(Action::Options)) {
+    music_search_query_.clear();
+    rebuild_visible_music();
+    play_sfx(sfx_back_);
+    return;
+  }
+
+  if (input.is_pressed(Action::Start)) {
+    music_search_open_ = false;
+    rebuild_visible_music();
+    play_sfx(sfx_select_);
+    return;
+  }
+
+  constexpr int kCols = 11;
+  if (input.is_pressed(Action::Up)) {
+    osk_row_ = (osk_row_ - 1 + 4) % 4;
+    play_sfx(sfx_scroll_);
+  }
+  if (input.is_pressed(Action::Down)) {
+    osk_row_ = (osk_row_ + 1) % 4;
+    play_sfx(sfx_scroll_);
+  }
+  if (input.is_pressed(Action::Left)) {
+    osk_col_ = (osk_col_ - 1 + kCols) % kCols;
+    play_sfx(sfx_scroll_);
+  }
+  if (input.is_pressed(Action::Right)) {
+    osk_col_ = (osk_col_ + 1) % kCols;
+    play_sfx(sfx_scroll_);
+  }
+
+  if (input.is_pressed(Action::Cancel)) {
+    music_search_open_ = false;
+    play_sfx(sfx_back_);
+    return;
+  }
+
+  if (input.is_pressed(Action::Confirm)) {
+    if (osk_row_ == 3 && osk_col_ >= 7) {
+      if (osk_col_ == 7) {
+        osk_shift_ = !osk_shift_;
+        play_sfx(sfx_scroll_);
+      } else if (osk_col_ == 8) {
+        music_search_query_.push_back(' ');
+        rebuild_visible_music();
+        play_sfx(sfx_select_);
+      } else if (osk_col_ == 9) {
+        if (!music_search_query_.empty()) {
+          music_search_query_.pop_back();
+          rebuild_visible_music();
+        }
+        play_sfx(sfx_back_);
+      } else if (osk_col_ == 10) {
+        music_search_open_ = false;
+        rebuild_visible_music();
+        play_sfx(sfx_select_);
+      }
+      return;
+    }
+
+    const char* row_str = osk_shift_ ? kRowsUpper[osk_row_] : kRowsLower[osk_row_];
+    const int len = static_cast<int>(std::strlen(row_str));
+    if (osk_col_ < len) {
+      music_search_query_.push_back(row_str[osk_col_]);
+      rebuild_visible_music();
+      play_sfx(sfx_select_);
+    }
+  }
+}
+
 void XmbApp::trigger_gameboot(const PspGameEntry& game) {
   stop_music();
   play_sfx(sfx_launch_);
   pending_game_path_ = game.path;
   pending_game_title_ = game.title;
   pending_game_icon_ = game.icon_path;
+  pending_game_key_ = game_stats_key(game);
   state_timer_ = cfg_.skip_gameboot ? 1.55f : 0.0f;
   screen_ = AppScreen::Gameboot;
 }
@@ -1106,10 +1314,12 @@ int XmbApp::item_count_for_category(XmbCategory cat) const {
   switch (cat) {
     case XmbCategory::Settings: return static_cast<int>(kSettingsEntries.size());
     case XmbCategory::Photo: return std::max(1, static_cast<int>(photos_.size()));
-    case XmbCategory::Music: return std::max(1, static_cast<int>(music_.size()));
+    case XmbCategory::Music:
+      if (music_.empty()) return 1;
+      return 1 + std::max(1, static_cast<int>(visible_music_indices_.size()));
     case XmbCategory::Video: return std::max(1, static_cast<int>(videos_.size()));
     case XmbCategory::Game:
-      return std::max(1, static_cast<int>(games_.size()));
+      return std::max(1, static_cast<int>(visible_game_indices_.size()));
     case XmbCategory::Store: return static_cast<int>(kStoreKeys.size());
     default: return 1;
   }
@@ -1123,13 +1333,26 @@ std::string XmbApp::item_label(XmbCategory cat, int idx) const {
       return photos_.empty() ? tr(cfg_.language, "empty.photo") : photos_[idx].display_name;
     case XmbCategory::Music:
       if (music_.empty() && library_loading_) return tr(cfg_.language, "empty.loading");
-      return music_.empty() ? tr(cfg_.language, "empty.music") : music_[idx].display_name;
+      if (music_.empty()) return tr(cfg_.language, "empty.music");
+      if (idx == 0) {
+        return music_search_query_.empty()
+                   ? std::string(tr(cfg_.language, "music.search"))
+                   : (std::string(tr(cfg_.language, "music.search_active")) + music_search_query_);
+      }
+      if (visible_music_indices_.empty()) return tr(cfg_.language, "music.no_results");
+      return music_[visible_music_indices_[idx - 1]].display_name;
     case XmbCategory::Video:
       if (videos_.empty() && library_loading_) return tr(cfg_.language, "empty.loading");
       return videos_.empty() ? tr(cfg_.language, "empty.video") : videos_[idx].display_name;
     case XmbCategory::Game: {
-      if (games_.empty()) return tr(cfg_.language, games_loading_ ? "empty.loading" : "empty.game");
-      return games_[idx].title;
+      if (games_.empty() && games_loading_) return tr(cfg_.language, "empty.loading");
+      if (visible_game_indices_.empty()) {
+        if (game_filter_ == GameFilter::Favorites) return tr(cfg_.language, "empty.game_fav");
+        if (game_filter_ == GameFilter::Recent) return tr(cfg_.language, "empty.game_recent");
+        return tr(cfg_.language, "empty.game");
+      }
+      const auto& g = games_[visible_game_indices_[idx]];
+      return (is_game_favorite(g) ? "★ " : "") + g.title;
     }
     case XmbCategory::Store: return tr(cfg_.language, kStoreKeys[idx]);
     default: return "";
@@ -1142,18 +1365,40 @@ std::string XmbApp::item_sublabel(XmbCategory cat, int idx) const {
     case XmbCategory::Photo:
       return photos_.empty() ? tr(cfg_.language, "empty.photo_sub")
                              : format_size_mb(media_size(photos_[idx]));
-    case XmbCategory::Music:
-      return music_.empty() ? tr(cfg_.language, "empty.music_sub")
-                            : format_size_mb(media_size(music_[idx]));
+    case XmbCategory::Music: {
+      if (music_.empty()) return tr(cfg_.language, "empty.music_sub");
+      if (idx == 0) {
+        if (music_search_query_.empty()) return tr(cfg_.language, "music.search_sub");
+        return std::to_string(visible_music_indices_.size()) + " " +
+               tr(cfg_.language, "music.results") + "  •  X: " + tr(cfg_.language, "help.clear");
+      }
+      if (visible_music_indices_.empty()) return tr(cfg_.language, "music.no_results_sub");
+      const auto& m = music_[visible_music_indices_[idx - 1]];
+      std::string sub;
+      if (!m.artist.empty()) sub += m.artist;
+      if (!m.album.empty()) sub += (sub.empty() ? "" : "  •  ") + m.album;
+      const std::string sz = format_size_mb(media_size(m));
+      if (!sz.empty()) sub += (sub.empty() ? "" : "  •  ") + sz;
+      return sub;
+    }
     case XmbCategory::Video:
       return videos_.empty() ? tr(cfg_.language, "empty.video_sub")
                              : format_size_mb(media_size(videos_[idx]));
     case XmbCategory::Game: {
-      if (games_.empty()) return tr(cfg_.language, "empty.game_sub");
-      if (games_[idx].format == "Port") return "PortMaster";
-      return games_[idx].format + "  •  " +
-             (games_[idx].disc_id.empty() ? "PSP" : games_[idx].disc_id) + "  •  " +
-             format_size_mb(games_[idx].size_bytes);
+      if (visible_game_indices_.empty()) {
+        if (game_filter_ == GameFilter::Favorites) return tr(cfg_.language, "empty.game_fav_sub");
+        if (game_filter_ == GameFilter::Recent) return tr(cfg_.language, "empty.game_recent_sub");
+        return tr(cfg_.language, "empty.game_sub");
+      }
+      const auto& g = games_[visible_game_indices_[idx]];
+      std::string sub = (g.format == "Port")
+                            ? std::string("PortMaster")
+                            : (g.format + "  •  " +
+                               (g.disc_id.empty() ? "PSP" : g.disc_id) + "  •  " +
+                               format_size_mb(g.size_bytes));
+      const std::string pt = format_playtime(game_playtime(g));
+      if (!pt.empty()) sub += "  •  " + pt;
+      return sub;
     }
     case XmbCategory::Store: return tr(cfg_.language, kStoreSubKeys[idx]);
     default: return "";
@@ -1175,9 +1420,10 @@ std::string XmbApp::item_icon_path(XmbCategory cat, int idx, bool& is_wide_thumb
       }
       return icons + "cat_photo.png";
     case XmbCategory::Music:
-      if (!music_.empty() && idx < static_cast<int>(music_.size()) &&
-          !music_[idx].cover_path.empty()) {
-        return music_[idx].cover_path;
+      if (idx == 0) return icons + "cat_music.png";
+      if (!visible_music_indices_.empty() && idx - 1 < static_cast<int>(visible_music_indices_.size()) &&
+          !music_[visible_music_indices_[idx - 1]].cover_path.empty()) {
+        return music_[visible_music_indices_[idx - 1]].cover_path;
       }
       return icons + "sub_music_note.png";
     case XmbCategory::Video:
@@ -1188,12 +1434,13 @@ std::string XmbApp::item_icon_path(XmbCategory cat, int idx, bool& is_wide_thumb
       }
       return icons + "sub_video.png";
     case XmbCategory::Game:
-      if (idx < static_cast<int>(games_.size())) {
+      if (idx < static_cast<int>(visible_game_indices_.size())) {
         is_wide_thumb = true;
+        const int gi = visible_game_indices_[idx];
         std::string p;
         {
           std::lock_guard<std::mutex> lock(games_mutex_);
-          p = games_[idx].icon_path;
+          if (gi >= 0 && gi < static_cast<int>(games_.size())) p = games_[gi].icon_path;
         }
         return p.empty() ? (icons + "default_game.png") : p;
       }
@@ -1256,6 +1503,8 @@ XmbUpdateResult XmbApp::update_frame(float dt, const InputState& input) {
     toast_timer_ = std::max(0.0f, toast_timer_ - dt);
   }
   poll_volume_indicator(dt);
+  poll_brightness_indicator(dt);
+  update_idle_sleep(dt, input);
   poll_usb_mtp(dt);
   poll_app_jobs();
   if (poll_update_task(dt)) {
@@ -1664,6 +1913,13 @@ XmbUpdateResult XmbApp::update_frame(float dt, const InputState& input) {
         }
       }
 #endif
+      if (!pending_game_key_.empty()) {
+        const int64_t now = static_cast<int64_t>(std::time(nullptr));
+        game_stats_[pending_game_key_].last_played = now;
+        save_game_stats(cfg_.data_root, game_stats_);
+        std::ofstream sf("/tmp/portal_play_session", std::ios::trunc);
+        if (sf.is_open()) sf << pending_game_key_ << "\n" << now << "\n";
+      }
       std::ofstream out("/tmp/portal_launch_game", std::ios::trunc);
       out << pending_game_path_;
       out.close();
@@ -1688,6 +1944,10 @@ XmbUpdateResult XmbApp::update_frame(float dt, const InputState& input) {
       if (home_confirm_cursor_ == 0) {
         play_sfx(sfx_select_);
         home_confirm_open_ = false;
+        game_options_open_ = false;
+        game_options_confirm_ = false;
+        music_search_open_ = false;
+        music_delete_confirm_open_ = false;
         wifi_entering_pass_ = false;
         if (config_dirty_) {
           save_config(config_path_, cfg_);
@@ -1698,6 +1958,168 @@ XmbUpdateResult XmbApp::update_frame(float dt, const InputState& input) {
       } else {
         play_sfx(sfx_back_);
         home_confirm_open_ = false;
+      }
+    }
+    return res;
+  }
+
+  if (music_search_open_) {
+    handle_music_search_input(input);
+    return res;
+  }
+
+  if (music_delete_confirm_open_) {
+    if (input.is_pressed(Action::Left) || input.is_pressed(Action::Right)) {
+      play_sfx(sfx_scroll_);
+      music_delete_cursor_ = 1 - music_delete_cursor_;
+    }
+    if (input.is_pressed(Action::Cancel)) {
+      play_sfx(sfx_back_);
+      music_delete_confirm_open_ = false;
+      return res;
+    }
+    if (input.is_pressed(Action::Confirm) || input.is_pressed(Action::Start)) {
+      if (music_delete_cursor_ == 0 && music_delete_target_idx_ >= 0 &&
+          music_delete_target_idx_ < static_cast<int>(music_.size())) {
+        play_sfx(sfx_select_);
+        const MediaEntry m = music_[music_delete_target_idx_];
+        if (music_cursor_ == music_delete_target_idx_) {
+          stop_music();
+          music_cursor_ = -1;
+        } else if (music_cursor_ > music_delete_target_idx_) {
+          --music_cursor_;
+        }
+        if (delete_media_file(m, cfg_.data_root)) {
+          music_.erase(music_.begin() + music_delete_target_idx_);
+          rebuild_visible_music();
+          show_toast(std::string(tr(cfg_.language, "toast.game_deleted")) + m.display_name);
+        } else {
+          show_toast(tr(cfg_.language, "toast.delete_failed"));
+        }
+      } else {
+        play_sfx(sfx_back_);
+      }
+      music_delete_confirm_open_ = false;
+    }
+    return res;
+  }
+
+  if (game_options_open_) {
+    if (!game_options_confirm_) {
+      const int opt_count = game_options_is_port_ ? 2 : 3;
+      if (input.is_pressed(Action::Up)) {
+        play_sfx(sfx_scroll_);
+        game_options_cursor_ = (game_options_cursor_ - 1 + opt_count) % opt_count;
+      }
+      if (input.is_pressed(Action::Down)) {
+        play_sfx(sfx_scroll_);
+        game_options_cursor_ = (game_options_cursor_ + 1) % opt_count;
+      }
+      if (input.is_pressed(Action::Cancel) || input.is_pressed(Action::Options)) {
+        play_sfx(sfx_back_);
+        game_options_open_ = false;
+        return res;
+      }
+      if (input.is_pressed(Action::Confirm)) {
+        play_sfx(sfx_select_);
+        if (game_options_cursor_ == 0) {
+          // Toggle favorite (works for both PSP games and PortMaster ports)
+          PspGameEntry copy;
+          bool valid = false;
+          {
+            std::lock_guard<std::mutex> lock(games_mutex_);
+            if (game_options_target_idx_ >= 0 &&
+                game_options_target_idx_ < static_cast<int>(games_.size())) {
+              copy = games_[game_options_target_idx_];
+              valid = true;
+            }
+          }
+          game_options_open_ = false;
+          if (valid) {
+            const std::string key = game_stats_key(copy);
+            const bool now_fav = !game_stats_[key].favorite;
+            game_stats_[key].favorite = now_fav;
+            save_game_stats(cfg_.data_root, game_stats_);
+            rebuild_visible_games();
+            show_toast(std::string(tr(cfg_.language,
+                                      now_fav ? "toast.fav_added" : "toast.fav_removed")) +
+                       copy.title);
+          }
+        } else if (!game_options_is_port_ && game_options_cursor_ == 1) {
+          // Reload / rescrape cover asynchronously on cover_thread_
+          game_options_open_ = false;
+          if (!cover_busy_) {
+            if (cover_thread_.joinable()) cover_thread_.join();
+            bool valid = false;
+            {
+              std::lock_guard<std::mutex> lock(games_mutex_);
+              if (game_options_target_idx_ >= 0 &&
+                  game_options_target_idx_ < static_cast<int>(games_.size())) {
+                cover_result_ = games_[game_options_target_idx_];
+                valid = true;
+              }
+            }
+            if (valid) {
+              cover_busy_ = true;
+              cover_done_.store(false);
+              const std::string root = cfg_.data_root;
+              cover_thread_ = std::thread([this, root]() {
+                cover_ok_ = scrape_psp_boxart(cover_result_, root, true);
+                cover_done_.store(true);
+              });
+            }
+          }
+        } else {
+          // Open Delete Game / Uninstall Port confirmation (default to Cancel = 1)
+          game_options_confirm_ = true;
+          game_options_cursor_ = 1;
+        }
+      }
+    } else {
+      if (input.is_pressed(Action::Left) || input.is_pressed(Action::Right)) {
+        play_sfx(sfx_scroll_);
+        game_options_cursor_ = 1 - game_options_cursor_;
+      }
+      if (input.is_pressed(Action::Cancel)) {
+        play_sfx(sfx_back_);
+        game_options_open_ = false;
+        game_options_confirm_ = false;
+        return res;
+      }
+      if (input.is_pressed(Action::Confirm) || input.is_pressed(Action::Start)) {
+        if (game_options_cursor_ == 0) {
+          play_sfx(sfx_select_);
+          PspGameEntry copy;
+          bool valid = false;
+          {
+            std::lock_guard<std::mutex> lock(games_mutex_);
+            if (game_options_target_idx_ >= 0 &&
+                game_options_target_idx_ < static_cast<int>(games_.size())) {
+              copy = games_[game_options_target_idx_];
+              valid = true;
+            }
+          }
+          if (valid && delete_psp_game(copy, cfg_.data_root)) {
+            {
+              std::lock_guard<std::mutex> lock(games_mutex_);
+              if (game_options_target_idx_ < static_cast<int>(games_.size()) &&
+                  games_[game_options_target_idx_].path == copy.path) {
+                games_.erase(games_.begin() + game_options_target_idx_);
+              }
+            }
+            rebuild_visible_games();
+            show_toast(std::string(tr(cfg_.language,
+                                      game_options_is_port_ ? "toast.app_uninstalled"
+                                                            : "toast.game_deleted")) +
+                       copy.title);
+          } else {
+            show_toast(tr(cfg_.language, "toast.delete_failed"));
+          }
+        } else {
+          play_sfx(sfx_back_);
+        }
+        game_options_open_ = false;
+        game_options_confirm_ = false;
       }
     }
     return res;
@@ -2079,23 +2501,60 @@ XmbUpdateResult XmbApp::update_frame(float dt, const InputState& input) {
   smooth_cat_ = exp_approach(smooth_cat_, static_cast<float>(active_cat_), 12.0f, dt);
   smooth_item_ = exp_approach(smooth_item_, static_cast<float>(idx), 14.0f, dt);
 
-  if (input.is_pressed(Action::Options) && cat == XmbCategory::Game &&
-      idx < static_cast<int>(games_.size()) && games_[idx].format != "Port") {
-    // Up to a few curl downloads: in the background, see poll_cover_search().
-    if (!cover_busy_) {
-      if (cover_thread_.joinable()) cover_thread_.join();
-      {
-        std::lock_guard<std::mutex> lock(games_mutex_);
-        cover_result_ = games_[idx];
+  if (cat == XmbCategory::Music && input.is_pressed(Action::Square) && !music_.empty()) {
+    play_sfx(sfx_scroll_);
+    const int next_s = (static_cast<int>(music_sort_) + 1) % 3;
+    music_sort_ = static_cast<MusicSort>(next_s);
+    rebuild_visible_music();
+    const char* skey = (music_sort_ == MusicSort::Title)
+                           ? "music.sort_title"
+                           : (music_sort_ == MusicSort::Artist ? "music.sort_artist"
+                                                               : "music.sort_album");
+    show_toast(std::string(tr(cfg_.language, "music.sort_prefix")) + tr(cfg_.language, skey));
+    return res;
+  }
+
+  if (cat == XmbCategory::Music && input.is_pressed(Action::Options) && !music_.empty()) {
+    if (idx == 0) {
+      if (!music_search_query_.empty()) {
+        play_sfx(sfx_back_);
+        music_search_query_.clear();
+        rebuild_visible_music();
+        show_toast(tr(cfg_.language, "toast.search_cleared"));
       }
-      cover_busy_ = true;
-      cover_done_.store(false);
+    } else if (idx - 1 < static_cast<int>(visible_music_indices_.size())) {
       play_sfx(sfx_select_);
-      const std::string root = cfg_.data_root;
-      cover_thread_ = std::thread([this, root]() {
-        cover_ok_ = scrape_psp_boxart(cover_result_, root, true);
-        cover_done_.store(true);
-      });
+      music_delete_target_idx_ = visible_music_indices_[idx - 1];
+      music_delete_cursor_ = 1;  // default to Cancel
+      music_delete_confirm_open_ = true;
+    }
+    return res;
+  }
+
+  if (cat == XmbCategory::Game && input.is_pressed(Action::Square)) {
+    play_sfx(sfx_scroll_);
+    const int next_f = (static_cast<int>(game_filter_) + 1) % 3;
+    game_filter_ = static_cast<GameFilter>(next_f);
+    item_index_[static_cast<int>(XmbCategory::Game)] = 0;
+    rebuild_visible_games();
+    const char* fkey = (game_filter_ == GameFilter::All)
+                           ? "game.filter_all"
+                           : (game_filter_ == GameFilter::Favorites ? "game.filter_fav"
+                                                                    : "game.filter_recent");
+    show_toast(tr(cfg_.language, fkey));
+    return res;
+  }
+
+  if (input.is_pressed(Action::Options) && cat == XmbCategory::Game &&
+      idx < static_cast<int>(visible_game_indices_.size())) {
+    const int gi = visible_game_indices_[idx];
+    if (gi >= 0 && gi < static_cast<int>(games_.size())) {
+      play_sfx(sfx_select_);
+      game_options_open_ = true;
+      game_options_is_port_ = (games_[gi].format == "Port");
+      game_options_confirm_ = false;
+      game_options_target_idx_ = gi;
+      game_options_cursor_ = 0;
     }
   }
 
@@ -2114,22 +2573,30 @@ XmbUpdateResult XmbApp::update_frame(float dt, const InputState& input) {
         break;
       case XmbCategory::Music:
         if (!music_.empty()) {
-          play_music_index(idx);
-          screen_ = AppScreen::MusicPlayer;
+          if (idx == 0) {
+            osk_row_ = 1;
+            osk_col_ = 0;
+            osk_shift_ = false;
+            music_search_open_ = true;
+          } else if (idx - 1 < static_cast<int>(visible_music_indices_.size())) {
+            play_music_index(visible_music_indices_[idx - 1]);
+            screen_ = AppScreen::MusicPlayer;
+          }
         }
         break;
       case XmbCategory::Video:
         if (!videos_.empty()) launch_video_player(videos_[idx].path);
         break;
       case XmbCategory::Game:
-        if (idx < static_cast<int>(games_.size())) {
+        if (idx < static_cast<int>(visible_game_indices_.size())) {
+          const int gi = visible_game_indices_[idx];
           PspGameEntry game;
           {
             // The scraper thread may be setting icon_path right now.
             std::lock_guard<std::mutex> lock(games_mutex_);
-            game = games_[idx];
+            if (gi >= 0 && gi < static_cast<int>(games_.size())) game = games_[gi];
           }
-          trigger_gameboot(game);
+          if (!game.path.empty()) trigger_gameboot(game);
         }
         break;
       case XmbCategory::Store:
@@ -2354,6 +2821,43 @@ std::vector<SettingRow> XmbApp::build_settings_rows(SettingsEntry page) {
       rows.push_back({t("set.mtp"), mtp_busy_ ? t("mtp.busy") : on_off(usb_mtp_active()),
                       [this](int) { toggle_usb_mtp(); }, {}});
       {
+        auto dim_label = [&t](int sec) -> std::string {
+          if (sec <= 0) return t("vsh.disabled");
+          if (sec < 60) return std::to_string(sec) + " s";
+          return std::to_string(sec / 60) + " min";
+        };
+        rows.push_back({t("set.screen_dim"), dim_label(cfg_.screen_dim_sec),
+                        [this](int dir) {
+                          static constexpr int kDims[] = {0, 30, 60, 120, 300};
+                          int idx = 0;
+                          for (int i = 0; i < 5; ++i) {
+                            if (cfg_.screen_dim_sec == kDims[i]) { idx = i; break; }
+                          }
+                          idx = (idx + (dir < 0 ? -1 : 1) + 5) % 5;
+                          cfg_.screen_dim_sec = kDims[idx];
+                          config_dirty_ = true;
+                          save_config_if_dirty();
+                        },
+                        {}});
+        auto sleep_label = [&t](int min) -> std::string {
+          if (min <= 0) return t("vsh.disabled");
+          return std::to_string(min) + " min";
+        };
+        rows.push_back({t("set.auto_sleep"), sleep_label(cfg_.auto_sleep_min),
+                        [this](int dir) {
+                          static constexpr int kSleeps[] = {0, 3, 5, 10, 15, 30};
+                          int idx = 0;
+                          for (int i = 0; i < 6; ++i) {
+                            if (cfg_.auto_sleep_min == kSleeps[i]) { idx = i; break; }
+                          }
+                          idx = (idx + (dir < 0 ? -1 : 1) + 6) % 6;
+                          cfg_.auto_sleep_min = kSleeps[idx];
+                          config_dirty_ = true;
+                          save_config_if_dirty();
+                        },
+                        {}});
+      }
+      {
         const std::string st = bootlogo_state();
         const std::string val = st == "portalos" ? "PortalOS"
                                 : st == "stock"  ? t("bootlogo.stock")
@@ -2421,7 +2925,8 @@ XmbUpdateResult XmbApp::update_settings_page(const InputState& input) {
 }
 
 void XmbApp::draw_bottom_bar(Renderer& r, const std::string& ok_label, const std::string& back_label,
-                             const std::string& tri_label, const std::string& right_label) {
+                             const std::string& tri_label, const std::string& right_label,
+                             const std::string& sq_label) {
   // Help prompts without a backing bar, 17 px from the bottom edge: button
   // glyphs and labels on the left, navigation hints right-aligned.
   if (suppress_help_bar_) return;
@@ -2456,6 +2961,7 @@ void XmbApp::draw_bottom_bar(Renderer& r, const std::string& ok_label, const std
   entry(ok_label, ok_abxy, ok_ps);
   entry(back_label, back_abxy, back_ps);
   entry(tri_label, "X", "btn_triangle.png");
+  entry(sq_label, cfg_.ps_button_icons ? "□" : "Y", "btn_square.png");
 
   if (!right_label.empty()) {
     const float hint_h = static_cast<float>(r.text_height(18));
@@ -2606,9 +3112,119 @@ void XmbApp::render_home_confirm(Renderer& r) {
   draw_bottom_bar(r, tr(cfg_.language, "help.confirm"), tr(cfg_.language, "help.back"), "", "");
 }
 
+void XmbApp::render_game_options(Renderer& r) {
+  if (!game_options_open_) return;
+
+  std::string target_title;
+  bool is_fav = false;
+  {
+    std::lock_guard<std::mutex> lock(games_mutex_);
+    if (game_options_target_idx_ >= 0 &&
+        game_options_target_idx_ < static_cast<int>(games_.size())) {
+      target_title = games_[game_options_target_idx_].title;
+      is_fav = is_game_favorite(games_[game_options_target_idx_]);
+    }
+  }
+
+  r.draw_rect(0.0f, 0.0f, Renderer::kWidth, Renderer::kHeight, {0.0f, 0.0f, 0.0f, 0.62f});
+
+  if (!game_options_confirm_) {
+    const float pw = 540.0f;
+    const float ph = game_options_is_port_ ? 256.0f : 312.0f;
+    const float px = (Renderer::kWidth - pw) * 0.5f;
+    const float py = (Renderer::kHeight - ph) * 0.5f - 12.0f;
+    r.draw_rounded_rect(px, py, pw, ph, style::kRadius, style::kSurface);
+    r.draw_text(tr(cfg_.language, "gameopt.title"), Renderer::kWidth * 0.5f, py + 24.0f, 22,
+                {1.0f, 1.0f, 1.0f, 1.0f}, true);
+    r.draw_text(fit_text(r, target_title, 16, pw - 48.0f), Renderer::kWidth * 0.5f, py + 58.0f, 16,
+                {0.76f, 0.84f, 0.96f, 0.92f}, true);
+    r.draw_rect(px + 28.0f, py + 88.0f, pw - 56.0f, 1.5f, {1.0f, 1.0f, 1.0f, 0.16f});
+
+    draw_ui_button(r, Renderer::kWidth * 0.5f, py + 132.0f, pw - 72.0f, 44.0f,
+                   tr(cfg_.language, is_fav ? "gameopt.fav_remove" : "gameopt.fav_add"),
+                   game_options_cursor_ == 0);
+    if (!game_options_is_port_) {
+      draw_ui_button(r, Renderer::kWidth * 0.5f, py + 190.0f, pw - 72.0f, 44.0f,
+                     tr(cfg_.language, "gameopt.rescrape"), game_options_cursor_ == 1);
+      draw_ui_button(r, Renderer::kWidth * 0.5f, py + 248.0f, pw - 72.0f, 44.0f,
+                     tr(cfg_.language, "gameopt.delete_game"), game_options_cursor_ == 2);
+    } else {
+      draw_ui_button(r, Renderer::kWidth * 0.5f, py + 190.0f, pw - 72.0f, 44.0f,
+                     tr(cfg_.language, "gameopt.uninstall_port"), game_options_cursor_ == 1);
+    }
+    draw_bottom_bar(r, tr(cfg_.language, "help.confirm"), tr(cfg_.language, "help.back"), "", "");
+  } else {
+    r.draw_rounded_rect(300.0f, 204.0f, 680.0f, 276.0f, style::kRadius, style::kSurface);
+    r.draw_text(tr(cfg_.language,
+                   game_options_is_port_ ? "gameopt.confirm_uninstall_title"
+                                         : "gameopt.confirm_delete_title"),
+                Renderer::kWidth * 0.5f, 236.0f, 24, {1.0f, 0.55f, 0.55f, 1.0f}, true);
+    r.draw_text(fit_text(r, target_title, 18, 620.0f), Renderer::kWidth * 0.5f, 280.0f, 18,
+                {1.0f, 1.0f, 1.0f, 0.98f}, true);
+    r.draw_text(fit_text(r,
+                         tr(cfg_.language, game_options_is_port_ ? "gameopt.confirm_uninstall_port_desc"
+                                                                 : "gameopt.confirm_delete_desc"),
+                         15, 620.0f),
+                Renderer::kWidth * 0.5f, 318.0f, 15, {0.80f, 0.80f, 0.80f, 0.90f}, true);
+
+    draw_ui_button(r, 480.0f, 412.0f, 210.0f, 46.0f,
+                   tr(cfg_.language,
+                      game_options_is_port_ ? "gameopt.confirm_uninstall_btn"
+                                            : "gameopt.confirm_delete_btn"),
+                   game_options_cursor_ == 0);
+    draw_ui_button(r, 800.0f, 412.0f, 210.0f, 46.0f, tr(cfg_.language, "home.cancel"),
+                   game_options_cursor_ == 1);
+    draw_bottom_bar(r, tr(cfg_.language, "help.confirm"), tr(cfg_.language, "help.back"), "", "");
+  }
+}
+
+void XmbApp::render_music_search_overlay(Renderer& r) {
+  if (!music_search_open_) return;
+  r.draw_rect(0.0f, 0.0f, Renderer::kWidth, Renderer::kHeight, {0.0f, 0.0f, 0.0f, 0.68f});
+  r.draw_rounded_rect(140.0f, 84.0f, 1000.0f, 540.0f, style::kRadius, style::kSurface);
+  r.draw_text(tr(cfg_.language, "music.search_title"), 180.0f, 112.0f, 24, {1.0f, 1.0f, 1.0f, 1.0f});
+  const std::string res_str = std::to_string(visible_music_indices_.size()) + " " +
+                              tr(cfg_.language, "music.results");
+  r.draw_text(res_str, 1100.0f, 118.0f, 18, {0.72f, 0.86f, 1.0f, 0.92f}, false, true);
+
+  r.draw_rounded_rect(180.0f, 158.0f, 920.0f, 46.0f, style::kRadius, {0.08f, 0.10f, 0.14f, 0.95f});
+  const std::string shown = music_search_query_.empty()
+                                ? std::string(tr(cfg_.language, "music.search_hint"))
+                                : (music_search_query_ + "_");
+  r.draw_text(fit_text(r, shown, 22, 880.0f), 198.0f, 169.0f, 22,
+              music_search_query_.empty() ? Color4{0.65f, 0.70f, 0.78f, 0.75f}
+                                          : Color4{1.0f, 1.0f, 1.0f, 1.0f});
+  render_wifi_osk(r, 228.0f);
+  draw_bottom_bar(r, tr(cfg_.language, "help.confirm"), tr(cfg_.language, "help.back"),
+                  tr(cfg_.language, "help.clear"), tr(cfg_.language, "help.osk_right"));
+}
+
+void XmbApp::render_music_delete_confirm(Renderer& r) {
+  if (!music_delete_confirm_open_) return;
+  std::string title;
+  if (music_delete_target_idx_ >= 0 &&
+      music_delete_target_idx_ < static_cast<int>(music_.size())) {
+    title = music_[music_delete_target_idx_].display_name;
+  }
+  r.draw_rect(0.0f, 0.0f, Renderer::kWidth, Renderer::kHeight, {0.0f, 0.0f, 0.0f, 0.62f});
+  r.draw_rounded_rect(300.0f, 204.0f, 680.0f, 276.0f, style::kRadius, style::kSurface);
+  r.draw_text(tr(cfg_.language, "music.confirm_delete_title"), Renderer::kWidth * 0.5f, 236.0f, 24,
+              {1.0f, 0.55f, 0.55f, 1.0f}, true);
+  r.draw_text(fit_text(r, title, 18, 620.0f), Renderer::kWidth * 0.5f, 280.0f, 18,
+              {1.0f, 1.0f, 1.0f, 0.98f}, true);
+  r.draw_text(fit_text(r, tr(cfg_.language, "music.confirm_delete_desc"), 15, 620.0f),
+              Renderer::kWidth * 0.5f, 318.0f, 15, {0.80f, 0.80f, 0.80f, 0.90f}, true);
+  draw_ui_button(r, 480.0f, 412.0f, 210.0f, 46.0f, tr(cfg_.language, "gameopt.confirm_delete_btn"),
+                 music_delete_cursor_ == 0);
+  draw_ui_button(r, 800.0f, 412.0f, 210.0f, 46.0f, tr(cfg_.language, "home.cancel"),
+                 music_delete_cursor_ == 1);
+  draw_bottom_bar(r, tr(cfg_.language, "help.confirm"), tr(cfg_.language, "help.back"), "", "");
+}
+
 void XmbApp::render(Renderer& r) {
   r.begin_frame();
-  suppress_help_bar_ = home_confirm_open_;
+  suppress_help_bar_ =
+      home_confirm_open_ || game_options_open_ || music_search_open_ || music_delete_confirm_open_;
   render_active_screen(r);
   suppress_help_bar_ = false;
 
@@ -2634,8 +3250,12 @@ void XmbApp::render(Renderer& r) {
     }
   }
 
+  render_game_options(r);
+  render_music_search_overlay(r);
+  render_music_delete_confirm(r);
   render_home_confirm(r);
   render_volume_indicator(r);
+  render_brightness_indicator(r);
 }
 
 namespace {
@@ -2678,6 +3298,87 @@ void XmbApp::render_volume_indicator(Renderer& r) {
     const bool on = i < volume_osd_level_;
     r.draw_rect(bar_x + i * (seg_w + gap), y + (kH - seg_h) * 0.5f, seg_w, seg_h,
                 {1.0f, 1.0f, 1.0f, (on ? 0.95f : 0.18f) * a});
+  }
+}
+
+void XmbApp::poll_brightness_indicator(float dt) {
+  if (brightness_osd_timer_ > 0.0f) {
+    brightness_osd_timer_ = std::max(0.0f, brightness_osd_timer_ - dt);
+  }
+  brightness_poll_ -= dt;
+  if (brightness_poll_ > 0.0f) return;
+  brightness_poll_ = 0.08f;
+  std::ifstream f("/tmp/portal_brightness");
+  std::string s;
+  std::getline(f, s);
+  if (s == brightness_seen_) return;
+  const bool first = brightness_seen_.empty() && time_sec_ < 0.5f;
+  brightness_seen_ = s;
+  if (s.empty() || first) return;
+  brightness_osd_level_ = std::clamp(std::atoi(s.c_str()), 1, 10);
+  brightness_osd_timer_ = 1.6f;
+  idle_sec_ = 0.0f;
+  screen_dimmed_ = false;
+}
+
+void XmbApp::render_brightness_indicator(Renderer& r) {
+  if (brightness_osd_timer_ <= 0.0f) return;
+  const float a = std::min(1.0f, brightness_osd_timer_ / 0.25f);
+  constexpr int kSteps = 10;
+  constexpr float kW = 420.0f, kH = 54.0f;
+  const float x = (Renderer::kWidth - kW) * 0.5f;
+  const float y = (volume_osd_timer_ > 0.0f) ? 126.0f : 64.0f;
+  Color4 bg = style::kSurface;
+  bg.a *= a;
+  r.draw_rounded_rect(x, y, kW, kH, style::kRadius, bg);
+  r.draw_text(tr(cfg_.language, "bright.label"), x + 18.0f, y + 16.0f, 17, {1.0f, 1.0f, 1.0f, a});
+  const float bar_x = x + 150.0f;
+  const float seg_w = 21.0f, gap = 3.0f, seg_h = 18.0f;
+  for (int i = 0; i < kSteps; ++i) {
+    const bool on = i < brightness_osd_level_;
+    r.draw_rect(bar_x + i * (seg_w + gap), y + (kH - seg_h) * 0.5f, seg_w, seg_h,
+                {1.0f, 0.94f, 0.72f, (on ? 0.96f : 0.18f) * a});
+  }
+}
+
+void XmbApp::update_idle_sleep(float dt, const InputState& input) {
+  const bool busy =
+      music_playing_ || usb_mtp_active() || resize_ui_mode_ || ota_ui_mode_ || update_busy() ||
+      screen_ == AppScreen::Coldboot || screen_ == AppScreen::Gameboot ||
+      screen_ == AppScreen::SetupWizard || screen_ == AppScreen::ExpandingSdView;
+
+  bool any_input = false;
+  for (int i = 0; i < static_cast<int>(Action::Count); ++i) {
+    const auto act = static_cast<Action>(i);
+    if (input.is_pressed(act) || input.is_held(act)) {
+      any_input = true;
+      break;
+    }
+  }
+
+  if (any_input || busy) {
+    idle_sec_ = 0.0f;
+    if (screen_dimmed_) {
+      screen_dimmed_ = false;
+      std::ofstream f("/tmp/portal_brightness_cmd", std::ios::trunc);
+      if (f.is_open()) f << "restore\n";
+    }
+    return;
+  }
+
+  idle_sec_ += dt;
+  if (cfg_.screen_dim_sec > 0 && !screen_dimmed_ &&
+      idle_sec_ >= static_cast<float>(cfg_.screen_dim_sec)) {
+    screen_dimmed_ = true;
+    std::ofstream f("/tmp/portal_brightness_cmd", std::ios::trunc);
+    if (f.is_open()) f << "dim\n";
+  }
+  if (cfg_.auto_sleep_min > 0 &&
+      idle_sec_ >= static_cast<float>(cfg_.auto_sleep_min) * 60.0f) {
+    idle_sec_ = 0.0f;
+    screen_dimmed_ = false;
+    std::ofstream f("/tmp/portal_power_cmd", std::ios::trunc);
+    if (f.is_open()) f << "suspend\n";
   }
 }
 
@@ -3116,10 +3817,14 @@ void XmbApp::render_active_screen(Renderer& r) {
   // Optional custom wallpaper or active PSP PIC1.PNG background
   const XmbCategory cur_cat = static_cast<XmbCategory>(active_cat_);
   std::string bg_path = cfg_.custom_wallpaper;
-  if (cur_cat == XmbCategory::Game && cfg_.show_pic1 && !games_.empty()) {
-    const int idx = std::clamp(item_index_[active_cat_], 0, static_cast<int>(games_.size()) - 1);
-    if (idx < static_cast<int>(games_.size()) && !games_[idx].pic1_path.empty()) {
-      bg_path = games_[idx].pic1_path;
+  if (cur_cat == XmbCategory::Game && cfg_.show_pic1 && !visible_game_indices_.empty()) {
+    const int idx = std::clamp(item_index_[active_cat_], 0,
+                               static_cast<int>(visible_game_indices_.size()) - 1);
+    if (idx < static_cast<int>(visible_game_indices_.size())) {
+      const int gi = visible_game_indices_[idx];
+      if (gi >= 0 && gi < static_cast<int>(games_.size()) && !games_[gi].pic1_path.empty()) {
+        bg_path = games_[gi].pic1_path;
+      }
     }
   }
   if (!bg_path.empty()) {
@@ -3580,15 +4285,44 @@ void XmbApp::render_active_screen(Renderer& r) {
   }
 
   // Info column: category (small), title above the hairline, details below.
-  r.draw_text(tr(cfg_.language, kCategoryKeys[active_cat_]), kInfoX, 262.0f, 18,
-              {1.0f, 1.0f, 1.0f, 0.85f});
+  std::string cat_header = tr(cfg_.language, kCategoryKeys[active_cat_]);
+  if (cur_cat == XmbCategory::Game) {
+    const char* fkey = (game_filter_ == GameFilter::All)
+                           ? "game.filter_all"
+                           : (game_filter_ == GameFilter::Favorites ? "game.filter_fav"
+                                                                    : "game.filter_recent");
+    cat_header += "  •  " + std::string(tr(cfg_.language, fkey)) +
+                  (cfg_.ps_button_icons ? "  (□)" : "  (Y)");
+  } else if (cur_cat == XmbCategory::Music && !music_.empty()) {
+    const char* skey = (music_sort_ == MusicSort::Title)
+                           ? "music.sort_title"
+                           : (music_sort_ == MusicSort::Artist ? "music.sort_artist"
+                                                               : "music.sort_album");
+    cat_header += "  •  " + std::string(tr(cfg_.language, "music.sort_prefix")) +
+                  tr(cfg_.language, skey) + (cfg_.ps_button_icons ? "  (□)" : "  (Y)");
+  }
+  r.draw_text(cat_header, kInfoX, 262.0f, 18, {1.0f, 1.0f, 1.0f, 0.85f});
   r.draw_text(fit_text(r, item_label(cur_cat, cur_idx), 36, kInfoMaxW), kInfoX, 300.0f, 36, kWhite);
   r.draw_rect(kInfoX, kLineY - 1.25f, Renderer::kWidth - kInfoX, 2.5f, kLineColor);
   r.draw_text(fit_text(r, item_sublabel(cur_cat, cur_idx), 24, kInfoMaxW), kInfoX, 374.0f, 24,
               {1.0f, 1.0f, 1.0f, 0.92f});
 
+  std::string tri_lbl = tr(cfg_.language, "help.options");
+  std::string sq_lbl;
+  if (cur_cat == XmbCategory::Game) {
+    sq_lbl = tr(cfg_.language, "help.filter");
+  } else if (cur_cat == XmbCategory::Music && !music_.empty()) {
+    sq_lbl = tr(cfg_.language, "help.sort");
+    if (cur_idx == 0) {
+      tri_lbl = music_search_query_.empty() ? "" : tr(cfg_.language, "help.clear");
+    } else if (cur_idx - 1 < static_cast<int>(visible_music_indices_.size())) {
+      tri_lbl = tr(cfg_.language, "help.delete");
+    } else {
+      tri_lbl.clear();
+    }
+  }
   draw_bottom_bar(r, tr(cfg_.language, "help.open"), tr(cfg_.language, "help.back"),
-                  tr(cfg_.language, "help.options"), tr(cfg_.language, "help.right"));
+                  tri_lbl, tr(cfg_.language, "help.right"), sq_lbl);
 
   if (screen_ == AppScreen::VshOverlay) {
     vsh_menu_.render(r, cfg_);

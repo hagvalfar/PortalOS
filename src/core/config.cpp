@@ -249,6 +249,17 @@ bool load_config(const std::string& path, PortalConfig& out) {
     } else if (key == "clock_12h") out.clock_12h = parse_bool(val, out.clock_12h);
     else if (key == "timezone" && !val.empty()) out.timezone = val;
     else if (key == "show_status_cpu") out.show_status_cpu = parse_bool(val, out.show_status_cpu);
+    else if (key == "screen_dim_sec") {
+      try {
+        out.screen_dim_sec = std::clamp(std::stoi(val), 0, 3600);
+      } catch (...) {
+      }
+    } else if (key == "auto_sleep_min") {
+      try {
+        out.auto_sleep_min = std::clamp(std::stoi(val), 0, 120);
+      } catch (...) {
+      }
+    }
     else if (key == "active_theme") out.active_theme = val;
     else if (key == "bootscreen") out.bootscreen = val;
     else if (key == "custom_wallpaper") out.custom_wallpaper = val;
@@ -303,6 +314,8 @@ bool save_config(const std::string& path, const PortalConfig& cfg) {
   out << "clock_12h=" << (cfg.clock_12h ? "true" : "false") << "\n";
   out << "timezone=" << cfg.timezone << "\n";
   out << "show_status_cpu=" << (cfg.show_status_cpu ? "true" : "false") << "\n";
+  out << "screen_dim_sec=" << cfg.screen_dim_sec << "\n";
+  out << "auto_sleep_min=" << cfg.auto_sleep_min << "\n";
   out << "active_theme=" << cfg.active_theme << "\n";
   out << "bootscreen=" << cfg.bootscreen << "\n";
   out << "custom_wallpaper=" << cfg.custom_wallpaper << "\n";

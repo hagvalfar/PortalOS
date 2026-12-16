@@ -10,6 +10,7 @@
 #include <string>
 #include <utility>
 #include <vector>
+#include <zlib.h>
 
 #include "core/config.hpp"
 #include "core/hardware.hpp"
@@ -585,6 +586,160 @@ void test_ports(const fs::path& tmp) {
   assert(portal::scan_ports((tmp / "nothing").string()).empty());
 }
 
+void test_v050_features(const fs::path& tmp) {
+  const fs::path root = tmp / "v050_test";
+  fs::create_directories(root / "ISO");
+  fs::create_directories(root / "PSP" / "GAME" / "MYHOMEBREW");
+  fs::create_directories(root / "PSP" / "SAVEDATA" / "ULUS10000");
+  fs::create_directories(root / "cache" / "ULUS10000");
+  fs::create_directories(root / "Data" / "ports" / "celeste");
+  fs::create_directories(root / "Roms" / "PORTS");
+
+  // 1. Delete PSP ISO + cache while preserving SAVEDATA
+  const fs::path iso = root / "ISO" / "TestGame.iso";
+  { std::ofstream f(iso); f << "iso"; }
+  { std::ofstream f(root / "cache" / "ULUS10000" / "ICON0.PNG"); f << "png"; }
+  const fs::path save = root / "PSP" / "SAVEDATA" / "ULUS10000" / "DATA.BIN";
+  { std::ofstream f(save); f << "save"; }
+  const fs::path eboot = root / "PSP" / "GAME" / "MYHOMEBREW" / "EBOOT.PBP";
+  { std::ofstream f(eboot); f << "pbp"; }
+  const fs::path outside = root / "outside.txt";
+  { std::ofstream f(outside); f << "keep"; }
+
+  portal::PspGameEntry iso_entry;
+  iso_entry.path = iso.string();
+  iso_entry.disc_id = "ULUS10000";
+  iso_entry.format = "ISO";
+  assert(portal::delete_psp_game(iso_entry, root.string()));
+  assert(!fs::exists(iso));
+  assert(!fs::exists(root / "cache" / "ULUS10000"));
+  assert(fs::exists(save));
+
+  // 2. Delete EBOOT folder
+  portal::PspGameEntry eboot_entry;
+  eboot_entry.path = eboot.string();
+  eboot_entry.format = "EBOOT";
+  assert(portal::delete_psp_game(eboot_entry, root.string()));
+  assert(!fs::exists(root / "PSP" / "GAME" / "MYHOMEBREW"));
+
+  // 3. Refuse outside path
+  portal::PspGameEntry bad_entry;
+  bad_entry.path = outside.string();
+  bad_entry.format = "ISO";
+  assert(!portal::delete_psp_game(bad_entry, root.string()));
+  assert(fs::exists(outside));
+
+  // 4. Uninstall PortMaster port (script + gameinfo folder + Roms/PORTS copy)
+  const fs::path port_sh = root / "Data" / "ports" / "Celeste.sh";
+  { std::ofstream f(port_sh); f << "#!/bin/sh\n"; }
+  { std::ofstream f(root / "Roms" / "PORTS" / "Celeste.sh"); f << "#!/bin/sh\n"; }
+  {
+    std::ofstream f(root / "Data" / "ports" / "celeste" / "gameinfo.xml");
+    f << "<gameList><game><path>./Celeste.sh</path><name>Celeste Classic</name></game></gameList>\n";
+  }
+  portal::PspGameEntry port_entry;
+  port_entry.path = port_sh.string();
+  port_entry.format = "Port";
+  assert(portal::delete_psp_game(port_entry, root.string()));
+  assert(!fs::exists(port_sh));
+  assert(!fs::exists(root / "Data" / "ports" / "celeste"));
+  assert(!fs::exists(root / "Roms" / "PORTS" / "Celeste.sh"));
+
+  // 5. GameStats roundtrip & format_playtime
+  assert(portal::format_playtime(0).empty());
+  assert(portal::format_playtime(30) == "< 1m");
+  assert(portal::format_playtime(42 * 60) == "42m");
+  assert(portal::format_playtime(2 * 3600 + 15 * 60) == "2h 15m");
+
+  portal::GameStatsMap stats;
+  stats["ULUS10566"] = portal::GameStats{true, 8100, 1765800000};
+  assert(portal::save_game_stats(root.string(), stats));
+  const auto loaded = portal::load_game_stats(root.string());
+  assert(loaded.count("ULUS10566") == 1);
+  assert(loaded.at("ULUS10566").favorite == true);
+  assert(loaded.at("ULUS10566").playtime_sec == 8100);
+  assert(loaded.at("ULUS10566").last_played == 1765800000);
+
+  // 6. Config roundtrip for screen_dim_sec and auto_sleep_min
+  portal::PortalConfig cfg;
+  cfg.screen_dim_sec = 120;
+  cfg.auto_sleep_min = 15;
+  const std::string cfg_path = (root / "portal.conf").string();
+  assert(portal::save_config(cfg_path, cfg));
+  portal::PortalConfig cfg2;
+  assert(portal::load_config(cfg_path, cfg2));
+  assert(cfg2.screen_dim_sec == 120);
+  assert(cfg2.auto_sleep_min == 15);
+
+  // 7. Synthetic .cso (CISO v1) zlib extraction
+  const fs::path src_iso = tmp / "ISO" / "demo_game.iso";
+  if (fs::exists(src_iso)) {
+    std::ifstream in(src_iso, std::ios::binary);
+    std::vector<uint8_t> iso_bytes((std::istreambuf_iterator<char>(in)),
+                                   std::istreambuf_iterator<char>());
+    constexpr uint32_t kBlk = 2048;
+    const uint32_t nblk = static_cast<uint32_t>((iso_bytes.size() + kBlk - 1) / kBlk);
+    iso_bytes.resize(static_cast<size_t>(nblk) * kBlk, 0);
+
+    std::vector<uint8_t> cso(24 + (nblk + 1) * 4, 0);
+    std::memcpy(&cso[0], "CISO", 4);
+    write_u32_le(cso, 4, 24);
+    const uint64_t total_sz = iso_bytes.size();
+    write_u32_le(cso, 8, static_cast<uint32_t>(total_sz & 0xFFFFFFFFU));
+    write_u32_le(cso, 12, static_cast<uint32_t>(total_sz >> 32));
+    write_u32_le(cso, 16, kBlk);
+    cso[20] = 1;
+    cso[21] = 0;
+
+    for (uint32_t b = 0; b < nblk; ++b) {
+      const uint32_t pos = static_cast<uint32_t>(cso.size());
+      write_u32_le(cso, 24 + b * 4, pos);
+      std::vector<uint8_t> comp(kBlk * 2);
+      z_stream zs{};
+      assert(deflateInit2(&zs, Z_DEFAULT_COMPRESSION, Z_DEFLATED, -15, 8, Z_DEFAULT_STRATEGY) ==
+             Z_OK);
+      zs.next_in = &iso_bytes[b * kBlk];
+      zs.avail_in = kBlk;
+      zs.next_out = comp.data();
+      zs.avail_out = static_cast<uInt>(comp.size());
+      assert(deflate(&zs, Z_FINISH) == Z_STREAM_END);
+      const size_t clen = zs.total_out;
+      deflateEnd(&zs);
+      cso.insert(cso.end(), comp.begin(), comp.begin() + clen);
+    }
+    write_u32_le(cso, 24 + nblk * 4, static_cast<uint32_t>(cso.size()));
+
+    const fs::path cso_path = root / "ISO" / "demo_game.cso";
+    std::ofstream out(cso_path, std::ios::binary | std::ios::trunc);
+    out.write(reinterpret_cast<const char*>(cso.data()), static_cast<std::streamsize>(cso.size()));
+    out.close();
+
+    portal::PspGameEntry cso_entry;
+    cso_entry.path = cso_path.string();
+    cso_entry.format = "CSO";
+    assert(portal::extract_cso_metadata(cso_path.string(), (root / "cache").string(), cso_entry));
+    assert(!cso_entry.title.empty());
+    assert(!cso_entry.disc_id.empty());
+  }
+
+  // 8. Music Artist/Album inference & safe delete_media_file
+  const fs::path song = root / "Music" / "Daft Punk" / "Discovery" / "One More Time.mp3";
+  fs::create_directories(song.parent_path());
+  { std::ofstream f(song); f << "dummy-mp3"; }
+  const auto tracks = portal::scan_media_dir(root.string(), portal::MediaKind::Music);
+  assert(tracks.size() == 1);
+  assert(tracks[0].artist == "Daft Punk");
+  assert(tracks[0].album == "Discovery");
+  assert(portal::delete_media_file(tracks[0], root.string()));
+  assert(!fs::exists(song));
+
+  portal::MediaEntry bad_media;
+  bad_media.path = outside.string();
+  bad_media.kind = portal::MediaKind::Music;
+  assert(!portal::delete_media_file(bad_media, root.string()));
+  assert(fs::exists(outside));
+}
+
 int main() {
   const fs::path tmp = fs::temp_directory_path() / "portalos_core_tests";
   std::error_code ec;
@@ -602,6 +757,7 @@ int main() {
   test_app_install_and_services(tmp);
   test_robustness_helpers(tmp);
   test_ports(tmp);
+  test_v050_features(tmp);
 
   fs::remove_all(tmp, ec);
   std::cout << "[PortalOS] All core tests passed!\n";

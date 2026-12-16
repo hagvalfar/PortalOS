@@ -318,8 +318,21 @@ class XmbApp {
   std::vector<bool> setup_app_selected_;
 
   std::vector<PspGameEntry> games_;
+  GameStatsMap game_stats_;
+  enum class GameFilter { All = 0, Favorites = 1, Recent = 2 };
+  GameFilter game_filter_ = GameFilter::All;
+  std::vector<int> visible_game_indices_;
+  std::string pending_game_key_;
   std::vector<MediaEntry> photos_;
   std::vector<MediaEntry> music_;
+  enum class MusicSort { Title = 0, Artist = 1, Album = 2 };
+  MusicSort music_sort_ = MusicSort::Title;
+  std::string music_search_query_;
+  std::vector<int> visible_music_indices_;
+  bool music_search_open_ = false;
+  bool music_delete_confirm_open_ = false;
+  int music_delete_target_idx_ = -1;
+  int music_delete_cursor_ = 1;
   std::vector<MediaEntry> videos_;
 
   VshMenu vsh_menu_;
@@ -349,8 +362,24 @@ class XmbApp {
   int volume_osd_level_ = 0;
   void poll_volume_indicator(float dt);
   void render_volume_indicator(Renderer& r);
+  // Brightness indicator, fed by portal-powerd through /tmp/portal_brightness.
+  std::string brightness_seen_;
+  float brightness_poll_ = 0.0f;
+  float brightness_osd_timer_ = 0.0f;
+  int brightness_osd_level_ = 7;
+  void poll_brightness_indicator(float dt);
+  void render_brightness_indicator(Renderer& r);
+  // Idle dim & auto-sleep tracker.
+  float idle_sec_ = 0.0f;
+  bool screen_dimmed_ = false;
+  void update_idle_sleep(float dt, const InputState& input);
 
   bool home_confirm_open_ = false;
+  bool game_options_open_ = false;
+  bool game_options_is_port_ = false;
+  bool game_options_confirm_ = false;
+  int game_options_target_idx_ = 0;
+  int game_options_cursor_ = 0;
   bool suppress_help_bar_ = false;  // a modal draws its own help bar
   int home_confirm_cursor_ = 0;
 
@@ -368,6 +397,14 @@ class XmbApp {
   std::string resize_status_text_;
 
   void reload_libraries();
+  void rebuild_visible_games();
+  void rebuild_visible_music();
+  void handle_music_search_input(const InputState& input);
+  void render_music_search_overlay(Renderer& r);
+  void render_music_delete_confirm(Renderer& r);
+  void settle_play_session();
+  bool is_game_favorite(const PspGameEntry& g) const;
+  uint64_t game_playtime(const PspGameEntry& g) const;
   void start_background_scraper();
   void stop_background_scraper();
   void apply_active_theme();
@@ -378,8 +415,10 @@ class XmbApp {
   void toggle_device_bootlogo();
   std::string bootscreen_desc(const std::string& id) const;
   void draw_bottom_bar(Renderer& r, const std::string& ok_label, const std::string& back_label,
-                       const std::string& tri_label, const std::string& right_label);
+                       const std::string& tri_label, const std::string& right_label,
+                       const std::string& sq_label = "");
   void render_home_confirm(Renderer& r);
+  void render_game_options(Renderer& r);
   void render_active_screen(Renderer& r);
 
   std::mutex games_mutex_;
