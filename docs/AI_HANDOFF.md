@@ -133,13 +133,20 @@ Added full multi-target support (`-DPORTAL_TARGET_TG5040=ON`, shared `PORTAL_TAR
 - **Long actions must not block the UI thread.** Use a worker or `run_in_background` and poll for the result.
 - **Privacy:** never send the user's email or other personal data to external services.
 
-## Open points
+## Open points & known problems (TG5040)
 
-- **TG5040 hardware verification (latest build pushed via MTP, awaiting test feedback):**
-  - Verify `dr_mp3` MP3 playback quality & stability on TG5040.
-  - Verify `MENU` button (250 ms debounce + raw button 8 + evdev) in PortalOS and PPSSPP.
-  - Check `[PortalOS WiFi] ... | status: ... | ip: ...` in `PortalOS/portal.log` after connecting to a 2.4 GHz network / router (`ieee80211w=0` fix).
-  - Check `trimui_osdd pid:` in `PortalOS/portal.log` (whether stock firmware on the test unit is v1.1.0+ with `trimui_osdd`).
+- **TG5040 Wi-Fi still not connecting:**
+  - `wpa_cli` scan works (`scan='OK'`) and `connect` returns `ssid=OK psk=OK en=OK sel=OK`, but `wlan0` remained `NO-CARRIER` (no active connection to `Yggdrasil`).
+  - Hardware limitation: the Allwinner XR829 chip is **2.4 GHz only** — 5 GHz phone hotspots are invisible.
+  - The latest build (already copied to the device via MTP) adds `scan_ssid 1`, `ieee80211w 0` (WPA2/WPA3 mixed-mode fix for `wpa_supplicant 2.6`), `key_mgmt WPA-PSK`, `udhcpc -s`, and `[PortalOS WiFi] ... | status: ... | ip: ...` logging in `PortalOS/portal.log` to pinpoint whether association or DHCP is failing.
+- **TG5040 `MENU` button not working yet (PortalOS & ingame PPSSPP):**
+  - Pressing `MENU` did not trigger the VSH menu in PortalOS or the pause menu in PPSSPP (even with `Pause = 1-111,10-198,10-110,1-122,1-82` in `controls.ini`).
+  - The latest build adds a 250 ms debounce across `SDL_CONTROLLER_BUTTON_GUIDE`, raw joystick button 8, and evdev `BTN_MODE`/`KEY_MENU`. If it still does not respond, check the raw button code in *Apps → Input Tester* and inspect `/dev/input/event*` on the device.
+- **TG5040 in-game volume bar does not appear:**
+  - Audio & volume keys work (after fixing inverted ALSA `digital volume`), but no volume OSD bar appears over running games.
+  - `trimui_osdd` was only added in stock firmware v1.1.0+; `runportal.sh` now checks `/usr/trimui/osd/trimui_osdd` and `/usr/trimui/bin/trimui_osdd` and logs `trimui_osdd pid:` to `PortalOS/portal.log`.
+- **TG5040 MP3 playback (`dr_mp3` awaiting confirmation):**
+  - Stock `SDL2_mixer 2.0.1` (`libmad.so.0`) distorted audio and crashed with `SIGSEGV` (139) / `SIGABRT` (134, heap corruption), restarting `portal-xmb` onto the Game tab. Replaced with `dr_mp3` (`src/media/mp3_player.*`) in the latest build; needs playback confirmation on hardware.
 - **Version bump:** `CMakeLists.txt` and `src/core/network.hpp` are still at `0.45.7`; bump to `0.50.0` (and update `docs/PATCHNOTES.md`, `README.md`, `site/index.html`, wiki) when ready to tag v0.50.
 - **Ports:** only 2048 and Celeste Classic are tested. Each new port may need something else from a "real" TrimUI system; `ports.log` shows the input devices and the port's output.
 - **Cheat Downloader** needs a compatibility layer for NextUI libraries.
