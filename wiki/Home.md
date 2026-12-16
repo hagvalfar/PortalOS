@@ -80,10 +80,11 @@ See **[docs/PATCHNOTES.md](https://github.com/hagvalfar/PortalOS/blob/main/docs/
 2. **[Supported File Formats](Supported-File-Formats)** — Complete list of supported PSP ROM formats (`.iso`, `.cso`, `.chd`, `EBOOT.PBP`), media formats (Photo, Music, Video), themes, and apps.
 3. **[Controls & Daily Usage](Controls-and-Usage)** — Trimui Smart Pro S button mapping (`A / B / X / Y` & PlayStation icons), XMB categories, VSH Menu, Standby/Power, volume, USB file transfer (MTP), date & time, Input Tester, Button Remapper, Media Players, Wi-Fi, Bluetooth, and OTA Updates.
 4. **[Theme Creation Guide](Theme-Creation-Guide)** — Creating custom `.ptheme` packs (`theme.json`), wave colors, local testing, and publishing to the Theme Store.
-5. **[App Store & App Packaging](App-Store-and-Packaging)** — Installing PortMaster, RetroArch, Moonlight, Grout, PICO-8, FTP/SSH servers & more, plus packaging your own apps and `.pak.zip` bundles.
-6. **[Building from Source](Building-from-Source)** — Ubuntu PC preview, Docker TG5050 cross-compilation, building PPSSPP v2.0 (SDL3), building both SD images, and troubleshooting with `portal.log`.
-7. **[Roadmap](Roadmap)** — Milestones to `v1.0`: release pipeline, everyday comfort features and the Trimui Smart Pro (`TG5040`) port.
-8. **[Credits & Sources](Credits-and-Sources)** — Upstream open-source repositories, credits, and AI-assisted development note.
+5. **[App Store & App Packaging](App-Store-and-Packaging)** — Installing PortMaster, RetroArch, Moonlight, Grout, PICO-8, Cheat Downloader, FTP/SSH servers & more, plus packaging your own apps and `.pak.zip` bundles.
+6. **[PortalOS Sync](PortalOS-Sync)** — Sync PSP saves, music, pictures, themes & ROMs between two PortalOS handhelds over Wi-Fi, USB-C (`HOST` ↔ `DC`), or a USB flash drive.
+7. **[Building from Source](Building-from-Source)** — Ubuntu PC preview, Docker TG5050/TG5040 cross-compilation, building PPSSPP v2.0 (SDL3), building SD images, and troubleshooting with `portal.log`.
+8. **[Roadmap](Roadmap)** — Milestones to `v1.0`: release pipeline, everyday comfort features and the Trimui Smart Pro (`TG5040`) port.
+9. **[Credits & Sources](Credits-and-Sources)** — Upstream open-source repositories, credits, and AI-assisted development note.
 
 ---
 
