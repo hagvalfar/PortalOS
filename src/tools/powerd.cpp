@@ -435,7 +435,22 @@ bool wifi_link_down() {
 }
 
 void wifi_link_up() {
-  const int rc = std::system("ip link set wlan0 up >/dev/null 2>&1 || ifconfig wlan0 up >/dev/null 2>&1");
+  // Run reconnect in a background subshell so wake-up is instant (display & input
+  // resume immediately) while Wi-Fi re-associates and renews DHCP cleanly.
+  const int rc = std::system(
+      "(ip link set wlan0 up >/dev/null 2>&1 || ifconfig wlan0 up >/dev/null 2>&1; "
+      "iw dev wlan0 set power_save off >/dev/null 2>&1 || true; "
+      "sleep 1; "
+      "wpa_cli -p /var/run/wpa_supplicant -i wlan0 reconnect >/dev/null 2>&1 || "
+      "wpa_cli -i wlan0 reconnect >/dev/null 2>&1 || true; "
+      "wpa_cli -p /var/run/wpa_supplicant -i wlan0 reassociate >/dev/null 2>&1 || "
+      "wpa_cli -i wlan0 reassociate >/dev/null 2>&1 || true; "
+      "sleep 2; "
+      "if pidof udhcpc >/dev/null 2>&1; then killall -USR1 udhcpc >/dev/null 2>&1 || true; "
+      "elif [ -x /tmp/portal_udhcpc.sh ]; then "
+      "cd /tmp && udhcpc -i wlan0 -s /tmp/portal_udhcpc.sh -b -t 5 -T 3 -A 10 -p /var/run/udhcpc.wlan0.pid </dev/null >/dev/null 2>&1 & "
+      "else cd /tmp && udhcpc -i wlan0 -b -t 5 -T 3 -A 10 -p /var/run/udhcpc.wlan0.pid </dev/null >/dev/null 2>&1 & fi"
+      ") </dev/null >/dev/null 2>&1 &");
   (void)rc;
 }
 
