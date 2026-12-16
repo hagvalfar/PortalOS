@@ -1,5 +1,19 @@
 # PortalOS Patch Notes
 
+## v0.50.0 (Trimui Smart Pro TG5040, Comfort Features & OTA Hardening)
+
+- **Trimui Smart Pro (`TG5040`) support:** Full port for the Allwinner A133P / PowerVR GE8300 handheld alongside the Trimui Smart Pro S (`TG5050`).
+  - Ships as a ready-to-flash SD image with **PPSSPP 2.0 PowerVR** (`PortalOS-v0.50.0-TG5040-PPSSPP-2.0.img.xz`) plus dedicated `PortalOS-TG5040-OTA.tar.gz` updates.
+  - Tuned for TG5040 hardware: inverted ALSA `digital volume` audio fix, 64-bit-safe `dr_mp3` MP3 player, XR829 2.4 GHz Wi-Fi + custom `udhcpc` DHCP/DNS/route handler, clock restore + busybox `ntpd`, kernel 4.9-compatible `fatresize`, MENU button in PPSSPP (short press = pause menu, hold 1.5 s = save state & quit), A133P PPSSPP defaults, and fan / Home / L3 / R3 options hidden automatically.
+- **v0.50 comfort features (both devices):**
+  - **CSO metadata:** reads title, game ID and icon straight from compressed `.cso` images.
+  - **Game favorites, recent list & playtime tracking** with quick filtering.
+  - **Delete support** for Games, Ports and Music tracks (with confirmation).
+  - **Music search & sort** (by title, artist or album).
+  - **Auto-sleep timer & brightness hotkeys**, plus green battery percentage while charging.
+  - **Themed SD resize & OTA screens:** keep your active theme, custom wallpaper and language even while the SD card is unmounted.
+- **OTA safety & CI:** Device ID verification (`ota_device.txt`) prevents cross-device flashing, full BusyBox-compatible rollback archive restores all overwritten files on failure, and automated BusyBox OTA verification runs in GitHub Actions.
+
 ## v0.45.7 (Ports: MENU and Theme)
 
 - **MENU ends a running port** and brings you back to PortalOS, like on the stock firmware. Before, only the port's own exit (often SELECT + START) worked.

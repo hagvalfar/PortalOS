@@ -1,5 +1,14 @@
 #pragma once
 
+// Device name for user-visible texts.
+#ifdef PORTAL_TARGET_TG5040
+#define PORTAL_DEVICE_NAME "Trimui Smart Pro"
+#define PORTAL_DEVICE_NAME_UC "TRIMUI SMART PRO"
+#else
+#define PORTAL_DEVICE_NAME "Trimui Smart Pro S"
+#define PORTAL_DEVICE_NAME_UC "TRIMUI SMART PRO S"
+#endif
+
 #include <string>
 
 #include "core/config.hpp"

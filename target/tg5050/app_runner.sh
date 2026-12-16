@@ -43,10 +43,12 @@ PORTAL_DATA_DIR="${PORTAL_DIR}/appdata/${APP_ID}"
 PORTAL_LOG_DIR="${PORTAL_DIR}/logs"
 PORTAL_LOG_FILE="${PORTAL_LOG_DIR}/${APP_ID}.log"
 PORTAL_PLATFORM="tg5050"
+# NextUI device name for NextUI-based paks (DEVICE=...).
+PORTAL_NEXTUI_DEVICE="smartpros"
 PORTAL_VERSION="$(cat "${PORTAL_DIR}/version.txt" 2>/dev/null || echo unknown)"
 mkdir -p "${PORTAL_DATA_DIR}" "${PORTAL_LOG_DIR}" 2>/dev/null
 export PORTAL_SDCARD="${SDCARD}" PORTAL_LANG PORTAL_APP_ID PORTAL_APP_DIR PORTAL_DATA_DIR \
-  PORTAL_LOG_DIR PORTAL_LOG_FILE PORTAL_PLATFORM PORTAL_VERSION
+  PORTAL_LOG_DIR PORTAL_LOG_FILE PORTAL_PLATFORM PORTAL_NEXTUI_DEVICE PORTAL_VERSION
 # An app can leave a message (up to 3 lines) for PortalOS to show when it
 # returns, e.g. which files are missing.
 PORTAL_MESSAGE_FILE="/tmp/portal_app_message"
@@ -62,8 +64,8 @@ fi
 # Apps without app.json (stock TrimUI apps, packages of the old NextUI-based
 # store) get the variables NextUI paks expect.
 if [ ! -f "${APP_DIR}/app.json" ]; then
-  export SDCARD_PATH="${SDCARD}" PLATFORM="tg5050"
-  export USERDATA_PATH="${SDCARD}/.userdata/tg5050"
+  export SDCARD_PATH="${SDCARD}" PLATFORM="${PORTAL_PLATFORM}" DEVICE="${PORTAL_NEXTUI_DEVICE}"
+  export USERDATA_PATH="${SDCARD}/.userdata/${PORTAL_PLATFORM}"
   export SHARED_USERDATA_PATH="${SDCARD}/.userdata/shared"
   export LOGS_PATH="${PORTAL_LOG_DIR}"
   mkdir -p "${USERDATA_PATH}" "${SHARED_USERDATA_PATH}" 2>/dev/null

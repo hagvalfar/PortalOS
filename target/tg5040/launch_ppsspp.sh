@@ -89,16 +89,18 @@ if [ -f "${PPSSPP_INI}" ]; then
   fi
 fi
 
-# Trimui Smart Pro (TG5040) MENU button sends raw joystick button 8 (10-198) or
-# SDL Guide (10-110); bind both to Pause so MENU always opens the PPSSPP menu.
+# Trimui Smart Pro (TG5040) MENU button is raw joystick button 8, which the
+# gamecontrollerdb maps to SDL Guide; PPSSPP turns Guide into NKCODE_BACK
+# (10-4, see SDL/SDLJoystick.cpp). 10-198/10-110 are kept as fallbacks for
+# other mappings. Bind them all to Pause so MENU always opens the PPSSPP menu.
 CONTROLS_INI="${SDCARD}/.config/ppsspp/PSP/SYSTEM/controls.ini"
 mkdir -p "$(dirname "${CONTROLS_INI}")" 2>/dev/null || true
 if [ ! -f "${CONTROLS_INI}" ]; then
-  printf '[ControlMapping]\nPause = 1-111,10-198,10-110,1-122,1-82\n' > "${CONTROLS_INI}"
+  printf '[ControlMapping]\nPause = 1-111,10-4,10-198,10-110,1-122,1-82\n' > "${CONTROLS_INI}"
 elif grep -q '^Pause = ' "${CONTROLS_INI}"; then
-  sed -i 's/^Pause = .*/Pause = 1-111,10-198,10-110,1-122,1-82/' "${CONTROLS_INI}"
+  sed -i 's/^Pause = .*/Pause = 1-111,10-4,10-198,10-110,1-122,1-82/' "${CONTROLS_INI}"
 else
-  printf '\nPause = 1-111,10-198,10-110,1-122,1-82\n' >> "${CONTROLS_INI}"
+  printf '\nPause = 1-111,10-4,10-198,10-110,1-122,1-82\n' >> "${CONTROLS_INI}"
 fi
 
 cd "${PPSSPP_DIR}" || exit 1

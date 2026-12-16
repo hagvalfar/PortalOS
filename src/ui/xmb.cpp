@@ -111,6 +111,17 @@ int read_battery_percent() {
   return 100;
 }
 
+// Charger connected and charging (NextUI/MinUI read the same AXP2202 nodes).
+bool battery_charging() {
+  std::ifstream usb("/sys/class/power_supply/axp2202-usb/online");
+  int online = 0;
+  if (!(usb >> online) || online != 1) return false;
+  std::ifstream st("/sys/class/power_supply/axp2202-battery/status");
+  std::string status;
+  st >> status;
+  return status == "Charging" || status == "Full";
+}
+
 std::string current_clock_str(bool use_12h) {
   std::time_t now = std::time(nullptr);
   std::tm tm_now{};
@@ -995,32 +1006,34 @@ namespace {
 struct TimeZoneChoice {
   const char* id;
   const char* label;
+  // POSIX rule, used when the firmware has no /usr/share/zoneinfo (TG5040).
+  const char* posix;
 };
 constexpr std::array<TimeZoneChoice, 24> kTimeZones = {{
-    {"Europe/Berlin", "Berlin / Wien / Zürich"},
-    {"Europe/London", "London / Lisboa"},
-    {"Europe/Paris", "Paris / Madrid / Roma"},
-    {"Europe/Amsterdam", "Amsterdam / Brussels"},
-    {"Europe/Warsaw", "Warszawa / Praha"},
-    {"Europe/Stockholm", "Stockholm / Oslo"},
-    {"Europe/Helsinki", "Helsinki / Athens"},
-    {"Europe/Istanbul", "Istanbul"},
-    {"Europe/Moscow", "Moscow"},
-    {"Asia/Dubai", "Dubai"},
-    {"Asia/Kolkata", "India"},
-    {"Asia/Bangkok", "Bangkok / Jakarta"},
-    {"Asia/Shanghai", "China / Singapore"},
-    {"Asia/Tokyo", "Tokyo / Seoul"},
-    {"Australia/Sydney", "Sydney / Melbourne"},
-    {"Pacific/Auckland", "Auckland"},
-    {"America/Sao_Paulo", "São Paulo"},
-    {"America/New_York", "New York / Toronto"},
-    {"America/Chicago", "Chicago / Mexico City"},
-    {"America/Denver", "Denver"},
-    {"America/Los_Angeles", "Los Angeles / Vancouver"},
-    {"America/Anchorage", "Anchorage"},
-    {"Pacific/Honolulu", "Honolulu"},
-    {"UTC", "UTC"},
+    {"Europe/Berlin", "Berlin / Wien / Zürich", "CET-1CEST,M3.5.0,M10.5.0/3"},
+    {"Europe/London", "London / Lisboa", "GMT0BST,M3.5.0/1,M10.5.0"},
+    {"Europe/Paris", "Paris / Madrid / Roma", "CET-1CEST,M3.5.0,M10.5.0/3"},
+    {"Europe/Amsterdam", "Amsterdam / Brussels", "CET-1CEST,M3.5.0,M10.5.0/3"},
+    {"Europe/Warsaw", "Warszawa / Praha", "CET-1CEST,M3.5.0,M10.5.0/3"},
+    {"Europe/Stockholm", "Stockholm / Oslo", "CET-1CEST,M3.5.0,M10.5.0/3"},
+    {"Europe/Helsinki", "Helsinki / Athens", "EET-2EEST,M3.5.0/3,M10.5.0/4"},
+    {"Europe/Istanbul", "Istanbul", "<+03>-3"},
+    {"Europe/Moscow", "Moscow", "MSK-3"},
+    {"Asia/Dubai", "Dubai", "<+04>-4"},
+    {"Asia/Kolkata", "India", "IST-5:30"},
+    {"Asia/Bangkok", "Bangkok / Jakarta", "<+07>-7"},
+    {"Asia/Shanghai", "China / Singapore", "CST-8"},
+    {"Asia/Tokyo", "Tokyo / Seoul", "JST-9"},
+    {"Australia/Sydney", "Sydney / Melbourne", "AEST-10AEDT,M10.1.0,M4.1.0/3"},
+    {"Pacific/Auckland", "Auckland", "NZST-12NZDT,M9.5.0,M4.1.0/3"},
+    {"America/Sao_Paulo", "São Paulo", "<-03>3"},
+    {"America/New_York", "New York / Toronto", "EST5EDT,M3.2.0,M11.1.0"},
+    {"America/Chicago", "Chicago / Mexico City", "CST6CDT,M3.2.0,M11.1.0"},
+    {"America/Denver", "Denver", "MST7MDT,M3.2.0,M11.1.0"},
+    {"America/Los_Angeles", "Los Angeles / Vancouver", "PST8PDT,M3.2.0,M11.1.0"},
+    {"America/Anchorage", "Anchorage", "AKST9AKDT,M3.2.0,M11.1.0"},
+    {"Pacific/Honolulu", "Honolulu", "HST10"},
+    {"UTC", "UTC", "UTC0"},
 }};
 
 int timezone_index(const std::string& id) {
@@ -1036,8 +1049,12 @@ bool clock_is_utc() { return path_exists("/mnt/UDISK/portal_clock_utc"); }
 void XmbApp::apply_timezone() {
   clock_utc_ = clock_is_utc();
   if (clock_utc_) {
-    const std::string tz = ":/usr/share/zoneinfo/" + cfg_.timezone;
-    setenv("TZ", tz.c_str(), 1);
+    const std::string zone_file = "/usr/share/zoneinfo/" + cfg_.timezone;
+    if (path_exists(zone_file)) {
+      setenv("TZ", (":" + zone_file).c_str(), 1);
+    } else {
+      setenv("TZ", kTimeZones[static_cast<std::size_t>(timezone_index(cfg_.timezone))].posix, 1);
+    }
   } else {
     setenv("TZ", "UTC0", 1);
   }
@@ -3068,15 +3085,19 @@ void XmbApp::draw_status_bar(Renderer& r) {
   // sysfs reads go through the kernel's power-supply driver; the value only
   // changes slowly, so poll it every 5 s instead of every frame.
   static int bat = -1;
+  static bool charging = false;
   static Uint32 bat_ticks = 0;
   const Uint32 now_ticks = SDL_GetTicks();
   if (bat < 0 || now_ticks - bat_ticks > 5000) {
     bat = read_battery_percent();
+    charging = battery_charging();
     bat_ticks = now_ticks;
   }
   if (cfg_.show_battery_percent) {
     const std::string bat_str = std::to_string(bat) + "%";
-    r.draw_text(bat_str, rx, 14.0f, 20, {1.0f, 1.0f, 1.0f, 0.95f}, false, true);
+    // Green while the charger is connected and charging.
+    const Color4 bat_color = charging ? Color4{0.45f, 0.95f, 0.45f, 0.95f} : Color4{1.0f, 1.0f, 1.0f, 0.95f};
+    r.draw_text(bat_str, rx, 14.0f, 20, bat_color, false, true);
     rx -= static_cast<float>(r.measure_text_width(bat_str, 20)) + 10.0f;
   }
   // Pre-scaled *_sm icons drawn at their native pixel size stay sharp; the
@@ -3470,7 +3491,7 @@ void XmbApp::render_active_screen(Renderer& r) {
     }
     r.draw_text("PortalOS", Renderer::kWidth * 0.5f, 304.0f, 66,
                 {1.0f, 1.0f, 1.0f, logo_alpha}, true);
-    r.draw_text("PORTABLE SYSTEM  •  TRIMUI SMART PRO S", Renderer::kWidth * 0.5f, 388.0f, 17,
+    r.draw_text("PORTABLE SYSTEM  •  " PORTAL_DEVICE_NAME_UC, Renderer::kWidth * 0.5f, 388.0f, 17,
                 {0.75f, 0.90f, 1.0f, logo_alpha * 0.85f}, true);
     return;
   }
@@ -3821,6 +3842,13 @@ void XmbApp::render_active_screen(Renderer& r) {
   }
 
   if (screen_ == AppScreen::ExpandingSdView) {
+    // Same wallpaper as the XMB (runportal.sh copies it to RAM for the resize).
+    if (!cfg_.custom_wallpaper.empty()) {
+      if (GLuint bg_tex = r.load_image_texture(cfg_.custom_wallpaper)) {
+        r.draw_texture(bg_tex, 0, 0, Renderer::kWidth, Renderer::kHeight, 0.45f);
+        r.draw_rect(0, 0, Renderer::kWidth, Renderer::kHeight, {0.0f, 0.02f, 0.06f, 0.30f});
+      }
+    }
     // The update screen has no "large cards" note below the bar.
     r.draw_rounded_rect(180.0f, 180.0f, 920.0f, ota_ui_mode_ ? 260.0f : 340.0f, style::kRadius,
                         style::kSurface);

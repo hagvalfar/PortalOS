@@ -100,7 +100,8 @@ PortalOS runs every script through `PortalOS/app_runner.sh`, which sets:
 | `PORTAL_LOG_FILE` | `/mnt/SDCARD/PortalOS/logs/<id>.log` |
 | `PORTAL_LANG` | the user's language code (`en`, `de`, ...) |
 | `PORTAL_SDCARD` | `/mnt/SDCARD` |
-| `PORTAL_PLATFORM` | `tg5050` |
+| `PORTAL_PLATFORM` | `tg5050` (Smart Pro S) or `tg5040` (Smart Pro) |
+| `PORTAL_NEXTUI_DEVICE` | NextUI `DEVICE` name: `smartpros` (tg5050) or `smartpro` (tg5040) |
 | `PORTAL_VERSION` | the running PortalOS version |
 | `PATH` | `<app>/bin` first |
 | `LD_LIBRARY_PATH` | `<app>/lib` first, then the system libraries |

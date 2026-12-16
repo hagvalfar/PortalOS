@@ -6,28 +6,31 @@
 
 🌐 **[PortalOS website](https://hagvalfar.github.io/PortalOS/)**
 
-**PortalOS** is a lightweight, native C++20 / OpenGL ES **PSP-style XMB (XrossMediaBar)** operating environment built specifically for the **Trimui Smart Pro S (`TG5050`)**.
+**PortalOS** is a lightweight, native C++20 / OpenGL ES **PSP-style XMB (XrossMediaBar)** operating environment built for the **Trimui Smart Pro S (`TG5050`)** and **Trimui Smart Pro (`TG5040`)**.
 
-It transforms the Trimui Smart Pro S into a sleek, dedicated PSP gaming and media handheld while keeping Trimui's official `TG5050` Linux kernel, Mali-G57 Vulkan/GLES drivers, Wi-Fi 6, Bluetooth 5.4, active cooling fan, and RGB joystick rings.
+It transforms both Trimui Smart Pro handhelds into a sleek, dedicated PSP gaming and media console while keeping Trimui's official Linux kernels and hardware drivers (Mali-G57 Vulkan & active fan on `TG5050`; PowerVR GE8300 Vulkan on `TG5040`, Wi-Fi, Bluetooth, and RGB joystick rings).
 
 ---
 
-## Official Editions (`v0.44`)
+## Official Editions (`v0.50.0`)
 
-PortalOS ships in **two official SD card editions** so you can choose between Trimui's stock PPSSPP build or the latest PPSSPP 2.0 release:
+PortalOS ships as ready-to-flash SD card images for both devices:
 
-| Edition | Image Asset | PPSSPP Backend | Highlights |
-|---|---|---|---|
-| **PPSSPP 1.19.3** | `PortalOS-v0.44-TG5050-PPSSPP-1.19.3.img.xz` | Stock TG5050 PPSSPP 1.19.3 (SDL2) | Proven stock stability, Vulkan & OpenGL ES |
-| **PPSSPP 2.0** | `PortalOS-v0.44-TG5050-PPSSPP-2.0.img.xz` | Cross-compiled PPSSPP v2.0 (static SDL3) | Latest PPSSPP 2.0 fixes & features, KMSDRM/Mali Vulkan & OpenGL ES |
+| Device | Edition | Image Asset | PPSSPP Backend | Highlights |
+|---|---|---|---|---|
+| **Trimui Smart Pro (`TG5040`)** | **PPSSPP 2.0 PowerVR** | `PortalOS-v0.50.0-TG5040-PPSSPP-2.0.img.xz` | PPSSPP v2.0 PowerVR (`PPSSPPSDL_TrimUI`) | Tuned for Allwinner A133P / PowerVR GE8300 (Vulkan + OpenGL fallback) |
+| **Trimui Smart Pro S (`TG5050`)** | **PPSSPP 1.19.3** | `PortalOS-v0.44-TG5050-PPSSPP-1.19.3.img.xz` | Stock TG5050 PPSSPP 1.19.3 (SDL2) | Proven stock stability, Vulkan & OpenGL ES (update via OTA to `v0.50.0`) |
+| **Trimui Smart Pro S (`TG5050`)** | **PPSSPP 2.0** | `PortalOS-v0.44-TG5050-PPSSPP-2.0.img.xz` | Cross-compiled PPSSPP v2.0 (static SDL3) | Latest PPSSPP 2.0 fixes & features (update via OTA to `v0.50.0`) |
 
-> **Upgrading from `v0.42` or earlier:** Earlier builds lacked either the HTTPS CA bundle (`v0.2.1`) or the boot-time DHCP client (`v0.42`), so flashing **`v0.43`** once gives you working Wi-Fi DNS, large-card SD auto-resize, power-on logo switching, and reliable OTA updates going forward.
+> **Important:** Match the image and OTA package to your device (`TG5050` for Smart Pro S, `TG5040` for Smart Pro). Since `v0.50.0`, PortalOS automatically rejects wrong-device OTA packages.
 
-Download both editions from **[GitHub Releases](https://github.com/hagvalfar/PortalOS/releases)**.
+Download all editions from **[GitHub Releases](https://github.com/hagvalfar/PortalOS/releases)**.
 
 ---
 
 ## What's New
+
+**v0.50.0:** Full **Trimui Smart Pro (`TG5040`)** port with dedicated PPSSPP 2.0 PowerVR SD image and OTA; CSO metadata, favorites/recent/playtime, Game/Port/Music delete, Music search & sort, auto-sleep & brightness hotkeys, green charging indicator, themed SD resize screen, and device-checked OTA rollback.
 
 **v0.45.7:** MENU ends a running port; PortMaster gets a PortalOS theme.
 
@@ -59,12 +62,13 @@ See **[docs/PATCHNOTES.md](https://github.com/hagvalfar/PortalOS/blob/main/docs/
 
 ---
 
-## Hardware Target (`TG5050`)
+## Supported Hardware (`TG5050` & `TG5040`)
 
-- **Device:** Trimui Smart Pro S (`TG5050`) — *do not flash `TG5040` images on the Smart Pro S!*
-- **SoC / GPU:** Allwinner A523 (8× Cortex-A55) + ARM Mali-G57 MC1 (Vulkan & OpenGL ES)
-- **Display:** 4.96" IPS, 1280×720 (exact 16:9 PSP aspect ratio)
-- **Memory:** 1 GB LPDDR4X + **512 MiB LZ4/ZSTD zRAM Swap** (PortalOS unloads itself when launching PPSSPP so games get maximum RAM)
+- **Trimui Smart Pro S (`TG5050`):** Allwinner A523 (8× Cortex-A55) + ARM Mali-G57 MC1 (Vulkan & OpenGL ES), Wi-Fi 6, Bluetooth 5.4, active fan, L3/R3 & Home button.
+- **Trimui Smart Pro (`TG5040`):** Allwinner A133P (4× Cortex-A53) + PowerVR GE8300 (Vulkan & OpenGL ES), 2.4 GHz Wi-Fi (XR829), Bluetooth, passive cooling.
+- **Display:** 4.96" IPS, 1280×720 (exact 16:9 PSP aspect ratio) on both devices.
+- **Memory:** 1 GB LPDDR4X + **512 MiB LZ4/ZSTD zRAM Swap** (PortalOS unloads itself when launching PPSSPP so games get maximum RAM).
+- *Do not flash `TG5040` images on a `TG5050` (Smart Pro S) or vice versa!*
 
 ---
 
@@ -81,4 +85,4 @@ See **[docs/PATCHNOTES.md](https://github.com/hagvalfar/PortalOS/blob/main/docs/
 
 ---
 
-> **Development Note:** PortalOS was developed collaboratively with AI assistance and tested directly on real Trimui Smart Pro S (`TG5050`) hardware. Contributions, bug reports, translations, and custom themes are welcome!
+> **Development Note:** PortalOS was developed collaboratively with AI assistance and tested directly on real Trimui Smart Pro S (`TG5050`) and Trimui Smart Pro (`TG5040`) hardware. Contributions, bug reports, translations, and custom themes are welcome!

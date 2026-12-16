@@ -112,6 +112,8 @@ fi
 
 cp -r "${ROOT_DIR}/assets" "${SD_STAGE}/PortalOS/"
 cp "${ROOT_DIR}/target/tg5040/"*.sh "${SD_STAGE}/PortalOS/"
+date +%s > "${SD_STAGE}/PortalOS/build_epoch.txt"
+printf 'tg5040\n' > "${SD_STAGE}/PortalOS/ota_device.txt"
 chmod +x "${SD_STAGE}/PortalOS/"*.sh
 cp "${ROOT_DIR}/target/tg5040/.tmp_update/updater" "${SD_STAGE}/.tmp_update/updater"
 cp "${ROOT_DIR}/target/tg5040/.tmp_update/tg5040.sh" "${SD_STAGE}/.tmp_update/tg5040.sh"

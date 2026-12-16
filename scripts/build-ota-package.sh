@@ -33,6 +33,8 @@ mkdir -p "${STAGE_DIR}/PortalOS/bin" \
 # Device ID and version manifest (checked by portal-xmb & runportal.sh before applying OTA)
 printf '%s\n' "${DEVICE}" > "${STAGE_DIR}/PortalOS/ota_device.txt"
 printf '%s\n' "${VERSION}" > "${STAGE_DIR}/PortalOS/ota_version.txt"
+# Build time: lower bound for the clock at boot (TG5040 has no synced clock).
+date +%s > "${STAGE_DIR}/PortalOS/build_epoch.txt"
 
 cp "${TG_BIN}" "${STAGE_DIR}/PortalOS/bin/portal-xmb"
 chmod +x "${STAGE_DIR}/PortalOS/bin/portal-xmb"
@@ -60,7 +62,7 @@ fi
 
 cp -r "${ROOT_DIR}/assets" "${STAGE_DIR}/PortalOS/assets"
 
-for script in runportal.sh launch_ppsspp.sh expand_sdcard.sh install_bootlogo.sh usb_mtp.sh time_sync.sh app_runner.sh; do
+for script in runportal.sh launch_ppsspp.sh expand_sdcard.sh install_bootlogo.sh usb_mtp.sh time_sync.sh app_runner.sh udhcpc_portal.sh; do
   if [[ -f "${TARGET_DIR}/${script}" ]]; then
     cp "${TARGET_DIR}/${script}" "${STAGE_DIR}/PortalOS/${script}"
     chmod +x "${STAGE_DIR}/PortalOS/${script}"

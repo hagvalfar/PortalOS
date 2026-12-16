@@ -9,11 +9,11 @@
   <img src="docs/screenshots/game.png" alt="PortalOS XMB, Game category" width="720">
 </p>
 
-**PortalOS** is a lightweight, native C++20 / OpenGL ES **PSP-style XMB (XrossMediaBar)** operating environment built specifically for the **Trimui Smart Pro S (`TG5050`)**.
+**PortalOS** is a lightweight, native C++20 / OpenGL ES **PSP-style XMB (XrossMediaBar)** operating environment built for the **Trimui Smart Pro S (`TG5050`)** and **Trimui Smart Pro (`TG5040`)**.
 
-Designed to turn the Trimui Smart Pro S into a sleek, dedicated modern PSP & media handheld, PortalOS replaces the stock interface while keeping the official `TG5050` Linux kernel and hardware drivers (Mali-G57 Vulkan, Wi-Fi 6, Bluetooth 5.4, active cooling fan, and RGB joystick rings).
+Designed to turn both Trimui Smart Pro handhelds into sleek, dedicated modern PSP & media consoles, PortalOS replaces the stock interface while keeping Trimui's official Linux kernels and hardware drivers (Mali-G57 Vulkan, Wi-Fi 6, Bluetooth 5.4, active fan on `TG5050`; PowerVR GE8300 Vulkan, 2.4 GHz Wi-Fi on `TG5040`, and RGB joystick rings).
 
-🌐 **[Website](https://hagvalfar.github.io/PortalOS/)** · 📖 **[Full Documentation & Guides in the PortalOS Wiki](https://github.com/hagvalfar/PortalOS/wiki)** · 📦 **[Download Latest Release (`v0.45.7`)](https://github.com/hagvalfar/PortalOS/releases)** · 📝 **[Patch Notes](docs/PATCHNOTES.md)**
+🌐 **[Website](https://hagvalfar.github.io/PortalOS/)** · 📖 **[Full Documentation & Guides in the PortalOS Wiki](https://github.com/hagvalfar/PortalOS/wiki)** · 📦 **[Download Latest Release (`v0.50.0`)](https://github.com/hagvalfar/PortalOS/releases)** · 📝 **[Patch Notes](docs/PATCHNOTES.md)**
 
 ---
 
@@ -32,8 +32,8 @@ Designed to turn the Trimui Smart Pro S into a sleek, dedicated modern PSP & med
 
 ## Target Hardware
 
-- **Device:** Trimui Smart Pro S (`TG5050`)
-- **SoC / GPU:** Allwinner A523 (8× Cortex-A55) + ARM Mali-G57 MC1 (Vulkan & OpenGL ES)
+- **Trimui Smart Pro S (`TG5050`):** Allwinner A523 (8× Cortex-A55) + ARM Mali-G57 MC1 (Vulkan & OpenGL ES), Wi-Fi 6, Bluetooth 5.4, active cooling fan
+- **Trimui Smart Pro (`TG5040`):** Allwinner A133P (4× Cortex-A53) + PowerVR GE8300 (Vulkan & OpenGL ES), 2.4 GHz Wi-Fi (XR829), Bluetooth
 - **Display:** 4.96" IPS, 1280×720 (exact 16:9 PSP aspect ratio)
 - **Memory:** 1 GB LPDDR4X + **512 MiB LZ4/ZSTD zRAM Swap** (PortalOS uses a lean native C++/SDL2/GLES shell and unloads itself when launching PPSSPP so games get maximum RAM)
 
@@ -84,15 +84,16 @@ Designed to turn the Trimui Smart Pro S into a sleek, dedicated modern PSP & med
 ./scripts/build-pc.sh
 ```
 
-## Flashing & Installing on Trimui Smart Pro S (`TG5050`)
+## Flashing & Installing on Trimui Smart Pro (`TG5040`) & Smart Pro S (`TG5050`)
 
 - **Device & SD Image Setup:** [docs/TSPS_SETUP.md](docs/TSPS_SETUP.md)
 - **Creating Themes & App Store Packages:** [docs/THEMES_AND_APPS.md](docs/THEMES_AND_APPS.md) · [App format](docs/APP_FORMAT.md)
 
 ### Pre-Built Releases (Recommended)
 
-Download either edition from [GitHub Releases](https://github.com/hagvalfar/PortalOS/releases). The SD images are from `v0.44`; after the first boot, **Settings → System Update** brings the device to the latest version:
-- **`PortalOS-v0.44-TG5050-PPSSPP-1.19.3.img.xz`** — Stable Stock PPSSPP 1.19.3 edition
+Download the matching image for your device from [GitHub Releases](https://github.com/hagvalfar/PortalOS/releases):
+- **`PortalOS-v0.50.0-TG5040-PPSSPP-2.0.img.xz`** — **Trimui Smart Pro (`TG5040`)** with PPSSPP 2.0 PowerVR
+- **`PortalOS-v0.44-TG5050-PPSSPP-1.19.3.img.xz`** — **Trimui Smart Pro S (`TG5050`)** Stock PPSSPP 1.19.3 edition (update via **Settings → System Update** to `v0.50.0`)
 - **`PortalOS-v0.44-TG5050-PPSSPP-2.0.img.xz`** — Modern PPSSPP 2.0 (SDL3) edition
 - **`PortalOS-TG5050-OTA.tar.gz`** — Lightweight in-place OTA update package (installed automatically via **Settings → System Update** without touching your ROMs, saves, configs, or PPSSPP edition; includes Mozilla CA bundle `cacert.pem` and boot-time DHCP so HTTPS/OTA works out of the box from `v0.43` onward)
 

@@ -471,6 +471,10 @@ void test_ota_helpers() {
   assert(portal::is_newer_version("1.0.0", "0.9.9"));
   assert(!portal::is_newer_version("0.2.0", "0.2.0"));
   assert(!portal::is_newer_version("0.1.9", "0.2.0"));
+  // App package revisions (fourth part).
+  assert(portal::is_newer_version("5.4.1.1", "5.4.1.0"));
+  assert(portal::is_newer_version("1.1.1.1", "1.1.1"));
+  assert(!portal::is_newer_version("1.1.1", "1.1.1.0"));
 
   const std::string fake_json = R"({
     "tag_name": "v0.2.1",

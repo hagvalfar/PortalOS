@@ -168,6 +168,13 @@ kill_sd_holders() {
   p=$$
   while [ -n "${p}" ] && [ "${p}" -gt 1 ]; do
     p="$(sed -n 's/^PPid:[[:space:]]*//p' "/proc/${p}/status" 2>/dev/null)"
+    [ -n "${p}" ] || break
+    # TG5040: the stock /usr/trimui/bin/runtrimui.sh starts our updater as a
+    # child and waits with its working directory on the card. It only waits
+    # (our chain runs from /tmp and is reparented to init), so it may go.
+    if [ "$(cat "/proc/${p}/comm" 2>/dev/null)" = "runtrimui.sh" ]; then
+      case "$(readlink "/proc/${p}/cwd" 2>/dev/null)" in "${SD_MNT}"*) continue ;; esac
+    fi
     keep="${keep}${p} "
   done
   for d in /proc/[0-9]*; do

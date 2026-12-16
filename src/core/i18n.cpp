@@ -81,8 +81,8 @@ constexpr Entry kStrings[] = {
     {"set.time_sync", "Sync Time Now", "Uhrzeit jetzt synchronisieren"},
     {"toast.time_sync", "Syncing time over the internet...", "Uhrzeit wird über das Internet synchronisiert..."},
     {"set.reboot", "Restart System", "System neu starten"},
-    {"set.reboot_sub", "Reboot the Trimui Smart Pro S",
-     "Trimui Smart Pro S neu starten"},
+    {"set.reboot_sub", "Reboot the " PORTAL_DEVICE_NAME,
+     PORTAL_DEVICE_NAME " neu starten"},
     {"set.shutdown", "Shut Down", "Gerät ausschalten"},
     {"set.shutdown_sub", "Power off the device safely",
      "Gerät sicher herunterfahren"},
@@ -179,7 +179,7 @@ constexpr Entry kStrings[] = {
     {"ota.failed", "Update failed. The previous version is kept.",
      "Update fehlgeschlagen. Die bisherige Version bleibt erhalten."},
     {"ota.complete", "Update installed. Restarting...", "Update installiert. Neustart..."},
-    {"inputtest.title", "TRIMUI SMART PRO S — INPUT TESTER", "TRIMUI SMART PRO S — TASTEN-TESTER"},
+    {"inputtest.title", PORTAL_DEVICE_NAME_UC " — INPUT TESTER", PORTAL_DEVICE_NAME_UC " — TASTEN-TESTER"},
     {"inputtest.exit", "Hold SELECT + START to exit", "SELECT + START halten zum Beenden"},
     {"remap.title", "BUTTON REMAPPER", "TASTENBELEGUNG"},
     {"remap.prompt", "Press any controller button to bind...",
@@ -530,6 +530,14 @@ void load_lang_file(int idx, const std::string& path) {
     if (eq == std::string::npos || eq == 0) continue;
     std::string k = line.substr(0, eq);
     std::string v = line.substr(eq + 1);
+    // {device} / {DEVICE}: the device name, so one text fits both devices.
+    for (const auto& [ph, name] : {std::pair<const char*, const char*>{"{device}", PORTAL_DEVICE_NAME},
+                                   std::pair<const char*, const char*>{"{DEVICE}", PORTAL_DEVICE_NAME_UC}}) {
+      for (auto p = v.find(ph); p != std::string::npos; p = v.find(ph, p)) {
+        v.replace(p, std::strlen(ph), name);
+        p += std::strlen(name);
+      }
+    }
     g_tables[idx][std::move(k)] = std::move(v);
   }
 }

@@ -1,3 +1,4 @@
+#include <cstdio>
 #include "core/input.hpp"
 #include "core/hardware.hpp"
 
@@ -165,9 +166,19 @@ void InputManager::open_first_controller() {
   if (controller_) return;
   const int count = SDL_NumJoysticks();
   for (int i = 0; i < count; ++i) {
-    if (SDL_IsGameController(i)) {
+#ifdef PORTAL_TARGET_TG5040
+    // Log every joystick with GUID and mapping: PPSSPP (SDL3) needs a mapping
+    // that matches this GUID for MENU (guide) to reach its pause menu.
+    char guid[64] = {};
+    SDL_JoystickGetGUIDString(SDL_JoystickGetDeviceGUID(i), guid, sizeof(guid));
+    char* mapping = SDL_GameControllerMappingForDeviceIndex(i);
+    std::fprintf(stderr, "[PortalOS Input] joystick %d '%s' guid=%s gamecontroller=%d mapping=%s\n", i,
+                 SDL_JoystickNameForIndex(i) ? SDL_JoystickNameForIndex(i) : "?", guid,
+                 SDL_IsGameController(i) ? 1 : 0, mapping ? mapping : "(none)");
+    if (mapping) SDL_free(mapping);
+#endif
+    if (!controller_ && SDL_IsGameController(i)) {
       controller_ = SDL_GameControllerOpen(i);
-      if (controller_) break;
     }
   }
 }
@@ -374,6 +385,13 @@ void InputManager::poll(bool swap_xo, InputState& state) {
   }
 
   poll_evdev_special_keys(state);
+#ifdef PORTAL_TARGET_TG5040
+  // Holding MENU quits a game (portal-powerd); that press must not open the
+  // VSH menu once PortalOS is back, so MENU is ignored right after start.
+  if (SDL_GetTicks() < 2500) {
+    state.pressed[static_cast<std::size_t>(Action::Menu)] = false;
+  }
+#endif
 
   if (controller_) {
     const int ax = SDL_GameControllerGetAxis(controller_, SDL_CONTROLLER_AXIS_LEFTX);

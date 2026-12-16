@@ -4,6 +4,7 @@
 
 #include <algorithm>
 #include <array>
+#include <chrono>
 #include <cstdio>
 #include <cstdlib>
 #include <filesystem>
@@ -11,6 +12,7 @@
 #include <ctime>
 #include <iterator>
 #include <sstream>
+#include <thread>
 
 #include <sys/wait.h>
 
@@ -126,12 +128,22 @@ std::string get_wifi_status_text() {
     return "Disconnected";
   }
   if (has_cmd("wpa_cli")) {
-    const std::string out = run_capture(wpa_cli_prefix() + " status 2>/dev/null | grep '^ssid='");
-    if (out.rfind("ssid=", 0) == 0) {
-      std::string ssid = out.substr(5);
-      while (!ssid.empty() && (ssid.back() == '\n' || ssid.back() == '\r')) ssid.pop_back();
-      if (!ssid.empty()) return "Connected: " + ssid;
+    // "Connected" only once associated (COMPLETED) and with an address; an
+    // ssid= line alone also shows up while still associating.
+    const std::string st = run_capture(wpa_cli_prefix() + " status 2>/dev/null");
+    std::string ssid, state, ip;
+    std::istringstream ls(st);
+    std::string line;
+    while (std::getline(ls, line)) {
+      while (!line.empty() && (line.back() == '\r' || line.back() == ' ')) line.pop_back();
+      if (line.rfind("ssid=", 0) == 0) ssid = line.substr(5);
+      else if (line.rfind("wpa_state=", 0) == 0) state = line.substr(10);
+      else if (line.rfind("ip_address=", 0) == 0) ip = line.substr(11);
     }
+    if (!ssid.empty() && state == "COMPLETED") {
+      return ip.empty() ? "Joined: " + ssid + " (no IP)" : "Connected: " + ssid;
+    }
+    if (!ssid.empty() && !state.empty()) return "Connecting: " + ssid;
   }
   return "Disconnected";
 }
@@ -251,7 +263,7 @@ std::vector<WifiNetwork> scan_wifi_networks() {
         conf = "/etc/wifi/wpa_supplicant.conf";
       } else {
         conf = "/tmp/wpa_supplicant.conf";
-        run_quiet("printf 'ctrl_interface=/var/run/wpa_supplicant\\nupdate_config=1\\n' > /tmp/wpa_supplicant.conf");
+        run_quiet("printf 'ctrl_interface=/var/run/wpa_supplicant\\ndisable_scan_offload=1\\nupdate_config=1\\n' > /tmp/wpa_supplicant.conf");
       }
       const std::string qc = shell_quote(conf);
       run_quiet("wpa_supplicant -B -D nl80211 -i wlan0 -c " + qc + " >/dev/null 2>&1 || "
@@ -281,6 +293,19 @@ std::vector<WifiNetwork> scan_wifi_networks() {
                  wpa.c_str(),
                  scan_out.empty() ? "" : scan_out.substr(0, scan_out.find('\n')).c_str(),
                  out.size());
+    {
+      // Log the networks themselves (freq / flags show 5 GHz or WPA3-only
+      // networks), but only when the list changed, to keep the log short.
+      static std::string last_logged;
+      if (out != last_logged) {
+        last_logged = out;
+        std::istringstream rows(out);
+        std::string row;
+        while (std::getline(rows, row)) {
+          if (!row.empty()) std::fprintf(stderr, "[PortalOS WiFi]   ap: %s\n", row.c_str());
+        }
+      }
+    }
     std::istringstream ss(out);
     std::string line;
     while (std::getline(ss, line)) {
@@ -379,30 +404,134 @@ bool connect_wifi(const std::string& ssid, const std::string& password, std::str
     } else {
       r_psk = run_capture(wpa + " set_network " + sid + " key_mgmt NONE 2>&1");
     }
+    // Release the lease of the previous network first: its address stayed on
+    // wlan0 while associating elsewhere and looked like a working connection.
+    run_quiet("pidof udhcpc >/dev/null 2>&1 && killall -USR2 udhcpc >/dev/null 2>&1; "
+              "ip -4 addr flush dev wlan0 >/dev/null 2>&1; true");
     const std::string r_en = run_capture(wpa + " enable_network " + sid + " 2>&1");
     const std::string r_sel = run_capture(wpa + " select_network " + sid + " 2>&1");
     run_quiet(wpa + " reconnect >/dev/null 2>&1");
+    run_quiet(wpa + " reassociate >/dev/null 2>&1");
     run_quiet(wpa + " save_config >/dev/null 2>&1");
-    // A background udhcpc (started by runportal.sh) picks the new network up
-    // by itself; ask it to renew now, or start one that retries until the
-    // association is complete.
-    run_quiet("if pidof udhcpc >/dev/null 2>&1; then killall -USR1 udhcpc; else "
-              "s=''; for p in /usr/share/udhcpc/default.script /etc/udhcpc.script /etc/wifi/udhcpc_wlan0; do "
-              "[ -x \"$p\" ] && { s=\"-s $p\"; break; }; done; "
-              "(cd /tmp && udhcpc -i wlan0 $s -b -t 5 -T 3 -A 10 -p /var/run/udhcpc.wlan0.pid "
-              "</dev/null >/dev/null 2>&1 &); fi");
-    // Wait briefly so we can log the resulting wpa_state & IP for diagnostics.
-    run_quiet("sleep 3");
-    const std::string st = run_capture(wpa + " status 2>/dev/null | grep -E '^(wpa_state|ssid|ip_address)=' | tr '\\n' ' '");
-    const std::string ip = run_capture("ip -4 -o addr show wlan0 2>/dev/null | awk '{print $4}' | tr '\\n' ' '");
+    // Wi-Fi power save breaks association on the TG5040's XR829 and every
+    // (re)start turns it back on.
+    run_quiet("iw dev wlan0 set power_save off >/dev/null 2>&1 || iwconfig wlan0 power off >/dev/null 2>&1; true");
+
+    auto trim = [](std::string s) {
+      while (!s.empty() && (s.back() == '\n' || s.back() == '\r' || s.back() == ' ')) s.pop_back();
+      return s;
+    };
+    auto wpa_state = [&]() {
+      return trim(run_capture(wpa + " status 2>/dev/null | sed -n 's/^wpa_state=//p'"));
+    };
+    auto wlan_ip = [&]() {
+      return trim(run_capture("ip -4 -o addr show wlan0 2>/dev/null | awk '{print $4}' | head -n 1"));
+    };
+
+    // Association (4-way handshake) first: up to 20 s.
+    std::string state;
+    for (int i = 0; i < 40; ++i) {
+      state = wpa_state();
+      if (state == "COMPLETED") break;
+      std::this_thread::sleep_for(std::chrono::milliseconds(500));
+    }
+
+    std::string ip;
+    if (state == "COMPLETED") {
+      // Associated: renew the background udhcpc (runportal.sh starts it with
+      // PortalOS's own script), or start one. Then wait up to 15 s for a lease.
+      run_quiet("if pidof udhcpc >/dev/null 2>&1; then killall -USR1 udhcpc; else "
+                "s=''; for p in /tmp/portal_udhcpc.sh /usr/share/udhcpc/default.script /etc/udhcpc.script "
+                "/etc/wifi/udhcpc_wlan0; do [ -x \"$p\" ] && { s=\"-s $p\"; break; }; done; "
+                "(cd /tmp && udhcpc -i wlan0 $s -b -t 5 -T 3 -A 10 -p /var/run/udhcpc.wlan0.pid "
+                "</dev/null >/dev/null 2>&1 &); fi");
+      for (int i = 0; i < 30; ++i) {
+        ip = wlan_ip();
+        if (!ip.empty()) break;
+        std::this_thread::sleep_for(std::chrono::milliseconds(500));
+      }
+    }
+
+    const std::string route = trim(run_capture("ip route 2>/dev/null | grep '^default' | head -n 1"));
+    const std::string dns =
+        trim(run_capture("grep '^nameserver' /etc/resolv.conf 2>/dev/null | awk '{print $2}' | tr '\\n' ' '"));
+    std::string ping_gw = "-";
+    std::string ping_inet = "-";
+    std::string resolve = "-";
+    if (!ip.empty()) {
+      ping_gw = route.empty() ? "no-route"
+                : (std::system(("ping -c 1 -W 2 $(ip route | awk '/^default/{print $3; exit}') "
+                                ">/dev/null 2>&1")) == 0 ? "ok" : "fail");
+      ping_inet = std::system("ping -c 1 -W 2 1.1.1.1 >/dev/null 2>&1") == 0 ? "ok" : "fail";
+      resolve = std::system("nslookup github.com >/dev/null 2>&1") == 0 ? "ok" : "fail";
+    }
     auto first_line = [](const std::string& s) {
       const auto p = s.find_first_of("\r\n");
       return p == std::string::npos ? s : s.substr(0, p);
     };
-    std::fprintf(stderr, "[PortalOS WiFi] connect '%s' id=%s ssid=%s psk=%s en=%s sel=%s | status: %s| ip: %s\n",
+    std::fprintf(stderr,
+                 "[PortalOS WiFi] connect '%s' id=%s ssid=%s psk=%s en=%s sel=%s | wpa_state=%s ip=%s "
+                 "route='%s' dns='%s' | ping gw=%s 1.1.1.1=%s | dns github.com=%s\n",
                  ssid.c_str(), sid.c_str(), first_line(r_ssid).c_str(), first_line(r_psk).c_str(),
-                 first_line(r_en).c_str(), first_line(r_sel).c_str(), st.c_str(), ip.c_str());
-    out_msg = "Connecting to " + ssid;
+                 first_line(r_en).c_str(), first_line(r_sel).c_str(), state.c_str(), ip.c_str(),
+                 route.c_str(), dns.c_str(), ping_gw.c_str(), ping_inet.c_str(), resolve.c_str());
+
+    if (state != "COMPLETED") {
+      // Why not associated? The scan row (freq, flags) and the network's
+      // list_networks flags ([TEMP-DISABLED] = authentication failed, usually
+      // the password) tell the cases apart.
+      std::string ap_row;
+      {
+        std::istringstream rows(run_capture(wpa + " scan_results 2>/dev/null | tail -n +2"));
+        std::string row;
+        while (std::getline(rows, row)) {
+          while (!row.empty() && (row.back() == '\r' || row.back() == ' ')) row.pop_back();
+          const auto tab = row.rfind('\t');
+          if (tab != std::string::npos && row.substr(tab + 1) == ssid) {
+            ap_row = row;
+            break;
+          }
+        }
+      }
+      std::string net_row;
+      {
+        std::istringstream rows(run_capture(wpa + " list_networks 2>/dev/null | tail -n +2"));
+        std::string row;
+        while (std::getline(rows, row)) {
+          if (row.rfind(sid + "\t", 0) == 0) {
+            net_row = row;
+            break;
+          }
+        }
+      }
+      const std::string st_full = run_capture(wpa + " status 2>/dev/null | tr '\\n' ' '");
+      std::fprintf(stderr, "[PortalOS WiFi] not associated | ap: '%s' | net: '%s' | status: %s\n",
+                   ap_row.c_str(), net_row.c_str(), st_full.c_str());
+      const bool has_psk = ap_row.find("PSK") != std::string::npos;
+      const bool has_sae = ap_row.find("SAE") != std::string::npos;
+      if (ap_row.empty()) {
+        out_msg = ssid + " not found (5 GHz or out of range?)";
+      } else if (has_sae && !has_psk) {
+        out_msg = ssid + " is WPA3-only: set the hotspot to WPA2";
+      } else if (net_row.find("TEMP-DISABLED") != std::string::npos) {
+        out_msg = ssid + ": wrong password?";
+      } else {
+        out_msg = "Could not join " + ssid + " (password / WPA2 / 2.4 GHz?)";
+      }
+      run_quiet("pidof udhcpc >/dev/null 2>&1 && killall -USR1 udhcpc >/dev/null 2>&1; true");
+      return false;
+    }
+    if (ip.empty()) {
+      out_msg = "Joined " + ssid + ", but no IP address (DHCP)";
+      return false;
+    }
+    if (resolve == "ok") {
+      out_msg = "Connected: " + ssid + " (" + ip + ")";
+    } else if (ping_inet == "ok") {
+      out_msg = "Connected: " + ssid + ", but DNS fails";
+    } else {
+      out_msg = "Connected: " + ssid + " (" + ip + "), no internet";
+    }
     return true;
   }
   out_msg = "No Wi-Fi backend (nmcli/wpa_cli)";
@@ -460,10 +589,12 @@ bool is_newer_version(const std::string& candidate, const std::string& current) 
     // Drop any pre-release suffix like "-rc1"
     const auto dash = s.find('-');
     if (dash != std::string::npos) s.resize(dash);
-    std::array<int, 3> v = {0, 0, 0};
+    // Four parts: app packages add a revision to the upstream version
+    // (e.g. 5.4.1.0 -> 5.4.1.1), like tools/portalapp.py compares them.
+    std::array<int, 4> v = {0, 0, 0, 0};
     std::istringstream ss(s);
     std::string part;
-    for (int i = 0; i < 3 && std::getline(ss, part, '.'); ++i) {
+    for (int i = 0; i < 4 && std::getline(ss, part, '.'); ++i) {
       try {
         v[i] = std::stoi(part);
       } catch (...) {
@@ -474,7 +605,7 @@ bool is_newer_version(const std::string& candidate, const std::string& current) 
   };
   const auto a = parse(candidate);
   const auto b = parse(current);
-  for (int i = 0; i < 3; ++i) {
+  for (int i = 0; i < 4; ++i) {
     if (a[i] != b[i]) return a[i] > b[i];
   }
   return false;

@@ -12,11 +12,13 @@
 #include <cstdio>
 #include <ctime>
 #include <cstdlib>
+#include <cstdint>
 #include <cstring>
 #include <filesystem>
 #include <fstream>
 #include <iterator>
 #include <string>
+#include <system_error>
 #include <vector>
 
 namespace {
@@ -62,6 +64,7 @@ std::vector<int> open_input_devices() {
         (has_keys && (test_bit(keys, KEY_POWER) || test_bit(keys, KEY_VOLUMEUP) ||
                       test_bit(keys, KEY_VOLUMEDOWN) || test_bit(keys, KEY_HOME) ||
                       test_bit(keys, KEY_HOMEPAGE) || test_bit(keys, BTN_MODE) ||
+                      test_bit(keys, KEY_MENU) ||
                       test_bit(keys, BTN_START))) ||
         (has_sws && test_bit(sws, SW_HEADPHONE_INSERT));
     if (wanted) {
@@ -551,6 +554,109 @@ pid_t running_port_group() {
   return static_cast<pid_t>(v);
 }
 
+
+#ifdef PORTAL_TARGET_TG5040
+// ---- TG5040 diagnostics & in-game MENU fallback ---------------------------
+const char* const kLogDir = "/mnt/SDCARD/PortalOS/logs";
+
+void append_log(const char* name, const std::string& line, std::uintmax_t max_bytes = 256 * 1024) {
+  const std::string path = std::string(kLogDir) + "/" + name;
+  std::error_code ec;
+  if (std::filesystem::file_size(path, ec) > max_bytes && !ec) {
+    std::filesystem::rename(path, path + ".old", ec);
+  }
+  std::ofstream f(path, std::ios::app);
+  if (!f.is_open()) return;
+  char ts[32];
+  const std::time_t t = std::time(nullptr);
+  std::tm tm_now{};
+  localtime_r(&t, &tm_now);
+  std::strftime(ts, sizeof(ts), "%Y-%m-%d %H:%M:%S", &tm_now);
+  f << ts << " " << line << "\n";
+}
+
+std::string device_name(int fd) {
+  char name[128] = {};
+  if (ioctl(fd, EVIOCGNAME(sizeof(name) - 1), name) < 0) return "?";
+  return name;
+}
+
+// Battery / charger state: one line per power supply. The first call also
+// lists every attribute, so the available charger controls are on record.
+void log_power_supplies(bool full) {
+  std::error_code ec;
+  for (const auto& e : std::filesystem::directory_iterator("/sys/class/power_supply", ec)) {
+    const auto dir = e.path();
+    std::string line = dir.filename().string() + ":";
+    const char* keys[] = {"type", "online", "present", "status", "health", "capacity",
+                          "voltage_now", "current_now", "input_current_limit",
+                          "constant_charge_current", "constant_charge_current_max",
+                          "charge_full", "charge_now", "temp", "usb_type"};
+    for (const char* k : keys) {
+      const auto p = dir / k;
+      if (!std::filesystem::exists(p, ec)) continue;
+      line += std::string(" ") + k + "=" + read_trimmed(p);
+    }
+    append_log("battery.log", line);
+    if (full) {
+      std::string attrs = dir.filename().string() + " attrs:";
+      for (const auto& a : std::filesystem::directory_iterator(dir, ec)) {
+        if (a.is_regular_file(ec)) attrs += " " + a.path().filename().string();
+      }
+      append_log("battery.log", attrs);
+    }
+  }
+}
+
+// PID of a running standalone emulator (PPSSPP), 0 if none.
+pid_t running_emulator() {
+  std::error_code ec;
+  for (const auto& e : std::filesystem::directory_iterator("/proc", ec)) {
+    const std::string n = e.path().filename().string();
+    if (n.empty() || n[0] < '1' || n[0] > '9') continue;
+    const std::string comm = read_trimmed(e.path() / "comm");
+    if (comm.rfind("PPSSPP", 0) == 0) return static_cast<pid_t>(std::atoi(n.c_str()));
+  }
+  return 0;
+}
+
+// MENU in PPSSPP: the TrimUI PPSSPP build (spruceOS patches) ignores the
+// Guide button on purpose and instead opens its pause menu on SIGUSR2 and
+// saves a state and quits on SIGUSR1 (spruceOS menubutton_watchdog does the
+// same).
+// The stock firmware starts its own wpa_supplicant (/etc/wifi/sockets,
+// /etc/wifi/wpa_supplicant.conf) shortly after PortalOS started its own; two
+// supplicants on wlan0 fight over the association and the connection keeps
+// dropping. While PortalOS's supplicant runs, any other one is ended.
+void stop_foreign_wpa_supplicant() {
+  std::error_code ec;
+  std::vector<pid_t> foreign;
+  bool ours = false;
+  for (const auto& e : std::filesystem::directory_iterator("/proc", ec)) {
+    const std::string n = e.path().filename().string();
+    if (n.empty() || n[0] < '1' || n[0] > '9') continue;
+    if (read_trimmed(e.path() / "comm") != "wpa_supplicant") continue;
+    std::ifstream f(e.path() / "cmdline", std::ios::binary);
+    std::string cmd((std::istreambuf_iterator<char>(f)), std::istreambuf_iterator<char>());
+    if (cmd.find("portal_wpa.conf") != std::string::npos ||
+        cmd.find("/tmp/wpa_supplicant.conf") != std::string::npos) {
+      ours = true;
+    } else {
+      foreign.push_back(static_cast<pid_t>(std::atoi(n.c_str())));
+    }
+  }
+  if (!ours) return;
+  for (pid_t pid : foreign) {
+    if (kill(pid, SIGTERM) == 0) {
+      append_log("wifi.log", "[powerd] stopped second (stock) wpa_supplicant pid " + std::to_string(pid));
+    }
+  }
+}
+
+constexpr long kEmuQuitHoldMs = 1500;
+constexpr long kEmuTermAfterMs = 6000;   // SIGUSR1 save-and-quit, then TERM
+constexpr long kEmuKillGraceMs = 9000;   // and finally KILL
+#endif
 }  // namespace
 
 int main(int argc, char** argv) {
@@ -595,9 +701,31 @@ int main(int argc, char** argv) {
   long ignore_until = 0;
   pid_t port_group = 0;  // a port that got TERM after MENU
   long port_kill_at = 0;
+#ifdef PORTAL_TARGET_TG5040
+  bool menu_down = false;
+  long menu_down_since = 0;
+  pid_t emu_pid = 0;  // emulator that got TERM after a long MENU press
+  long emu_kill_at = 0;
+  {
+    std::error_code ec;
+    std::filesystem::create_directories(kLogDir, ec);
+    std::string devs = "powerd input devices:";
+    for (int fd : fds) devs += " [" + device_name(fd) + "]";
+    append_log("input.log", devs);
+  }
+  log_power_supplies(true);
+  long battery_logged_at = monotonic_ms();
+  long wpa_checked_at = 0;
+  bool menu_quit_sent = false;
+  bool emu_term_sent = false;
+#endif
 
   while (g_running) {
+#ifdef PORTAL_TARGET_TG5040
+    const int timeout_ms = (key_down || menu_down) ? 100 : 250;
+#else
     const int timeout_ms = key_down ? 100 : 250;
+#endif
     const int ret = poll(pfds.data(), pfds.size(), timeout_ms);
     if (ret < 0) continue;
 
@@ -654,6 +782,45 @@ int main(int argc, char** argv) {
       if (kill(-port_group, 0) == 0) kill(-port_group, SIGKILL);
       port_group = 0;
     }
+#ifdef PORTAL_TARGET_TG5040
+    if (now - wpa_checked_at >= 5000) {
+      wpa_checked_at = now;
+      stop_foreign_wpa_supplicant();
+    }
+    if (now - battery_logged_at >= 60000) {
+      battery_logged_at = now;
+      log_power_supplies(false);
+    }
+    // Hold MENU in a standalone emulator: quit back to PortalOS (in case the
+    // emulator's own menu binding does not react). SDL turns TERM into a
+    // clean quit; KILL if it is still running after the grace period.
+    if (menu_down && emu_pid == 0 && now - menu_down_since >= kEmuQuitHoldMs) {
+      const pid_t pid = running_emulator();
+      if (pid > 0 && kill(pid, SIGUSR1) == 0) {
+        emu_pid = pid;
+        emu_term_sent = false;
+        emu_kill_at = now + kEmuKillGraceMs;
+        append_log("input.log", "MENU held: SIGUSR1 (save state + quit) to emulator pid " +
+                                    std::to_string(pid));
+      }
+      menu_down = false;
+      menu_quit_sent = true;
+    }
+    if (emu_pid > 0 && !emu_term_sent && now >= emu_kill_at - (kEmuKillGraceMs - kEmuTermAfterMs)) {
+      emu_term_sent = true;
+      if (kill(emu_pid, 0) == 0) {
+        kill(emu_pid, SIGTERM);
+        append_log("input.log", "emulator still running: TERM pid " + std::to_string(emu_pid));
+      }
+    }
+    if (emu_pid > 0 && now >= emu_kill_at) {
+      if (kill(emu_pid, 0) == 0) {
+        kill(emu_pid, SIGKILL);
+        append_log("input.log", "emulator still running: KILL pid " + std::to_string(emu_pid));
+      }
+      emu_pid = 0;
+    }
+#endif
     if (key_down && now - key_down_since >= kPoweroffHoldMs) {
       trigger_poweroff();
       break;
@@ -705,6 +872,28 @@ int main(int argc, char** argv) {
           show_volume_osd(volume);
           continue;
         }
+#ifdef PORTAL_TARGET_TG5040
+        if (ev.type == EV_KEY && (is_home_key(ev.code) || ev.code == KEY_MENU) && ev.value != 2) {
+          append_log("input.log", "MENU code=" + std::to_string(ev.code) + " value=" +
+                                      std::to_string(ev.value) + " dev=[" +
+                                      device_name(pfds[i].fd) + "]");
+          if (ev.value == 1 && !menu_down) {
+            menu_down = true;
+            menu_down_since = now;
+            menu_quit_sent = false;
+          } else if (ev.value == 0) {
+            // Short press in an emulator: Escape opens its menu.
+            if (menu_down && !menu_quit_sent && now - menu_down_since < kEmuQuitHoldMs) {
+              const pid_t pid = running_emulator();
+              if (pid > 0 && kill(pid, SIGUSR2) == 0) {
+                append_log("input.log", "MENU short press: SIGUSR2 (pause menu) to emulator pid " +
+                                            std::to_string(pid));
+              }
+            }
+            menu_down = false;
+          }
+        }
+#endif
         if (ev.type == EV_KEY && is_home_key(ev.code) && ev.value == 1) {
           const pid_t group = running_port_group();
           if (group > 0 && port_group == 0 && kill(-group, SIGTERM) == 0) {

@@ -516,6 +516,29 @@ while true; do
       chmod +x /tmp/portal_resize_ui/portal-xmb
       cp "${ASSETS}/fonts/"PortalSans* /tmp/portal_resize_ui/assets/fonts/ 2>/dev/null || true
       cp "${PORTAL_DIR}/portal.conf" /tmp/portal_resize_ui/PortalOS/portal.conf 2>/dev/null || true
+      # The card is unmounted during the resize: the screen needs its language,
+      # the active theme and the custom wallpaper in RAM.
+      mkdir -p /tmp/portal_resize_ui/assets/lang /tmp/portal_resize_ui/Themes
+      cp "${ASSETS}/lang/"*.lang /tmp/portal_resize_ui/assets/lang/ 2>/dev/null || true
+      cp -r "${ASSETS}/themes" /tmp/portal_resize_ui/assets/themes 2>/dev/null || true
+      THEME_ID="$(sed -n 's/^active_theme=//p' "${PORTAL_DIR}/portal.conf" 2>/dev/null | head -n 1)"
+      if [ -n "${THEME_ID}" ] && [ "${THEME_ID}" != "default" ]; then
+        for d in "${SDCARD}/Themes/"*/; do
+          [ -f "${d}theme.json" ] || continue
+          if grep -q "\"id\"[[:space:]]*:[[:space:]]*\"${THEME_ID}\"" "${d}theme.json" 2>/dev/null; then
+            cp -r "${d%/}" /tmp/portal_resize_ui/Themes/ 2>/dev/null || true
+            break
+          fi
+        done
+      fi
+      WALLPAPER="$(sed -n 's/^custom_wallpaper=//p' "${PORTAL_DIR}/portal.conf" 2>/dev/null | head -n 1)"
+      if [ -n "${WALLPAPER}" ] && [ -f "${WALLPAPER}" ] && \
+         [ "$(wc -c < "${WALLPAPER}" 2>/dev/null || echo 99999999)" -lt 16777216 ]; then
+        WP_TMP="/tmp/portal_resize_ui/wallpaper.${WALLPAPER##*.}"
+        if cp "${WALLPAPER}" "${WP_TMP}" 2>/dev/null; then
+          sed -i "s|^custom_wallpaper=.*|custom_wallpaper=${WP_TMP}|" /tmp/portal_resize_ui/PortalOS/portal.conf
+        fi
+      fi
       cp "${PORTAL_DIR}/expand_sdcard.sh" /tmp/portal_expand_sdcard.sh 2>/dev/null || true
       chmod +x /tmp/portal_expand_sdcard.sh 2>/dev/null || true
       if [ -f "${PORTAL_DIR}/bin/fatresize" ]; then

@@ -164,6 +164,24 @@ setup_wifi() {
   fi
   ifconfig wlan0 up 2>/dev/null || ip link set wlan0 up 2>/dev/null || true
 
+  # disable_scan_offload=1: every stock-based TG5040 system (NextUI, CrossMix,
+  # MinUI) sets it; without it the xradio driver's scan offload can keep
+  # wpa_supplicant in SCANNING forever.
+  WPA_HEADER='ctrl_interface=/var/run/wpa_supplicant\ndisable_scan_offload=1\nupdate_config=1\nwowlan_triggers=any\n'
+  WPA_HEADER_KEYS='^(ctrl_interface|update_config|disable_scan_offload|wowlan_triggers)='
+  # A running supplicant without scan offload disabled (stock, or an older
+  # PortalOS one) is restarted below.
+  if wpa_cli -p /var/run/wpa_supplicant -i wlan0 ping >/dev/null 2>&1 && \
+     ! grep -q '^disable_scan_offload=1' /mnt/UDISK/portal_wpa.conf 2>/dev/null; then
+    killall wpa_supplicant 2>/dev/null || true
+    sleep 1
+  fi
+  # SDIO runtime power management and Wi-Fi power save break association on
+  # the XR829 (muOS / MinUI-Zero turn both off).
+  for c in /sys/bus/sdio/devices/*/power/control; do
+    [ -w "${c}" ] && echo on > "${c}" 2>/dev/null || true
+  done
+
   # Ensure wpa_supplicant listens on /var/run/wpa_supplicant (TG5040 stock often
   # uses /etc/wifi/sockets, which wpa_cli without -p cannot reach).
   if ! wpa_cli -p /var/run/wpa_supplicant -i wlan0 ping >/dev/null 2>&1; then
@@ -173,19 +191,20 @@ setup_wifi() {
     if [ ! -f "${WPA_CONF}" ]; then
       if [ -f /etc/wifi/wpa_supplicant.conf ]; then
         {
-          printf 'ctrl_interface=/var/run/wpa_supplicant\nupdate_config=1\n'
-          grep -vE '^(ctrl_interface|update_config)=' /etc/wifi/wpa_supplicant.conf 2>/dev/null || true
+          printf "${WPA_HEADER}"
+          grep -vE "${WPA_HEADER_KEYS}" /etc/wifi/wpa_supplicant.conf 2>/dev/null || true
         } > "${WPA_CONF}" 2>/dev/null || WPA_CONF="/tmp/wpa_supplicant.conf"
       else
-        printf 'ctrl_interface=/var/run/wpa_supplicant\nupdate_config=1\n' > "${WPA_CONF}" 2>/dev/null || \
+        printf "${WPA_HEADER}" > "${WPA_CONF}" 2>/dev/null || \
           WPA_CONF="/tmp/wpa_supplicant.conf"
       fi
       if [ "${WPA_CONF}" = "/tmp/wpa_supplicant.conf" ]; then
-        printf 'ctrl_interface=/var/run/wpa_supplicant\nupdate_config=1\n' > "${WPA_CONF}"
+        printf "${WPA_HEADER}" > "${WPA_CONF}"
       fi
-    elif ! grep -q '^ctrl_interface=/var/run/wpa_supplicant' "${WPA_CONF}"; then
-      printf 'ctrl_interface=/var/run/wpa_supplicant\nupdate_config=1\n' > "${WPA_CONF}.tmp" && \
-        grep -vE '^(ctrl_interface|update_config)=' "${WPA_CONF}" >> "${WPA_CONF}.tmp" && \
+    elif ! grep -q '^ctrl_interface=/var/run/wpa_supplicant' "${WPA_CONF}" || \
+         ! grep -q '^disable_scan_offload=1' "${WPA_CONF}"; then
+      printf "${WPA_HEADER}" > "${WPA_CONF}.tmp" && \
+        grep -vE "${WPA_HEADER_KEYS}" "${WPA_CONF}" >> "${WPA_CONF}.tmp" && \
         mv "${WPA_CONF}.tmp" "${WPA_CONF}"
     fi
     wpa_supplicant -B -D nl80211 -i wlan0 -c "${WPA_CONF}" 2>&1 || \
@@ -193,11 +212,25 @@ setup_wifi() {
       wpa_supplicant -B -i wlan0 -c "${WPA_CONF}" 2>&1 || true
     sleep 1
   fi
+  iw dev wlan0 set power_save off 2>/dev/null || iwconfig wlan0 power off 2>/dev/null || true
   echo "[PortalOS] wpa_cli ping: $(wpa_cli -p /var/run/wpa_supplicant -i wlan0 ping 2>&1 || echo failed)"
+  echo "[PortalOS] wpa_supplicant: $(ps 2>/dev/null | grep '[w]pa_supplicant' | tr -s ' ' | tr '\n' ';')"
 
+  # Own udhcpc script: sets address, default route and DNS (the stock one left
+  # wlan0 with an address but no route/DNS, i.e. "connected but offline").
+  mkdir -p "${PORTAL_DIR}/logs" 2>/dev/null || true
+  if [ -f "${PORTAL_DIR}/udhcpc_portal.sh" ]; then
+    cp "${PORTAL_DIR}/udhcpc_portal.sh" /tmp/portal_udhcpc.sh 2>/dev/null && chmod +x /tmp/portal_udhcpc.sh
+  fi
+  # A udhcpc started by the stock firmware uses the stock script; replace it.
+  if [ -x /tmp/portal_udhcpc.sh ] && pidof udhcpc >/dev/null 2>&1 && \
+     ! grep -q portal_udhcpc /proc/$(pidof udhcpc | awk '{print $1}')/cmdline 2>/dev/null; then
+    killall udhcpc 2>/dev/null || true
+    sleep 1
+  fi
   if ! pidof udhcpc >/dev/null 2>&1; then
     UDHCPC_SCRIPT=""
-    for s in /usr/share/udhcpc/default.script /etc/udhcpc.script /etc/wifi/udhcpc_wlan0; do
+    for s in /tmp/portal_udhcpc.sh /usr/share/udhcpc/default.script /etc/udhcpc.script /etc/wifi/udhcpc_wlan0; do
       [ -x "${s}" ] && { UDHCPC_SCRIPT="${s}"; break; }
     done
     if [ -n "${UDHCPC_SCRIPT}" ]; then
@@ -405,6 +438,26 @@ probe_boot_partition() {
   sync
 }
 
+# Clock floor: without a synced clock the device boots in 1970 and every
+# HTTPS request fails ("certificate is not yet valid"). Start from the last
+# stored time (time_sync.sh) or the build time of this PortalOS version.
+restore_clock() {
+  now="$(date +%s 2>/dev/null || echo 0)"
+  [ "${now}" -gt 1735689600 ] && return 0   # already after 2025-01-01
+  best=0
+  for f in /mnt/UDISK/portal_last_time "${PORTAL_DIR}/build_epoch.txt"; do
+    t="$(head -n 1 "${f}" 2>/dev/null | tr -cd '0-9')"
+    [ -n "${t}" ] && [ "${t}" -gt "${best}" ] && best="${t}"
+  done
+  [ "${best}" -gt 1735689600 ] || return 0
+  if date -u -s "@${best}" >/dev/null 2>&1; then
+    echo "[PortalOS] clock was ${now}, restored to $(date -u '+%Y-%m-%d %H:%M:%S') UTC"
+  else
+    echo "[PortalOS] clock restore to ${best} failed"
+  fi
+}
+restore_clock
+
 # Time zone and clock sync (see time_sync.sh). Until the clock was synced
 # once it still holds the stock firmware's local time, so no zone is applied.
 setup_time() {
@@ -554,6 +607,29 @@ while true; do
       chmod +x /tmp/portal_resize_ui/portal-xmb
       cp "${ASSETS}/fonts/"PortalSans* /tmp/portal_resize_ui/assets/fonts/ 2>/dev/null || true
       cp "${PORTAL_DIR}/portal.conf" /tmp/portal_resize_ui/PortalOS/portal.conf 2>/dev/null || true
+      # The card is unmounted during the resize: the screen needs its language,
+      # the active theme and the custom wallpaper in RAM.
+      mkdir -p /tmp/portal_resize_ui/assets/lang /tmp/portal_resize_ui/Themes
+      cp "${ASSETS}/lang/"*.lang /tmp/portal_resize_ui/assets/lang/ 2>/dev/null || true
+      cp -r "${ASSETS}/themes" /tmp/portal_resize_ui/assets/themes 2>/dev/null || true
+      THEME_ID="$(sed -n 's/^active_theme=//p' "${PORTAL_DIR}/portal.conf" 2>/dev/null | head -n 1)"
+      if [ -n "${THEME_ID}" ] && [ "${THEME_ID}" != "default" ]; then
+        for d in "${SDCARD}/Themes/"*/; do
+          [ -f "${d}theme.json" ] || continue
+          if grep -q "\"id\"[[:space:]]*:[[:space:]]*\"${THEME_ID}\"" "${d}theme.json" 2>/dev/null; then
+            cp -r "${d%/}" /tmp/portal_resize_ui/Themes/ 2>/dev/null || true
+            break
+          fi
+        done
+      fi
+      WALLPAPER="$(sed -n 's/^custom_wallpaper=//p' "${PORTAL_DIR}/portal.conf" 2>/dev/null | head -n 1)"
+      if [ -n "${WALLPAPER}" ] && [ -f "${WALLPAPER}" ] && \
+         [ "$(wc -c < "${WALLPAPER}" 2>/dev/null || echo 99999999)" -lt 16777216 ]; then
+        WP_TMP="/tmp/portal_resize_ui/wallpaper.${WALLPAPER##*.}"
+        if cp "${WALLPAPER}" "${WP_TMP}" 2>/dev/null; then
+          sed -i "s|^custom_wallpaper=.*|custom_wallpaper=${WP_TMP}|" /tmp/portal_resize_ui/PortalOS/portal.conf
+        fi
+      fi
       cp "${PORTAL_DIR}/expand_sdcard.sh" /tmp/portal_expand_sdcard.sh 2>/dev/null || true
       chmod +x /tmp/portal_expand_sdcard.sh 2>/dev/null || true
       if [ -f "${PORTAL_DIR}/bin/fatresize" ]; then

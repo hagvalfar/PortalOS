@@ -1,4 +1,4 @@
-# Handoff: PortalOS state (v0.45.7 released, v0.50 + TG5040 WIP on `main`)
+# Handoff: PortalOS state (v0.50.0 pre-release with TG5040 + TG5050 on `main`)
 
 This is a briefing for an AI assistant that continues work on PortalOS. It explains what the system does on the device, why things are built the way they are, and what is still open. For the details, read the commit messages; they explain the reasoning behind each change. For the user-facing summary, see `docs/PATCHNOTES.md`.
 
@@ -112,7 +112,7 @@ Added full multi-target support (`-DPORTAL_TARGET_TG5040=ON`, shared `PORTAL_TAR
   - **Audio (inverted ALSA attenuation):** On TG5040 (`amixer`), `Headphone` and `digital volume` are **inverted** (`0` = 0 dB / 100% max volume, `63` = mute). Fixed in `src/tools/powerd.cpp` (`atten = level <= 0 ? 63 : max(0, 40 - level * 2)`) and `target/tg5040/runportal.sh` (`Headphone 0`, `digital volume 8`, `DAC Swap Off`). Confirmed working on hardware.
   - **MP3 playback (`libmad.so.0` crash):** Stock TG5040 `SDL2_mixer 2.0.1` links `libmad.so.0`, which causes distorted audio and heap corruption (`SIGSEGV` exit 139 / `SIGABRT` exit 134) on AArch64. Replaced MP3 playback on `TG5040` with a 64-bit-safe streaming decoder (`src/media/dr_mp3.h`, `src/media/mp3_player.{hpp,cpp}`) via `Mix_HookMusic()` with resampling.
   - **Wi-Fi (Allwinner XR829, 2.4 GHz only):** `wpa_cli` on TG5040 defaults to `/etc/wifi/sockets` while `runportal.sh` starts `wpa_supplicant` on `/var/run/wpa_supplicant`. Fixed `src/core/network.cpp` to auto-detect the socket dir and always pass `-p <dir> -i wlan0`, import `/etc/wifi/wpa_supplicant.conf`, set `scan_ssid 1`, `ieee80211w 0`, `key_mgmt WPA-PSK`, pass `-s <script>` to `udhcpc`, and log `[PortalOS WiFi]` scan/connect/status/IP to `PortalOS/portal.log`. Note: XR829 does **not** see 5 GHz hotspots.
-  - **PPSSPP 2.0 PowerVR (`JuggyMcNutty/ppsspp-powervr-handhelds`):** Default TG5040 config in `src/core/config.hpp` is `Performance` CPU (1.8–2.0 GHz), `1x` resolution, `Vulkan` (with automatic OpenGL fallback in `target/tg5040/launch_ppsspp.sh`). One-time A133P defaults applied to `ppsspp.ini`: `AnisotropyLevel=0`, `SplineBezierQuality=0`, `HardwareTransform=True`, `SoftwareSkinning=True`, `TextureBackoffCache=True`, `FastMemoryAccess=True`, `InflightFrames=2`, `VSync=False`. `controls.ini` binds `Pause = 1-111,10-198,10-110,1-122,1-82`.
+  - **PPSSPP 2.0 PowerVR (`JuggyMcNutty/ppsspp-powervr-handhelds`):** Default TG5040 config in `src/core/config.hpp` is `Performance` CPU (1.8–2.0 GHz), `1x` resolution, `Vulkan` (with automatic OpenGL fallback in `target/tg5040/launch_ppsspp.sh`). One-time A133P defaults applied to `ppsspp.ini`: `AnisotropyLevel=0`, `SplineBezierQuality=0`, `HardwareTransform=True`, `SoftwareSkinning=True`, `TextureBackoffCache=True`, `FastMemoryAccess=True`, `InflightFrames=2`, `VSync=False`. `controls.ini` binds `Pause = 1-111,10-4,10-198,10-110,1-122,1-82`; MENU itself goes through `portal-powerd` signals (see the TG5040 session section).
   - **In-game volume OSD:** `trimui_osdd` only exists on TG5040 firmware v1.1.0+; `runportal.sh` checks both `/usr/trimui/osd/trimui_osdd` and `/usr/trimui/bin/trimui_osdd` and logs its PID.
 
 ## OTA hardening & CI / Release workflows
@@ -127,31 +127,156 @@ Added full multi-target support (`-DPORTAL_TARGET_TG5040=ON`, shared `PORTAL_TAR
 - **PC build and tests:** a CMake debug build of `portal-xmb` and `portal-core-tests` (`./portal-core-tests` must pass before every release).
 - **Release flow:** bump `kPortalOsVersion` (`src/core/network.hpp`) and the CMake version; update `docs/PATCHNOTES.md`, the README download line, the `site/index.html` eyebrow and the wiki Home *What's New*; `scripts/build-tg5050.sh` and `scripts/build-ota-package.sh`; commit, tag, push; `gh release create vX --prerelease` with `dist/PortalOS-TG5050-OTA.tar.gz` and its `.sha256`; `scripts/push-wiki.sh`; `scripts/build-site.sh --publish`. Mark a release *Latest* only after it was tested on the device.
 - **Testing on the device without OTA download:** copy the package to `PortalOS/updates/pending_ota.tar.gz` and the version to `pending_version.txt` over MTP (`gio copy` to `mtp://PortalOS_Smart_Pro_S_PORTALOS0001/SD Card/...`), read it back and compare the sha256. If MTP writes fail with "Could not send object info", remount with `gio mount -u` / `gio mount`.
-- **SD image:** `PORTAL_OUT_IMG=... scripts/build-sd-image.sh` (the current images are from v0.44; newer versions arrive by OTA).
+- **SD image:** TG5050 `PORTAL_OUT_IMG=... scripts/build-sd-image.sh` (published images are from v0.44; newer versions arrive by OTA); TG5040 `scripts/build-sd-image-tg5040.sh` → `dist/PortalOS-TG5040-PPSSPP-2.0-SD.img`.
 - **GLES2 on the device:** mipmaps only work for power-of-two textures.
 - **Shell scripts that unmount or resize the card** must run from `/tmp`, must not inherit SD file descriptors, and must log somewhere that survives the unmount.
 - **Long actions must not block the UI thread.** Use a worker or `run_in_background` and poll for the result.
 - **Privacy:** never send the user's email or other personal data to external services.
 
-## Open points & known problems (TG5040)
+## TG5040 session 2026-12-16: what was done, why, and what is left
 
-- **TG5040 Wi-Fi still not connecting:**
-  - `wpa_cli` scan works (`scan='OK'`) and `connect` returns `ssid=OK psk=OK en=OK sel=OK`, but `wlan0` remained `NO-CARRIER` (no active connection to `Yggdrasil`).
-  - Hardware limitation: the Allwinner XR829 chip is **2.4 GHz only** — 5 GHz phone hotspots are invisible.
-  - The latest build (already copied to the device via MTP) adds `scan_ssid 1`, `ieee80211w 0` (WPA2/WPA3 mixed-mode fix for `wpa_supplicant 2.6`), `key_mgmt WPA-PSK`, `udhcpc -s`, and `[PortalOS WiFi] ... | status: ... | ip: ...` logging in `PortalOS/portal.log` to pinpoint whether association or DHCP is failing.
-- **TG5040 `MENU` button not working yet (PortalOS & ingame PPSSPP):**
-  - Pressing `MENU` did not trigger the VSH menu in PortalOS or the pause menu in PPSSPP (even with `Pause = 1-111,10-198,10-110,1-122,1-82` in `controls.ini`).
-  - The latest build adds a 250 ms debounce across `SDL_CONTROLLER_BUTTON_GUIDE`, raw joystick button 8, and evdev `BTN_MODE`/`KEY_MENU`. If it still does not respond, check the raw button code in *Apps → Input Tester* and inspect `/dev/input/event*` on the device.
-- **TG5040 in-game volume bar does not appear:**
-  - Audio & volume keys work (after fixing inverted ALSA `digital volume`), but no volume OSD bar appears over running games.
-  - `trimui_osdd` was only added in stock firmware v1.1.0+; `runportal.sh` now checks `/usr/trimui/osd/trimui_osdd` and `/usr/trimui/bin/trimui_osdd` and logs `trimui_osdd pid:` to `PortalOS/portal.log`.
-- **TG5040 MP3 playback (`dr_mp3` awaiting confirmation):**
-  - Stock `SDL2_mixer 2.0.1` (`libmad.so.0`) distorted audio and crashed with `SIGSEGV` (139) / `SIGABRT` (134, heap corruption), restarting `portal-xmb` onto the Game tab. Replaced with `dr_mp3` (`src/media/mp3_player.*`) in the latest build; needs playback confirmation on hardware.
-- **Version bump:** `CMakeLists.txt` and `src/core/network.hpp` are still at `0.45.7`; bump to `0.50.0` (and update `docs/PATCHNOTES.md`, `README.md`, `site/index.html`, wiki) when ready to tag v0.50.
-- **Ports:** only 2048 and Celeste Classic are tested. Each new port may need something else from a "real" TrimUI system; `ports.log` shows the input devices and the port's output.
-- **Cheat Downloader** needs a compatibility layer for NextUI libraries.
-- **Speaker/headphone switching** is unreliable.
-- **Boot:** the `sleep 1` after starting `trimui_inputd` in `runportal.sh` could be replaced by waiting for the device.
-- **Firmware 6.00 extra XMB colors** are not in the Theme Store yet; no verified RGB values were available.
-- **Devices on v0.2.1 cannot update over the air** (no CA bundle); they need the SD image once.
-- See `wiki/Roadmap.md` for the milestones to v1.0 (TG5040 port, CI-built releases, comfort features).
+Everything in this section is **uncommitted** in both repos (`PortalOS` and `PortalOS-Apps`), and **no GitHub release was published**. The version is still `0.45.7`.
+
+### Build outputs (local, in `/home/jack/Documents/PortalOS/dist/`)
+
+| File | Content |
+|---|---|
+| `PortalOS-TG5040-PPSSPP-2.0-SD.img` (+ `.sha256`) | New TG5040 SD image with this session's state. Includes the new `fatresize`, `udhcpc_portal.sh`, `build_epoch.txt` and `ota_device.txt` (`tg5040`). The binaries in the image match `build/tg5040/` byte for byte. |
+| `PortalOS-TG5040-OTA.tar.gz` (+ `.sha256`) | OTA package of the same state; `scripts/test-ota-package.sh` passes (tg5040, 0.45.7). The device currently runs an earlier build from the same day, without the `is_newer_version` change. |
+| `PortalOS-TG5050-OTA.tar.gz` | TG5050 OTA. It builds, but it has not been tested on hardware. |
+| `apps/itchio-1.1.1.1.zip`, `apps/grout-5.4.1.1.zip`, `apps/audiobookshelf-0.4.1.1.zip`, `apps/pocket-controller-0.3.0.1.zip` | The adjusted apps (see "Apps"). Each passes `portalapp.py validate`. |
+| `apps/<id>.json`, `apps/SHA256SUMS` | Each app's catalog entry with sha256, size and the planned release URL `.../releases/download/<id>-v<version>/<id>-<version>.zip`. |
+
+### Status on hardware (TG5040)
+
+| Area | Status |
+|---|---|
+| Wi-Fi association, DHCP, route, DNS | ✅ confirmed |
+| App download from the App Store (PortMaster 2026.12.20) | ✅ confirmed |
+| Clock restore + busybox `ntpd -p` | ✅ confirmed |
+| MENU in PPSSPP (short = pause menu, hold = save + quit) | ✅ confirmed |
+| SD resize | ✅ confirmed |
+| MP3 playback | ✅ confirmed |
+| Battery charges (green percent while charging) | ✅ charges; the indicator is untested |
+| Resize screen with theme, wallpaper and translations | ⏳ untested |
+| "Trimui Smart Pro" (without "S") in the texts | ⏳ untested |
+| Adjusted apps (itchio, grout, audiobookshelf, pocket-controller) | ⏳ untested, not released |
+| In-game volume OSD | ❌ open |
+
+### What was done and why
+
+**1. Wi-Fi.** Problem: the status said "connected", but the device was offline.
+- **Scanning.** The XR829 (xradio, Linux 4.9) stayed in `SCANNING`. Fixes, as in NextUI, CrossMix, MinUI and muOS:
+  - The wpa config header has `disable_scan_offload=1` and `wowlan_triggers=any`. A running supplicant without them is restarted.
+  - SDIO `power/control=on`.
+  - `iw dev wlan0 set power_save off`, at startup and after each connect.
+  - `reassociate` after `select_network`.
+- **DHCP.** A stale lease made the device look online. The stock udhcpc script did not reliably set the route or DNS.
+  - New `target/tg5040/udhcpc_portal.sh` (copied to `/tmp/portal_udhcpc.sh`). It sets the address, the default route and `resolv.conf`; it falls back to 1.1.1.1/8.8.8.8 and bind-mounts `resolv.conf` when `/etc` is read-only. It logs to `logs/wifi.log`.
+  - `connect_wifi` (`src/core/network.cpp`) releases the old lease and waits for `wpa_state=COMPLETED` (20 s), then for an IP (15 s).
+  - It logs the IP, route, DNS, ping and a DNS lookup. On failure, the toast says which step failed: not found (5 GHz?), WPA3-only, or wrong password.
+  - `get_wifi_status_text` only says "Connected" when the state is `COMPLETED`.
+- **Two supplicants (main cause).** Downloads still failed with `curl (7)` because the stock firmware starts a second `wpa_supplicant` (`-O /etc/wifi/sockets`). The two fight over `wlan0`. While ours runs, `portal-powerd` ends the foreign one every 5 s and logs it to `wifi.log`.
+- **Limits.** The XR829 only does 2.4 GHz. WPA3-only (SAE) hotspots very likely won't work with wpa_supplicant 2.6.
+
+**2. MENU button in PPSSPP.**
+- Root cause: `PPSSPPSDL_TrimUI` (`vendor/ppsspp2-tg5040`, spruceOS patch set) maps Guide to `NKCODE_UNKNOWN` on purpose. No `controls.ini` binding for MENU can ever fire, so `10-4` and Escape via uinput both failed.
+- The build's own interface: **SIGUSR2** opens the pause menu; **SIGUSR1** saves a state and quits (spruceOS `menubutton_watchdog.sh`).
+- `portal-powerd` (`src/tools/powerd.cpp`, `#ifdef` TG5040) watches evdev 316/`KEY_MENU`:
+  - short press (< 1.5 s): SIGUSR2
+  - hold 1.5 s: SIGUSR1, then TERM after 6 s and KILL after 9 s if PPSSPP hangs
+  - each event is logged to `logs/input.log`
+- `portal-xmb` ignores MENU for 2.5 s after start (`src/core/input.cpp`). Otherwise the hold that ends the game also opened the VSH menu.
+- The uinput keyboard is gone. `Pause` in `launch_ppsspp.sh` still includes `10-4`; that is harmless.
+
+**3. Battery at 36%.**
+- It does charge (`axp2202-usb/online=1`, `status=Charging`), just very slowly from a laptop port (~500 mA SDP). None of the other CFWs write charger limits, so PortalOS doesn't either.
+- Changes:
+  - The status bar percent turns green while charging (`battery_charging()` in `src/ui/xmb.cpp`).
+  - `portal-powerd` writes all `power_supply` values to `logs/battery.log` every 60 s.
+
+**4. Clock and HTTPS.**
+- The device boots in 1970, so every HTTPS request failed with `curl 60` "certificate is not yet valid".
+- `runportal.sh` `restore_clock`: if the clock is before 2025, it sets max(`/mnt/UDISK/portal_last_time`, `PortalOS/build_epoch.txt`). The build scripts write `build_epoch.txt`.
+- `time_sync.sh` tries, in order: ntpd, busybox `ntpd -n -q -p`, ntpdate, then the HTTP `Date` header. It writes `portal_last_time` hourly and logs to `logs/time_sync.log`.
+- When `/usr/share/zoneinfo` is missing, the time zone falls back to a POSIX TZ rule.
+
+**5. SD resize.**
+- The stock `/usr/trimui/bin/runtrimui.sh` (an ancestor of our process, cwd on the card) blocked the unmount. `kill_sd_holders` in `expand_sdcard.sh` no longer spares it.
+- The shared TG5050 `fatresize` failed with "FATAL: kernel too old". Its static glibc needs Linux ≥ 5.15; the TG5040 runs 4.9.
+- New `scripts/build-fatresize-tg5040.sh` builds `target/tg5040/fatresize` in the TG5040 toolchain from util-linux 2.39.3, parted 3.6 and fatresize 1.1.0:
+  - libparted, libblkid and libuuid are linked statically; glibc is dynamic (max `GLIBC_2.26`).
+  - `--allow-multiple-definition` is needed because parted and fatresize both define `fat_boot_sector_analyse`.
+
+**6. Resize/update screen theming (both devices).**
+- While the card is unmounted, the screen runs from `/tmp/portal_resize_ui`, so it lost the theme, the wallpaper and the translations.
+- `runportal.sh` (tg5040 and tg5050) now copies into it:
+  - `assets/lang` and `assets/themes`
+  - the active theme from `/Themes/*` (matched by `"id"`)
+  - the custom wallpaper (< 16 MB), rewriting `custom_wallpaper` in the RAM copy of `portal.conf`
+- The ExpandingSdView draws the wallpaper.
+
+**7. Device name.** The TG5040 showed "Smart Pro S".
+- `PORTAL_DEVICE_NAME(_UC)` in `src/core/i18n.hpp`.
+- The `{device}` / `{DEVICE}` placeholders in `assets/lang/*.lang` are replaced in `load_lang_file`.
+
+**8. Apps (compared with the TG5050).**
+- **`app_runner.sh`.** On the TG5040, `PORTAL_PLATFORM` said `tg5050`. Both devices now set their own value. Both also export `PORTAL_NEXTUI_DEVICE` (`smartpro` / `smartpros`), and apps without `app.json` get `PLATFORM`/`DEVICE` (see `docs/APP_FORMAT.md`).
+- **NextUI paks.** In PortalOS-Apps, `packaging/{itchio,grout,audiobookshelf}/portal-launch.sh` and `packaging/pocket-controller/launch.sh` had `PLATFORM=tg5050 DEVICE=smartpros` hard-coded. On the TG5040, itchio then loaded `lib/tg5050`, which needs glibc 2.33.
+  - Now: use `PORTAL_NEXTUI_DEVICE`/`PORTAL_PLATFORM`; otherwise read `PortalOS/ota_device.txt`; otherwise default to tg5050. The fallback is for older PortalOS versions.
+- **App versions.** They get a 4th "packaging revision" part: itchio 1.1.1.1, grout 5.4.1.1, audiobookshelf 0.4.1.1, pocket-controller 0.3.0.1. `is_newer_version` now compares 4 parts (tests are in `tests/test_core.cpp`).
+- Everything else matches the TG5050: runportal flow, OTA, ports, App Store. The intended differences are no fan, no L3/R3/HOME, audio, Wi-Fi and the clock.
+
+### What is left, and how to do it
+
+1. **Test this state on the TG5040.**
+   - Install either the image (`dd`/balenaEtcher to the card) or the OTA:
+     - copy `dist/PortalOS-TG5040-OTA.tar.gz` over MTP to `PortalOS/updates/pending_ota.tar.gz`, and `0.45.7` to `pending_version.txt`
+     - read the file back and compare the sha256, then reboot
+   - Check:
+     - the resize screen's theme and wallpaper (shown at the first boot after flashing the image)
+     - "Trimui Smart Pro" in Settings → Reboot and in the Input Tester
+     - the green percent while charging
+   - Logs: `PortalOS/portal.log` and `PortalOS/logs/{wifi,input,battery,time_sync}.log`.
+2. **Test the apps on the device before releasing them.**
+   - Unzip each zip from `dist/apps/` to `/mnt/SDCARD/PortalOS/apps/<id>/` and start it in *Store → My Apps*. Its output goes to `PortalOS/logs/<id>.log`.
+   - **grout:** `lib/libSDL2_gfx-1.0.so.0` needs `pow@GLIBC_2.29`. The toolchain has 2.28; the real glibc on the device is unknown.
+     - If the log says `GLIBC_2.29 not found`, the library has to be rebuilt with the TG5040 toolchain, or taken from grout's tg5040 build.
+     - To check the version: `strings /lib/libc.so.6 | grep GLIBC_2.2` on the device. Over MTP you can only see `/mnt/SDCARD`, so have a script write the output to `PortalOS/logs/`.
+3. **Release the apps** (only after step 2; this is outward-facing). In `/home/jack/Documents/PortalOS-Apps`:
+   ```sh
+   gh release create <id>-v<version> /home/jack/Documents/PortalOS/dist/apps/<id>-<version>.zip apps/<id>/icon.png#icon-<id>.png \
+     --title "<id> <version>" --notes "TG5040 support (PLATFORM/DEVICE detection)"
+   cp /home/jack/Documents/PortalOS/dist/apps/<id>.json apps/<id>/app.json   # keep icon_url / featured from the old file!
+   python3 tools/portalapp.py check-entry --download apps/<id>/app.json
+   python3 tools/portalapp.py build-catalog
+   git add -A && git commit && git push
+   cp catalog.json /home/jack/Documents/PortalOS/assets/app_store/catalog.json
+   ```
+   - Never replace an existing release zip: devices check the sha256.
+   - Merge the old `icon_url` and any other fields into the new `app.json`; the generated entries in `dist/apps/` don't have them.
+   - If a zip has to be rebuilt, run `packaging/<id>/build.sh`, raise the 4th part (e.g. `5.4.1.2`; a 5th part is not compared), and check the URL in `--url`.
+4. **Note on older devices:** PortalOS ≤ 0.45.7 compares only 3 version parts.
+   - It does not offer `1.1.1 → 1.1.1.1` as an update.
+   - New installs on the TG5040 still get the new zip, because the catalog points to it.
+   - Alternative: bump to the next real patch version (e.g. `1.1.2`) instead of a 4th part.
+5. **Release v0.50.0.**
+   - Bump the version in `CMakeLists.txt` and `src/core/network.hpp` (`kPortalOsVersion`).
+   - Update `docs/PATCHNOTES.md`, the `README.md` download line, `site/index.html` and the wiki Home.
+   - Then follow the release flow under *Conventions*, with both OTAs and the TG5040 image. Build the image with `scripts/build-sd-image-tg5040.sh`.
+6. **Commit.** Nothing is committed yet. Commit PortalOS and PortalOS-Apps separately:
+   - PortalOS: `src/`, `target/tg5040`, `target/tg5050`, `scripts/`, `assets/lang`, `tests/`, `docs/`
+   - PortalOS-Apps: `packaging/*`, `apps/*/app.json`
+   - Don't commit `dist/` or `build/`.
+7. **Rebuild `fatresize` only when needed:** `scripts/build-fatresize-tg5040.sh` (docker). Afterwards, `readelf -V` must show no glibc version above `GLIBC_2.28` (currently max `GLIBC_2.26`).
+8. **Still open:**
+   - **In-game volume OSD:** `trimui_osdd` only exists from stock firmware v1.1.0; `portal.log` shows `trimui_osdd pid: none`. An own overlay in `portal-powerd` would be needed (draw directly to `/dev/fb0` or the pvrfb surface), or a note telling users to update the stock firmware.
+   - **Moonlight** depends on the stock `/usr/trimui/apps/moonlight`.
+   - **Cheat Downloader** needs a compatibility layer for NextUI libraries.
+   - **Ports:** only 2048 and Celeste Classic are tested. `logs/ports.log` shows the input devices and the port's output.
+   - **Speaker/headphone switching** is unreliable.
+   - **Boot:** the `sleep 1` after `trimui_inputd` could be replaced by waiting for the device.
+   - **Firmware 6.00 XMB colors** are not in the Theme Store.
+   - **TG5050 texts** on the site and wiki should name both devices.
+   - **Devices on v0.2.1** cannot update over the air and need the SD image once.
+   - Milestones: `wiki/Roadmap.md`.
