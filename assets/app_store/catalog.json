@@ -421,15 +421,15 @@
     {
       "schema": 1,
       "id": "portal-sync",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "type": "app",
       "name": {
         "en": "PortalOS Sync",
         "de": "PortalOS Sync"
       },
       "description": {
-        "en": "Sync PSP saves, music, pictures, themes & ROMs between two PortalOS handhelds over Wi-Fi or USB-C (HOST <-> DC), or from a USB drive.",
-        "de": "Synchronisiert PSP-Saves, Musik, Bilder, Themes & ROMs zwischen zwei PortalOS-Geräten per WLAN oder USB-C (HOST <-> DC) sowie von USB-Sticks."
+        "en": "Sync PSP & RPG Maker saves, music, pictures, themes & ROMs between two PortalOS handhelds over Wi-Fi or USB-C (HOST <-> DC), or from a USB drive.",
+        "de": "Synchronisiert PSP- & RPG-Maker-Saves, Musik, Bilder, Themes & ROMs zwischen zwei PortalOS-Geräten per WLAN oder USB-C (HOST <-> DC) sowie von USB-Sticks."
       },
       "author": "PortalOS",
       "category": "Tools",
@@ -439,11 +439,11 @@
         "launch": "launch.sh"
       },
       "download": {
-        "url": "https://github.com/hagvalfar/PortalOS-Apps/releases/download/portal-sync-v1.0.0/portal-sync-1.0.0.zip",
-        "sha256": "c2572041d8f01c4970c7c2116e5e686f3060da521e570bcee55962d039f13ad8",
-        "size": 969412
+        "url": "https://github.com/hagvalfar/PortalOS-Apps/releases/download/portal-sync-v1.1.0/portal-sync-1.1.0.zip",
+        "sha256": "24d6e978eb2ed48dd58d405bfcee33792b85eb2fd4b4227debdf818314a167b3",
+        "size": 970234
       },
-      "icon_url": "https://github.com/hagvalfar/PortalOS-Apps/releases/download/portal-sync-v1.0.0/icon-portal-sync.png"
+      "icon_url": "https://github.com/hagvalfar/PortalOS-Apps/releases/download/portal-sync-v1.1.0/icon-portal-sync.png"
     },
     {
       "schema": 1,

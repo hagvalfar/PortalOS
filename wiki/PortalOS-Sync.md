@@ -1,6 +1,6 @@
 # PortalOS Sync
 
-**PortalOS Sync** is an official App Store app for both the **Trimui Smart Pro (`TG5040`)** and **Trimui Smart Pro S (`TG5050`)** that lets you synchronize **PSP saves & save states, music, pictures, themes, and PSP games/ISOs** directly between two PortalOS handhelds — or from a USB flash drive — with **no PC required**.
+**PortalOS Sync `v1.1.0`** is an official App Store app for the **Trimui Smart Pro S (`TG5050`)**, **Trimui Smart Pro (`TG5040`)**, and **Trimui Brick (`TG3040`)** that lets you synchronize **PSP saves & states, RPG Maker saves (`XP`/`VX`/`VXAce`/`2000`/`2003`), music, pictures, themes, and PSP games/ISOs** directly between two PortalOS handhelds — or from a USB flash drive — with **no PC required**.
 
 | Main Menu | Category Selection |
 |---|---|
@@ -48,6 +48,7 @@ To sync directly over a USB-C cable:
 | Category | Folders Synced | Default |
 |---|---|---|
 | **PSP Saves & States** | `/PSP/SAVEDATA`, `/PSP/PPSSPP_STATE`, `/.config/ppsspp/PSP/SAVEDATA`, `/.config/ppsspp/PSP/PPSSPP_STATE` | Enabled |
+| **RPG Maker Saves (XP/VX/2K3)** | `/Roms/RPGMaker`, `/Roms/RPG2000`, `/Data/home/.local/share` *(smart filter: only `Save*.rxdata`, `Game*.rxdata`, `*.rvdata`, `*.rvdata2`, `*.lsd`, `*.sav`, `*.rpgsave` — skips `/Data/` engine assets)* | Enabled |
 | **Music** | `/Music` | Enabled |
 | **Pictures** | `/Pictures` | Enabled |
 | **Themes** | `/Themes` | Enabled |
