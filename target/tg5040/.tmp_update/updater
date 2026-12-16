@@ -1,0 +1,25 @@
+#!/bin/sh
+# Official TG5040 (Trimui Smart Pro) boot entry called by /usr/trimui/bin/runtrimui.sh
+set -u
+
+SDCARD="/mnt/SDCARD"
+export LD_LIBRARY_PATH="/usr/trimui/lib:${LD_LIBRARY_PATH:-}"
+export PATH="/usr/trimui/bin:${PATH}"
+
+if [ -f "${SDCARD}/PortalOS/runportal.sh" ]; then
+  cp "${SDCARD}/PortalOS/runportal.sh" /tmp/runportal.sh
+  chmod +x /tmp/runportal.sh
+  cd /tmp
+  exec sh /tmp/runportal.sh
+fi
+
+if [ -f /tmp/portal_boot_stock ] && [ -x /usr/trimui/bin/runtrimui-original.sh ]; then
+  rm -f /tmp/portal_boot_stock
+  exec /usr/trimui/bin/runtrimui-original.sh
+fi
+
+sync
+poweroff
+while true; do
+  sleep 1
+done

@@ -321,6 +321,7 @@ void XmbApp::init() {
     return;
   }
 #ifdef PORTAL_HAS_SDL_MIXER
+  Mix_Init(MIX_INIT_MP3 | MIX_INIT_OGG | MIX_INIT_FLAC);
   Mix_OpenAudio(44100, MIX_DEFAULT_FORMAT, 2, 2048);
   sfx_scroll_ = Mix_LoadWAV((cfg_.assets_root + "/sounds/scroll.wav").c_str());
   sfx_select_ = Mix_LoadWAV((cfg_.assets_root + "/sounds/select.wav").c_str());
@@ -867,7 +868,7 @@ void XmbApp::render_wifi_osk(Renderer& r, float top_y) const {
 // boot-resource partition; target/tg5050/install_bootlogo.sh changes it with
 // a backup and verification.
 std::string XmbApp::bootlogo_state() {
-#ifdef PORTAL_TARGET_TG5050
+#ifdef PORTAL_TARGET_TRIMUI
   if (bootlogo_state_.empty()) {
     const std::string cmd = "PORTAL_SDCARD='" + cfg_.data_root + "' sh '" + cfg_.data_root +
                             "/PortalOS/install_bootlogo.sh' status 2>/dev/null";
@@ -887,7 +888,7 @@ std::string XmbApp::bootlogo_state() {
 }
 
 void XmbApp::toggle_device_bootlogo() {
-#ifdef PORTAL_TARGET_TG5050
+#ifdef PORTAL_TARGET_TRIMUI
   const std::string st = bootlogo_state();
   if (st == "n/a") {
     show_toast(tr(cfg_.language, "toast.bootlogo_err"));
@@ -933,7 +934,30 @@ void XmbApp::play_music_index(int idx) {
   if (idx < 0 || idx >= static_cast<int>(music_.size())) return;
   stop_music();
 #ifdef PORTAL_HAS_SDL_MIXER
-  Mix_Music* m = Mix_LoadMUS(music_[idx].path.c_str());
+  const std::string& path = music_[idx].path;
+  std::fprintf(stderr, "[PortalOS] play_music_index(%d): %s\n", idx, path.c_str());
+#ifdef PORTAL_TARGET_TG5040
+  // Avoid libmad.so.0 heap corruption / SIGSEGV in TG5040's stock SDL2_mixer 2.0.1.
+  {
+    std::string ext;
+    const auto dot = path.rfind('.');
+    if (dot != std::string::npos) {
+      ext = path.substr(dot);
+      for (char& c : ext) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+    }
+    if (ext == ".mp3") {
+      if (mp3_player_.play(path)) {
+        music_cursor_ = idx;
+        music_playing_ = true;
+        music_paused_ = false;
+        return;
+      }
+      show_toast(std::string(tr(cfg_.language, "toast.audio_preview")) + music_[idx].display_name);
+      return;
+    }
+  }
+#endif
+  Mix_Music* m = Mix_LoadMUS(path.c_str());
   if (m) {
     Mix_PlayMusic(m, 1);
     music_handle_ = m;
@@ -942,6 +966,7 @@ void XmbApp::play_music_index(int idx) {
     music_paused_ = false;
     return;
   }
+  std::fprintf(stderr, "[PortalOS] Mix_LoadMUS failed: %s\n", Mix_GetError());
 #endif
   music_cursor_ = idx;
   music_playing_ = true;
@@ -950,6 +975,7 @@ void XmbApp::play_music_index(int idx) {
 }
 
 void XmbApp::stop_music() {
+  mp3_player_.stop();
 #ifdef PORTAL_HAS_SDL_MIXER
   if (music_handle_) {
     Mix_HaltMusic();
@@ -1509,7 +1535,7 @@ XmbUpdateResult XmbApp::update_frame(float dt, const InputState& input) {
   poll_app_jobs();
   if (poll_update_task(dt)) {
     save_config(config_path_, cfg_);
-#ifdef PORTAL_TARGET_TG5050
+#ifdef PORTAL_TARGET_TRIMUI
     std::ofstream pf("/tmp/portal_power_action", std::ios::trunc);
     if (pf.is_open()) pf << "apply_ota\n";
     res.should_quit = true;
@@ -1747,7 +1773,7 @@ XmbUpdateResult XmbApp::update_frame(float dt, const InputState& input) {
         save_config(config_path_, cfg_);
         apply_rgb_leds(cfg_, current_theme_);
         play_sfx(sfx_select_);
-#ifdef PORTAL_TARGET_TG5050
+#ifdef PORTAL_TARGET_TRIMUI
         if (!path_exists(cfg_.data_root + "/PortalOS/.sd_expanded")) {
           screen_ = AppScreen::ExpandingSdView;
           state_timer_ = 0.0f;
@@ -1844,6 +1870,19 @@ XmbUpdateResult XmbApp::update_frame(float dt, const InputState& input) {
   }
 
   if (screen_ == AppScreen::KeyMapperView) {
+#ifdef PORTAL_TARGET_TG5040
+    static constexpr std::array<Action, 9> kRemapActions = {{
+        Action::Confirm,
+        Action::Cancel,
+        Action::Options,
+        Action::Square,
+        Action::L1,
+        Action::R1,
+        Action::VshMenu,
+        Action::Start,
+        Action::Menu,
+    }};
+#else
     static constexpr std::array<Action, 10> kRemapActions = {{
         Action::Confirm,
         Action::Cancel,
@@ -1856,6 +1895,7 @@ XmbUpdateResult XmbApp::update_frame(float dt, const InputState& input) {
         Action::Home,
         Action::Menu,
     }};
+#endif
     const int total_rows = static_cast<int>(kRemapActions.size()) + 1;
     if (remap_waiting_) {
       if (input.last_raw_button >= 0 && input_mgr_) {
@@ -1900,7 +1940,7 @@ XmbUpdateResult XmbApp::update_frame(float dt, const InputState& input) {
   if (screen_ == AppScreen::Gameboot) {
     state_timer_ += dt;
     if (state_timer_ >= 1.6f) {
-#ifndef PORTAL_TARGET_TG5050
+#ifndef PORTAL_TARGET_TRIMUI
       // On desktop PC without wrapper runner, check if PPSSPP is installed before closing window
       if (!std::getenv("PORTAL_RUNNER")) {
         const bool has_ppsspp =
@@ -2205,7 +2245,10 @@ XmbUpdateResult XmbApp::update_frame(float dt, const InputState& input) {
     }
     if (input.is_pressed(Action::Confirm)) {
 #ifdef PORTAL_HAS_SDL_MIXER
-      if (music_paused_) {
+      if (mp3_player_.is_active()) {
+        music_paused_ = !music_paused_;
+        mp3_player_.set_paused(music_paused_);
+      } else if (music_paused_) {
         Mix_ResumeMusic();
         music_paused_ = false;
       } else if (music_playing_) {
@@ -2767,13 +2810,29 @@ std::vector<SettingRow> XmbApp::build_settings_rows(SettingsEntry page) {
       rows.push_back({t("status.btn_style"),
                       t(cfg_.ps_button_icons ? "status.btn_ps" : "status.btn_abxy"),
                       toggle(cfg_.ps_button_icons), {}});
+#ifdef PORTAL_TARGET_TG5040
+      if (cfg_.fn_action == FnAction::ToggleFanMax) cfg_.fn_action = FnAction::TogglePerformance;
+      rows.push_back({t("rgb.fn"), t(fn_action_key(cfg_.fn_action)),
+                      [this](int dir) {
+                        int v = (static_cast<int>(cfg_.fn_action) + dir + 5) % 5;
+                        if (static_cast<FnAction>(v) == FnAction::ToggleFanMax) {
+                          v = (v + (dir >= 0 ? 1 : -1) + 5) % 5;
+                        }
+                        cfg_.fn_action = static_cast<FnAction>(v);
+                        config_dirty_ = true;
+                      },
+                      {}});
+#else
       rows.push_back({t("rgb.fn"), t(fn_action_key(cfg_.fn_action)), cycle(cfg_.fn_action, 5), {}});
+#endif
       break;
     }
 
     case SettingsEntry::Performance:
       rows.push_back({t("cfw.cpu"), to_string(cfg_.cpu_profile), cycle(cfg_.cpu_profile, 4), {}});
+#ifndef PORTAL_TARGET_TG5040
       rows.push_back({t("cfw.fan"), to_string(cfg_.fan_mode), cycle(cfg_.fan_mode, 3), {}});
+#endif
       rows.push_back({t("cfw.backend"), to_string(cfg_.ppsspp_backend), cycle(cfg_.ppsspp_backend, 2), {}});
       rows.push_back({t("cfw.res"), std::to_string(cfg_.ppsspp_resolution) + "x PSP (720p)",
                       [this](int dir) {
@@ -3644,26 +3703,34 @@ void XmbApp::render_active_screen(Renderer& r) {
     draw_pad_box(962.0f, 252.0f, 54.0f, 48.0f, "Y", west_held);
     draw_pad_box(1082.0f, 252.0f, 54.0f, 48.0f, "A", east_held);
 
-    // Center System Buttons (SELECT, START, MENU, HOME)
+    // Center System Buttons (SELECT, START, MENU[, HOME])
     draw_pad_box(420.0f, 224.0f, 195.0f, 46.0f, "SELECT", last_input_.is_held(Action::VshMenu));
     draw_pad_box(665.0f, 224.0f, 195.0f, 46.0f, "START", last_input_.is_held(Action::Start));
+#ifdef PORTAL_TARGET_TG5040
+    draw_pad_box(542.0f, 288.0f, 196.0f, 46.0f, "MENU", last_input_.is_held(Action::Menu));
+#else
     draw_pad_box(420.0f, 288.0f, 195.0f, 46.0f, "MENU", last_input_.is_held(Action::Menu));
     draw_pad_box(665.0f, 288.0f, 195.0f, 46.0f, "HOME", last_input_.is_held(Action::Home));
+#endif
 
-    // Left Analog Stick + L3
+    // Left Analog Stick (+ L3 on devices with clickable sticks)
     r.draw_rounded_rect(166.0f, 384.0f, 130.0f, 130.0f, style::kRadius, style::kSurface);
     const float lx = 231.0f + (static_cast<float>(last_input_.analog_x) / 32768.0f) * 46.0f;
     const float ly = 449.0f + (static_cast<float>(last_input_.analog_y) / 32768.0f) * 46.0f;
     r.draw_rounded_rect(lx - 11.0f, ly - 11.0f, 22.0f, 22.0f, 11.0f, {0.35f, 0.88f, 1.0f, 0.96f});
+#ifndef PORTAL_TARGET_TG5040
     draw_pad_box(186.0f, 526.0f, 90.0f, 36.0f, "L3", last_input_.is_held(Action::L3));
+#endif
 
-    // Right Analog Stick + R3
+    // Right Analog Stick (+ R3 on devices with clickable sticks)
     r.draw_rounded_rect(984.0f, 384.0f, 130.0f, 130.0f, style::kRadius, style::kSurface);
     const float rx_pos = 1049.0f + (static_cast<float>(last_input_.right_x) / 32768.0f) * 46.0f;
     const float ry_pos = 449.0f + (static_cast<float>(last_input_.right_y) / 32768.0f) * 46.0f;
     r.draw_rounded_rect(rx_pos - 11.0f, ry_pos - 11.0f, 22.0f, 22.0f, 11.0f,
                         {0.35f, 0.88f, 1.0f, 0.96f});
+#ifndef PORTAL_TARGET_TG5040
     draw_pad_box(1004.0f, 526.0f, 90.0f, 36.0f, "R3", last_input_.is_held(Action::R3));
+#endif
 
     // Telemetry in bottom-center
     r.draw_text("L-Stick: " + std::to_string(last_input_.analog_x) + ", " +
@@ -3697,6 +3764,19 @@ void XmbApp::render_active_screen(Renderer& r) {
       const char* label;
       Action action;
     };
+#ifdef PORTAL_TARGET_TG5040
+    static constexpr std::array<RemapRow, 9> kRows = {{
+        {"Confirm (OK)", Action::Confirm},
+        {"Cancel (Back)", Action::Cancel},
+        {"Options (X / Triangle)", Action::Options},
+        {"Square (Y)", Action::Square},
+        {"L1 Shoulder", Action::L1},
+        {"R1 Shoulder", Action::R1},
+        {"VSH Menu (Select)", Action::VshMenu},
+        {"Start", Action::Start},
+        {"Menu", Action::Menu},
+    }};
+#else
     static constexpr std::array<RemapRow, 10> kRows = {{
         {"Confirm (OK)", Action::Confirm},
         {"Cancel (Back)", Action::Cancel},
@@ -3709,6 +3789,7 @@ void XmbApp::render_active_screen(Renderer& r) {
         {"Home", Action::Home},
         {"Menu", Action::Menu},
     }};
+#endif
     const int total = static_cast<int>(kRows.size()) + 1;
     const int max_vis = 9;
     const int win_start = std::max(0, std::min(remap_cursor_ - max_vis + 1, total - max_vis));
@@ -4167,7 +4248,11 @@ void XmbApp::render_active_screen(Renderer& r) {
 
     const std::array<std::pair<std::string, std::string>, 6> rows = {{
         {tr(cfg_.language, "sys.software"), std::string("PortalOS v") + kPortalOsVersion},
+#ifdef PORTAL_TARGET_TG5040
+        {tr(cfg_.language, "sys.hardware"), "Trimui Smart Pro (TG5040) • A133P / PowerVR GE8300"},
+#else
         {tr(cfg_.language, "sys.hardware"), "Trimui Smart Pro S (TG5050) • A523 / Mali-G57"},
+#endif
         {tr(cfg_.language, "sys.mac"), sysinfo_mac_},
         {tr(cfg_.language, "sys.ip"), sysinfo_ip_},
         {tr(cfg_.language, "sys.wifi"), wifi_status_},

@@ -77,6 +77,7 @@ class InputManager {
   std::array<int, static_cast<std::size_t>(Action::Count)> custom_buttons_{};
   bool custom_initialized_ = false;
   std::vector<int> evdev_fds_;
+  Uint32 last_menu_ms_ = 0;
 
   void ensure_custom_init();
   Action resolve_controller_button(Uint8 button, bool swap_xo) const;

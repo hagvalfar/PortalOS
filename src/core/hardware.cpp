@@ -70,7 +70,7 @@ void apply_rgb_leds(const PortalConfig& cfg, const ThemeSpec& active_theme) {
 }
 
 bool apply_system_datetime(int year, int month, int day, int hour, int minute) {
-#ifdef PORTAL_TARGET_TG5050
+#ifdef PORTAL_TARGET_TRIMUI
   char cmd[128];
   std::snprintf(cmd, sizeof(cmd),
                 "date -s '%04d-%02d-%02d %02d:%02d:00' >/dev/null 2>&1 && hwclock -w >/dev/null 2>&1",

@@ -156,8 +156,16 @@ int load_volume() {
 }
 
 void apply_volume(int level) {
+#ifdef PORTAL_TARGET_TG5040
+  // Allwinner A133P (TG5040) ALSA 'digital volume' is an inverted attenuation
+  // control: 0 = 0 dB (100% max volume), 63 = max attenuation (muted).
+  const int atten = level <= 0 ? 63 : std::max(0, 40 - level * 2);
+  run_quiet({"amixer", "-q", "sset", "Headphone", "0"});
+  run_quiet({"amixer", "-q", "sset", "digital volume", std::to_string(atten)});
+#else
   const int value = level <= 0 ? 0 : 24 + level * 39 / kVolumeMax;
   run_quiet({"tinymix", "-D", "0", "set", "12", std::to_string(value)});
+#endif
 }
 
 // Persists the level and tells portal-xmb (which shows an indicator).

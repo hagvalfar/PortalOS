@@ -11,7 +11,21 @@
 namespace portal {
 namespace {
 
-constexpr int kItemCount = 10;
+enum VshRow {
+  kRowCpu = 0,
+#ifndef PORTAL_TARGET_TG5040
+  kRowFan,
+#endif
+  kRowBackend,
+  kRowRes,
+  kRowSwap,
+  kRowColdboot,
+  kRowUsb,
+  kRowReboot,
+  kRowShutdown,
+  kRowExit,
+  kItemCount
+};
 
 int cycle_int(int val, int min_v, int max_v, int delta) {
   const int span = max_v - min_v + 1;
@@ -38,41 +52,43 @@ VshAction VshMenu::update(const InputState& input, PortalConfig& cfg, bool& conf
   if (lr == 0) return VshAction::None;
 
   switch (selected_) {
-    case 0:
+    case kRowCpu:
       cfg.cpu_profile = static_cast<CpuProfile>(cycle_int(static_cast<int>(cfg.cpu_profile), 0, 3, lr));
       config_dirty = true;
       break;
-    case 1:
+#ifndef PORTAL_TARGET_TG5040
+    case kRowFan:
       cfg.fan_mode = static_cast<FanMode>(cycle_int(static_cast<int>(cfg.fan_mode), 0, 2, lr));
       config_dirty = true;
       break;
-    case 2:
+#endif
+    case kRowBackend:
       cfg.ppsspp_backend =
           static_cast<PpssppBackend>(cycle_int(static_cast<int>(cfg.ppsspp_backend), 0, 1, lr));
       config_dirty = true;
       break;
-    case 3:
+    case kRowRes:
       cfg.ppsspp_resolution = cycle_int(cfg.ppsspp_resolution, 1, 3, lr);
       config_dirty = true;
       break;
-    case 4:
+    case kRowSwap:
       cfg.swap_xo = !cfg.swap_xo;
       config_dirty = true;
       break;
-    case 5:
+    case kRowColdboot:
       cfg.skip_coldboot = !cfg.skip_coldboot;
       config_dirty = true;
       break;
-    case 6:
+    case kRowUsb:
       if (input.is_pressed(Action::Confirm)) return VshAction::TriggerUsbTransfer;
       break;
-    case 7:
+    case kRowReboot:
       if (input.is_pressed(Action::Confirm)) return VshAction::Reboot;
       break;
-    case 8:
+    case kRowShutdown:
       if (input.is_pressed(Action::Confirm)) return VshAction::Shutdown;
       break;
-    case 9:
+    case kRowExit:
       if (input.is_pressed(Action::Confirm)) return VshAction::Close;
       break;
     default:
@@ -85,7 +101,7 @@ void VshMenu::render(Renderer& r, const PortalConfig& cfg) const {
   r.draw_rect(0, 0, Renderer::kWidth, Renderer::kHeight, {0.0f, 0.0f, 0.0f, 0.45f});
 
   const float box_w = 560.0f;
-  const float box_h = 436.0f;
+  const float box_h = 64.0f + static_cast<float>(kItemCount) * 34.0f + 32.0f;
   const float bx = (Renderer::kWidth - box_w) * 0.5f;
   const float by = (Renderer::kHeight - box_h) * 0.5f;
 
@@ -101,7 +117,9 @@ void VshMenu::render(Renderer& r, const PortalConfig& cfg) const {
                                                   : tr(cfg.language, "cfw.swap_ab_a"));
   const std::array<std::pair<std::string, std::string>, kItemCount> rows = {{
       {tr(cfg.language, "vsh.cpu"), to_string(cfg.cpu_profile)},
+#ifndef PORTAL_TARGET_TG5040
       {tr(cfg.language, "vsh.fan"), to_string(cfg.fan_mode)},
+#endif
       {tr(cfg.language, "vsh.backend"), to_string(cfg.ppsspp_backend)},
       {tr(cfg.language, "vsh.res"), std::to_string(cfg.ppsspp_resolution) + "x PSP"},
       {tr(cfg.language, "vsh.swap"), swap_val},

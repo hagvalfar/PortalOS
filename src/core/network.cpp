@@ -97,6 +97,21 @@ std::string extract_json_field(const std::string& json, const std::string& key) 
   return json.substr(q1 + 1, q2 - q1 - 1);
 }
 
+std::string wpa_cli_prefix() {
+  static const char* const kSockDirs[] = {
+      "/var/run/wpa_supplicant",
+      "/etc/wifi/sockets",
+      "/run/wpa_supplicant",
+      "/tmp/wpa_supplicant",
+  };
+  for (const char* dir : kSockDirs) {
+    if (path_exists(std::string(dir) + "/wlan0")) {
+      return std::string("wpa_cli -p ") + dir + " -i wlan0";
+    }
+  }
+  return "wpa_cli -p /var/run/wpa_supplicant -i wlan0";
+}
+
 }  // namespace
 
 std::string get_wifi_status_text() {
@@ -111,7 +126,7 @@ std::string get_wifi_status_text() {
     return "Disconnected";
   }
   if (has_cmd("wpa_cli")) {
-    const std::string out = run_capture("wpa_cli -i wlan0 status 2>/dev/null | grep '^ssid='");
+    const std::string out = run_capture(wpa_cli_prefix() + " status 2>/dev/null | grep '^ssid='");
     if (out.rfind("ssid=", 0) == 0) {
       std::string ssid = out.substr(5);
       while (!ssid.empty() && (ssid.back() == '\n' || ssid.back() == '\r')) ssid.pop_back();
@@ -218,27 +233,54 @@ std::vector<WifiNetwork> scan_wifi_networks() {
   }
 
   if (has_cmd("wpa_cli")) {
-    // Ensure wlan0 interface and wpa_supplicant daemon are up on embedded Linux (TG5050)
+    // Ensure wlan0 interface and wpa_supplicant daemon are up on embedded Linux (TG5050/TG5040)
     run_quiet("rfkill unblock wifi >/dev/null 2>&1 || true");
+    run_quiet("for rf in /sys/class/rfkill/rfkill*; do "
+              "[ -f \"$rf/type\" ] && [ \"$(cat \"$rf/type\" 2>/dev/null)\" = wlan ] && "
+              "echo 1 > \"$rf/state\" 2>/dev/null || true; done");
     run_quiet("mkdir -p /var/run/wpa_supplicant >/dev/null 2>&1 || true");
     run_quiet("ifconfig wlan0 up >/dev/null 2>&1 || ip link set wlan0 up >/dev/null 2>&1");
-    if (std::system("wpa_cli -i wlan0 ping >/dev/null 2>&1") != 0) {
-      if (path_exists("/etc/wpa_supplicant.conf")) {
-        run_quiet(
-            "wpa_supplicant -B -i wlan0 -c /etc/wpa_supplicant.conf >/dev/null 2>&1 || "
-            "wpa_supplicant -B -D nl80211 -i wlan0 -c /etc/wpa_supplicant.conf >/dev/null 2>&1");
+    std::string wpa = wpa_cli_prefix();
+    if (std::system((wpa + " ping >/dev/null 2>&1").c_str()) != 0) {
+      std::string conf;
+      if (path_exists("/mnt/UDISK/portal_wpa.conf")) {
+        conf = "/mnt/UDISK/portal_wpa.conf";
+      } else if (path_exists("/etc/wpa_supplicant.conf")) {
+        conf = "/etc/wpa_supplicant.conf";
+      } else if (path_exists("/etc/wifi/wpa_supplicant.conf")) {
+        conf = "/etc/wifi/wpa_supplicant.conf";
       } else {
-        run_quiet(
-            "printf 'ctrl_interface=/var/run/wpa_supplicant\\nupdate_config=1\\n' > "
-            "/tmp/wpa_supplicant.conf && (wpa_supplicant -B -i wlan0 -c /tmp/wpa_supplicant.conf "
-            ">/dev/null 2>&1 || wpa_supplicant -B -D nl80211 -i wlan0 -c "
-            "/tmp/wpa_supplicant.conf >/dev/null 2>&1)");
+        conf = "/tmp/wpa_supplicant.conf";
+        run_quiet("printf 'ctrl_interface=/var/run/wpa_supplicant\\nupdate_config=1\\n' > /tmp/wpa_supplicant.conf");
       }
+      const std::string qc = shell_quote(conf);
+      run_quiet("wpa_supplicant -B -D nl80211 -i wlan0 -c " + qc + " >/dev/null 2>&1 || "
+                "wpa_supplicant -B -D wext -i wlan0 -c " + qc + " >/dev/null 2>&1 || "
+                "wpa_supplicant -B -i wlan0 -c " + qc + " >/dev/null 2>&1");
       run_quiet("sleep 1");
+      wpa = wpa_cli_prefix();
     }
-    run_quiet("wpa_cli -i wlan0 scan >/dev/null 2>&1");
+    std::string current_ssid;
+    {
+      const std::string st = run_capture(wpa + " status 2>/dev/null | grep '^ssid='");
+      if (st.rfind("ssid=", 0) == 0) {
+        current_ssid = st.substr(5);
+        while (!current_ssid.empty() && (current_ssid.back() == '\n' || current_ssid.back() == '\r')) {
+          current_ssid.pop_back();
+        }
+      }
+    }
+    const std::string scan_out = run_capture(wpa + " scan 2>&1");
     run_quiet("sleep 2");
-    const std::string out = run_capture("wpa_cli -i wlan0 scan_results 2>/dev/null | tail -n +2");
+    std::string out = run_capture(wpa + " scan_results 2>/dev/null | tail -n +2");
+    if (out.empty()) {
+      run_quiet("sleep 1");
+      out = run_capture(wpa + " scan_results 2>/dev/null | tail -n +2");
+    }
+    std::fprintf(stderr, "[PortalOS WiFi] scan (%s): scan='%s' results_bytes=%zu\n",
+                 wpa.c_str(),
+                 scan_out.empty() ? "" : scan_out.substr(0, scan_out.find('\n')).c_str(),
+                 out.size());
     std::istringstream ss(out);
     std::string line;
     while (std::getline(ss, line)) {
@@ -250,6 +292,7 @@ std::vector<WifiNetwork> scan_wifi_networks() {
       if (ssid.empty()) continue;
       WifiNetwork w;
       w.ssid = ssid;
+      w.connected = (!current_ssid.empty() && ssid == current_ssid);
       try {
         w.signal = std::clamp((std::stoi(sig) + 100) * 2, 0, 100);
       } catch (...) {
@@ -259,6 +302,8 @@ std::vector<WifiNetwork> scan_wifi_networks() {
                              [&](const WifiNetwork& x) { return x.ssid == w.ssid; });
       if (it == list.end()) {
         list.push_back(std::move(w));
+      } else if (w.connected) {
+        it->connected = true;
       }
     }
   }
@@ -286,10 +331,11 @@ bool connect_wifi(const std::string& ssid, const std::string& password, std::str
     return false;
   }
   if (has_cmd("wpa_cli")) {
+    const std::string wpa = wpa_cli_prefix();
     // Drop earlier entries for this SSID (wrong passwords would otherwise
     // pile up in wpa_supplicant.conf and be retried forever).
     {
-      std::istringstream ls(run_capture("wpa_cli -i wlan0 list_networks 2>/dev/null | tail -n +2"));
+      std::istringstream ls(run_capture(wpa + " list_networks 2>/dev/null | tail -n +2"));
       std::string line;
       while (std::getline(ls, line)) {
         const auto t1 = line.find('\t');
@@ -299,11 +345,11 @@ bool connect_wifi(const std::string& ssid, const std::string& password, std::str
         const std::string id = line.substr(0, t1);
         if (name == ssid && !id.empty() &&
             id.find_first_not_of("0123456789") == std::string::npos) {
-          run_quiet("wpa_cli -i wlan0 remove_network " + id + " >/dev/null 2>&1");
+          run_quiet(wpa + " remove_network " + id + " >/dev/null 2>&1");
         }
       }
     }
-    const std::string id_str = run_capture("wpa_cli -i wlan0 add_network 2>/dev/null");
+    const std::string id_str = run_capture(wpa + " add_network 2>/dev/null");
     int net_id = -1;
     try {
       net_id = std::stoi(id_str);
@@ -320,22 +366,42 @@ bool connect_wifi(const std::string& ssid, const std::string& password, std::str
       ssid_hex += kHex[c >> 4];
       ssid_hex += kHex[c & 15];
     }
-    run_quiet("wpa_cli -i wlan0 set_network " + sid + " ssid " + ssid_hex + " >/dev/null 2>&1");
-    if (!password.empty()) {
-      run_quiet("wpa_cli -i wlan0 set_network " + sid + " psk " + shell_quote("\"" + password + "\"") +
-                " >/dev/null 2>&1");
-    } else {
-      run_quiet("wpa_cli -i wlan0 set_network " + sid + " key_mgmt NONE >/dev/null 2>&1");
+    const std::string r_ssid = run_capture(wpa + " set_network " + sid + " ssid " + ssid_hex + " 2>&1");
+    if (r_ssid.find("OK") == std::string::npos) {
+      run_quiet(wpa + " set_network " + sid + " ssid " + shell_quote("\"" + ssid + "\"") + " >/dev/null 2>&1");
     }
-    run_quiet("wpa_cli -i wlan0 enable_network " + sid + " >/dev/null 2>&1");
-    run_quiet("wpa_cli -i wlan0 select_network " + sid + " >/dev/null 2>&1");
-    run_quiet("wpa_cli -i wlan0 save_config >/dev/null 2>&1");
+    run_quiet(wpa + " set_network " + sid + " scan_ssid 1 >/dev/null 2>&1");
+    run_quiet(wpa + " set_network " + sid + " ieee80211w 0 >/dev/null 2>&1");
+    std::string r_psk;
+    if (!password.empty()) {
+      run_quiet(wpa + " set_network " + sid + " key_mgmt WPA-PSK >/dev/null 2>&1");
+      r_psk = run_capture(wpa + " set_network " + sid + " psk " + shell_quote("\"" + password + "\"") + " 2>&1");
+    } else {
+      r_psk = run_capture(wpa + " set_network " + sid + " key_mgmt NONE 2>&1");
+    }
+    const std::string r_en = run_capture(wpa + " enable_network " + sid + " 2>&1");
+    const std::string r_sel = run_capture(wpa + " select_network " + sid + " 2>&1");
+    run_quiet(wpa + " reconnect >/dev/null 2>&1");
+    run_quiet(wpa + " save_config >/dev/null 2>&1");
     // A background udhcpc (started by runportal.sh) picks the new network up
     // by itself; ask it to renew now, or start one that retries until the
     // association is complete.
     run_quiet("if pidof udhcpc >/dev/null 2>&1; then killall -USR1 udhcpc; else "
-              "(cd /tmp && udhcpc -i wlan0 -b -t 5 -T 3 -A 10 -p /var/run/udhcpc.wlan0.pid "
+              "s=''; for p in /usr/share/udhcpc/default.script /etc/udhcpc.script /etc/wifi/udhcpc_wlan0; do "
+              "[ -x \"$p\" ] && { s=\"-s $p\"; break; }; done; "
+              "(cd /tmp && udhcpc -i wlan0 $s -b -t 5 -T 3 -A 10 -p /var/run/udhcpc.wlan0.pid "
               "</dev/null >/dev/null 2>&1 &); fi");
+    // Wait briefly so we can log the resulting wpa_state & IP for diagnostics.
+    run_quiet("sleep 3");
+    const std::string st = run_capture(wpa + " status 2>/dev/null | grep -E '^(wpa_state|ssid|ip_address)=' | tr '\\n' ' '");
+    const std::string ip = run_capture("ip -4 -o addr show wlan0 2>/dev/null | awk '{print $4}' | tr '\\n' ' '");
+    auto first_line = [](const std::string& s) {
+      const auto p = s.find_first_of("\r\n");
+      return p == std::string::npos ? s : s.substr(0, p);
+    };
+    std::fprintf(stderr, "[PortalOS WiFi] connect '%s' id=%s ssid=%s psk=%s en=%s sel=%s | status: %s| ip: %s\n",
+                 ssid.c_str(), sid.c_str(), first_line(r_ssid).c_str(), first_line(r_psk).c_str(),
+                 first_line(r_en).c_str(), first_line(r_sel).c_str(), st.c_str(), ip.c_str());
     out_msg = "Connecting to " + ssid;
     return true;
   }
@@ -437,16 +503,31 @@ std::string select_ota_asset_url(const std::string& release_json,
     const auto slash = url.rfind('/');
     const std::string fname = (slash == std::string::npos) ? url : url.substr(slash + 1);
 
-    if (fname.find("OTA") != std::string::npos && fname.size() > 7 &&
-        fname.compare(fname.size() - 7, 7, ".sha256") == 0) {
+#ifdef PORTAL_TARGET_TG5040
+    constexpr const char* kExactOta = "PortalOS-TG5040-OTA.tar.gz";
+    constexpr const char* kExactSha = "PortalOS-TG5040-OTA.tar.gz.sha256";
+    constexpr const char* kTargetTag = "TG5040";
+    constexpr const char* kOtherTag = "TG5050";
+#else
+    constexpr const char* kExactOta = "PortalOS-TG5050-OTA.tar.gz";
+    constexpr const char* kExactSha = "PortalOS-TG5050-OTA.tar.gz.sha256";
+    constexpr const char* kTargetTag = "TG5050";
+    constexpr const char* kOtherTag = "TG5040";
+#endif
+    if (fname == kExactSha ||
+        (fname.find(kOtherTag) == std::string::npos &&
+         fname.find("OTA") != std::string::npos && fname.size() > 7 &&
+         fname.compare(fname.size() - 7, 7, ".sha256") == 0)) {
       sha_url = url;
       continue;
     }
 
+    if (fname.find(kOtherTag) != std::string::npos) continue;
+
     int score = -1;
-    if (fname == "PortalOS-TG5050-OTA.tar.gz") {
+    if (fname == kExactOta) {
       score = 100;
-    } else if (fname.find("TG5050") != std::string::npos &&
+    } else if (fname.find(kTargetTag) != std::string::npos &&
                fname.find("OTA") != std::string::npos &&
                fname.size() > 7 &&
                fname.compare(fname.size() - 7, 7, ".tar.gz") == 0) {
@@ -634,6 +715,26 @@ bool download_and_stage_update(const UpdateInfo& info,
     fs::remove(tmp_pkg, ec);
     out_msg = "Invalid OTA package archive";
     ota_log("  -> Invalid OTA package archive (gzip test or listing failed, or no PortalOS/bin/portal-xmb)");
+    return false;
+  }
+
+  // Verify target device ID if PortalOS/ota_device.txt is present in the archive,
+  // so a TG5040 never installs a TG5050 package and vice versa.
+#ifdef PORTAL_TARGET_TG5040
+  const std::string expected_dev = "tg5040";
+#else
+  const std::string expected_dev = "tg5050";
+#endif
+  const std::string pkg_dev_raw =
+      run_capture("gzip -dc " + q + " 2>/dev/null | tar -xOf - PortalOS/ota_device.txt 2>/dev/null");
+  std::string pkg_dev;
+  for (char c : pkg_dev_raw) {
+    if (c != '\r' && c != '\n' && c != ' ' && c != '\t') pkg_dev.push_back(c);
+  }
+  if (!pkg_dev.empty() && pkg_dev != expected_dev) {
+    fs::remove(tmp_pkg, ec);
+    out_msg = "Wrong device OTA package (expected " + expected_dev + ", got " + pkg_dev + ")";
+    ota_log("  -> " + out_msg);
     return false;
   }
 

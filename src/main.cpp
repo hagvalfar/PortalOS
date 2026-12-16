@@ -19,7 +19,7 @@ int main(int argc, char* argv[]) {
   bool skip_coldboot_override = false;
   bool resize_ui = false;
   bool ota_ui = false;
-#ifdef PORTAL_TARGET_TG5050
+#ifdef PORTAL_TARGET_TRIMUI
   fullscreen = true;
   cfg.data_root = "/mnt/SDCARD";
   cfg.assets_root = "/mnt/SDCARD/PortalOS/assets";
@@ -120,7 +120,7 @@ int main(int argc, char* argv[]) {
     if (mark_boot) portal::boot_mark(cfg.data_root, "init done");
     bool first_frame = mark_boot;
 
-#ifndef PORTAL_TARGET_TG5050
+#ifndef PORTAL_TARGET_TRIMUI
     // Development (PC only): PORTAL_PREVIEW_SCREEN opens a screen directly
     // (store, appstore, myapps, myapps-menu; PORTAL_PREVIEW_IP replaces the
     // IP shown for services); PORTAL_SCREENSHOT=<file.ppm> saves
@@ -149,7 +149,7 @@ int main(int argc, char* argv[]) {
       }
 
       app.render(renderer);
-#ifndef PORTAL_TARGET_TG5050
+#ifndef PORTAL_TARGET_TRIMUI
       if (shot_path && ++frame_no == shot_frame) {
         const int w = portal::Renderer::kWidth, h = portal::Renderer::kHeight;
         std::vector<unsigned char> px(static_cast<std::size_t>(w) * h * 4);
@@ -172,7 +172,7 @@ int main(int argc, char* argv[]) {
     }
 
     renderer.shutdown();
-#ifdef PORTAL_TARGET_TG5050
+#ifdef PORTAL_TARGET_TRIMUI
     // On TG5050, Mix_CloseAudio()/SDL_Quit()/thread joins can deadlock ALSA/Mali on exit.
     // Release GL/window cleanly and terminate immediately so runportal.sh gets exit_code.
     SDL_GL_DeleteContext(gl_ctx);

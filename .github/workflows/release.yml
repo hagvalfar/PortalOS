@@ -4,36 +4,180 @@ on:
   push:
     tags:
       - "v*"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Tag name to build (e.g. v0.50.0)"
+        required: true
+        type: string
+      build_images:
+        description: "Also build & upload full .img.xz SD images"
+        required: false
+        default: true
+        type: boolean
 
 permissions:
   contents: write
 
+env:
+  RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
+
 jobs:
-  build-tg5050:
+  test-pc:
     runs-on: ubuntu-latest
-    container:
-      image: ghcr.io/loveretro/tg5050-toolchain:latest
     steps:
       - uses: actions/checkout@v4
 
-      - name: Cross-compile portal-xmb (TG5050 / aarch64)
+      - name: Install build dependencies
         run: |
-          cmake -S . -B build/tg5050 -G Ninja \
-            -DCMAKE_BUILD_TYPE=Release \
-            -DPORTAL_TARGET_TG5050=ON \
-            -DCMAKE_C_COMPILER=aarch64-linux-gnu-gcc \
-            -DCMAKE_CXX_COMPILER=aarch64-linux-gnu-g++
-          cmake --build build/tg5050 --target portal-xmb -j"$(nproc)"
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            cmake ninja-build pkg-config zlib1g-dev \
+            libsdl2-dev libsdl2-ttf-dev libsdl2-image-dev libsdl2-mixer-dev libgles2-mesa-dev
 
-      - name: Package OTA archive
+      - name: Build & run portal-core-tests
         run: |
-          mkdir -p dist/PortalOS/bin
-          cp build/tg5050/portal-xmb dist/PortalOS/bin/
-          cp -r assets dist/PortalOS/
-          cp target/tg5050/*.sh dist/PortalOS/
-          tar -czf portalos-tg5050.tar.gz -C dist PortalOS
+          cmake -S . -B build/pc -G Ninja -DCMAKE_BUILD_TYPE=Release
+          cmake --build build/pc -j"$(nproc)"
+          ./build/pc/portal-core-tests
 
-      - name: Publish GitHub Release
+  build-ota-tg5050:
+    needs: test-pc
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install busybox
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends busybox binutils
+
+      - name: Cross-compile TG5050 binaries
+        run: ./scripts/build-tg5050.sh
+
+      - name: Package & verify TG5050 OTA with busybox
+        run: |
+          PORTAL_DEVICE=tg5050 ./scripts/build-ota-package.sh
+          ./scripts/test-ota-package.sh dist/PortalOS-TG5050-OTA.tar.gz tg5050 --tag "${RELEASE_TAG}"
+
+      - name: Upload TG5050 OTA & binaries
+        uses: actions/upload-artifact@v4
+        with:
+          name: tg5050-ota
+          path: |
+            dist/PortalOS-TG5050-OTA.tar.gz
+            dist/PortalOS-TG5050-OTA.tar.gz.sha256
+            build/tg5050/portal-xmb
+            build/tg5050/portal-powerd
+
+  build-ota-tg5040:
+    needs: test-pc
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install busybox
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends busybox binutils
+
+      - name: Cross-compile TG5040 binaries
+        run: ./scripts/build-tg5040.sh
+
+      - name: Package & verify TG5040 OTA with busybox
+        run: |
+          PORTAL_DEVICE=tg5040 ./scripts/build-ota-package.sh
+          ./scripts/test-ota-package.sh dist/PortalOS-TG5040-OTA.tar.gz tg5040 --tag "${RELEASE_TAG}"
+
+      - name: Upload TG5040 OTA & binaries
+        uses: actions/upload-artifact@v4
+        with:
+          name: tg5040-ota
+          path: |
+            dist/PortalOS-TG5040-OTA.tar.gz
+            dist/PortalOS-TG5040-OTA.tar.gz.sha256
+            build/tg5040/portal-xmb
+            build/tg5040/portal-powerd
+
+  build-sd-images:
+    needs: [build-ota-tg5050, build-ota-tg5040]
+    if: ${{ github.event_name == 'push' || inputs.build_images }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install SD image tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            p7zip-full unzip parted dosfstools mtools xz-utils curl
+
+      - name: Download TG5050 & TG5040 binaries
+        uses: actions/download-artifact@v4
+        with:
+          pattern: "*-ota"
+          merge-multiple: true
+
+      - name: Restore binary paths & permissions
+        run: |
+          chmod +x build/tg5050/portal-xmb build/tg5050/portal-powerd \
+                   build/tg5040/portal-xmb build/tg5040/portal-powerd
+
+      - name: Build TG5050 SD image (PPSSPP 1.19.3)
+        run: |
+          ./scripts/fetch-tsps-base.sh
+          ./scripts/build-sd-image.sh
+          parted -s dist/PortalOS-TG5050-PPSSPP-1.19.3-SD.img print
+          xz -T0 -6 -c dist/PortalOS-TG5050-PPSSPP-1.19.3-SD.img > "dist/PortalOS-${RELEASE_TAG}-TG5050-PPSSPP-1.19.3.img.xz"
+          rm -f dist/PortalOS-TG5050-PPSSPP-1.19.3-SD.img
+
+      - name: Build TG5040 SD image (PPSSPP 2.0 PowerVR)
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          mkdir -p vendor/tsp-stock vendor/ppsspp2-tg5040
+          gh release download v2.0-trimui.1 -R JuggyMcNutty/ppsspp-powervr-handhelds \
+            -p "ppsspp-powervr-handhelds-v2.0-trimui.1.zip" -D vendor/ppsspp2-tg5040 --clobber
+          gh release download 20250430 -R trimui/assets_smartpro \
+            -p "trimui_smartpro_sd_base_1.1.0_20250430.zip" -D vendor/tsp-stock --clobber
+          ./scripts/build-sd-image-tg5040.sh
+          parted -s dist/PortalOS-TG5040-PPSSPP-2.0-SD.img print
+          xz -T0 -6 -c dist/PortalOS-TG5040-PPSSPP-2.0-SD.img > "dist/PortalOS-${RELEASE_TAG}-TG5040-PPSSPP-2.0.img.xz"
+          rm -f dist/PortalOS-TG5040-PPSSPP-2.0-SD.img
+
+      - name: Generate image checksums
+        run: |
+          (cd dist && sha256sum "PortalOS-${RELEASE_TAG}-"*.img.xz > SHA256SUMS-images.txt)
+          cat dist/SHA256SUMS-images.txt
+
+      - name: Upload SD images
+        uses: actions/upload-artifact@v4
+        with:
+          name: sd-images
+          path: |
+            dist/PortalOS-*.img.xz
+            dist/SHA256SUMS-images.txt
+
+  publish-release:
+    needs: [build-ota-tg5050, build-ota-tg5040, build-sd-images]
+    if: ${{ always() && needs.build-ota-tg5050.result == 'success' && needs.build-ota-tg5040.result == 'success' && (needs.build-sd-images.result == 'success' || needs.build-sd-images.result == 'skipped') }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: release-assets
+
+      - name: Collect release files
+        run: |
+          mkdir -p out
+          find release-assets -type f \( -name "*.tar.gz" -o -name "*.sha256" -o -name "*.img.xz" -o -name "SHA256SUMS*.txt" \) -exec cp {} out/ \;
+          ls -lh out/
+
+      - name: Publish GitHub Pre-Release
         uses: softprops/action-gh-release@v2
         with:
-          files: portalos-tg5050.tar.gz
+          tag_name: ${{ env.RELEASE_TAG }}
+          name: PortalOS ${{ env.RELEASE_TAG }}
+          prerelease: true
+          generate_release_notes: true
+          files: out/*

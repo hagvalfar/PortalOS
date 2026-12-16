@@ -6,6 +6,7 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 
 option(PORTAL_TARGET_TG5050 "Build for Trimui Smart Pro S (TG5050 / DRM-KMS)" OFF)
+option(PORTAL_TARGET_TG5040 "Build for Trimui Smart Pro (TG5040 / Allwinner A133P)" OFF)
 
 add_library(portal_core STATIC
   src/apps/apps.cpp
@@ -23,8 +24,13 @@ add_library(portal_core STATIC
 find_package(ZLIB REQUIRED)
 target_include_directories(portal_core PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src)
 target_link_libraries(portal_core PUBLIC ZLIB::ZLIB)
+if(CMAKE_CXX_COMPILER_ID STREQUAL "GNU" AND CMAKE_CXX_COMPILER_VERSION VERSION_LESS 9.0)
+  target_link_libraries(portal_core PUBLIC stdc++fs)
+endif()
 if(PORTAL_TARGET_TG5050)
-  target_compile_definitions(portal_core PUBLIC PORTAL_TARGET_TG5050=1)
+  target_compile_definitions(portal_core PUBLIC PORTAL_TARGET_TG5050=1 PORTAL_TARGET_TRIMUI=1)
+elseif(PORTAL_TARGET_TG5040)
+  target_compile_definitions(portal_core PUBLIC PORTAL_TARGET_TG5040=1 PORTAL_TARGET_TRIMUI=1)
 endif()
 target_compile_options(portal_core PRIVATE -Wall -Wextra -Wpedantic)
 
@@ -48,10 +54,29 @@ if(PkgConfig_FOUND)
   pkg_check_modules(GLESV2 QUIET glesv2)
 endif()
 
+# Fallback for cross-compile sysroots (e.g. TG5040) that ship libSDL2_ttf/image without .pc files
+if(SDL2_FOUND AND NOT SDL2_TTF_FOUND)
+  find_library(SDL2_TTF_LIB NAMES SDL2_ttf)
+  if(SDL2_TTF_LIB)
+    set(SDL2_TTF_FOUND TRUE)
+    set(SDL2_TTF_LIBRARIES ${SDL2_TTF_LIB})
+    set(SDL2_TTF_INCLUDE_DIRS ${SDL2_INCLUDE_DIRS})
+  endif()
+endif()
+if(SDL2_FOUND AND NOT SDL2_IMAGE_FOUND)
+  find_library(SDL2_IMAGE_LIB NAMES SDL2_image)
+  if(SDL2_IMAGE_LIB)
+    set(SDL2_IMAGE_FOUND TRUE)
+    set(SDL2_IMAGE_LIBRARIES ${SDL2_IMAGE_LIB})
+    set(SDL2_IMAGE_INCLUDE_DIRS ${SDL2_INCLUDE_DIRS})
+  endif()
+endif()
+
 if(SDL2_FOUND AND SDL2_TTF_FOUND AND GLESV2_FOUND)
   add_executable(portal-xmb
     src/main.cpp
     src/core/input.cpp
+    src/media/mp3_player.cpp
     src/ui/renderer.cpp
     src/ui/vsh_menu.cpp
     src/ui/xmb.cpp
@@ -87,7 +112,9 @@ if(SDL2_FOUND AND SDL2_TTF_FOUND AND GLESV2_FOUND)
   endif()
 
   if(PORTAL_TARGET_TG5050)
-    target_compile_definitions(portal-xmb PRIVATE PORTAL_TARGET_TG5050=1)
+    target_compile_definitions(portal-xmb PRIVATE PORTAL_TARGET_TG5050=1 PORTAL_TARGET_TRIMUI=1)
+  elseif(PORTAL_TARGET_TG5040)
+    target_compile_definitions(portal-xmb PRIVATE PORTAL_TARGET_TG5040=1 PORTAL_TARGET_TRIMUI=1)
   endif()
 
   target_compile_options(portal-xmb PRIVATE -Wall -Wextra -Wpedantic)
@@ -97,7 +124,12 @@ else()
 endif()
 
 add_executable(portal-powerd src/tools/powerd.cpp)
+if(CMAKE_CXX_COMPILER_ID STREQUAL "GNU" AND CMAKE_CXX_COMPILER_VERSION VERSION_LESS 9.0)
+  target_link_libraries(portal-powerd PRIVATE stdc++fs)
+endif()
 if(PORTAL_TARGET_TG5050)
-  target_compile_definitions(portal-powerd PRIVATE PORTAL_TARGET_TG5050=1)
+  target_compile_definitions(portal-powerd PRIVATE PORTAL_TARGET_TG5050=1 PORTAL_TARGET_TRIMUI=1)
+elseif(PORTAL_TARGET_TG5040)
+  target_compile_definitions(portal-powerd PRIVATE PORTAL_TARGET_TG5040=1 PORTAL_TARGET_TRIMUI=1)
 endif()
 target_compile_options(portal-powerd PRIVATE -Wall -Wextra -Wpedantic)

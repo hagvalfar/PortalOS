@@ -2,22 +2,37 @@
 set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-TG_BIN="${ROOT_DIR}/build/tg5050/portal-xmb"
-TG_POWERD="${ROOT_DIR}/build/tg5050/portal-powerd"
-STAGE_DIR="/tmp/portalos-ota-stage"
+DEVICE="${PORTAL_DEVICE:-tg5050}"
+DEVICE_UPPER="$(printf '%s' "${DEVICE}" | tr '[:lower:]' '[:upper:]')"
+TG_BIN="${ROOT_DIR}/build/${DEVICE}/portal-xmb"
+TG_POWERD="${ROOT_DIR}/build/${DEVICE}/portal-powerd"
+TARGET_DIR="${ROOT_DIR}/target/${DEVICE}"
+STAGE_DIR="/tmp/portalos-ota-stage-${DEVICE}"
 OUT_DIR="${ROOT_DIR}/dist"
-OUT_TAR="${PORTAL_OTA_OUT:-${OUT_DIR}/PortalOS-TG5050-OTA.tar.gz}"
+OUT_TAR="${PORTAL_OTA_OUT:-${OUT_DIR}/PortalOS-${DEVICE_UPPER}-OTA.tar.gz}"
+
+if [[ ! -d "${TARGET_DIR}" ]]; then
+  echo "[PortalOS] Error: unknown device target '${DEVICE}' (${TARGET_DIR} not found)"
+  exit 1
+fi
 
 if [[ ! -x "${TG_BIN}" ]]; then
-  echo "[PortalOS] TG5050 binary not found — running build-tg5050.sh..."
-  "${ROOT_DIR}/scripts/build-tg5050.sh"
+  echo "[PortalOS] ${DEVICE_UPPER} binary not found — running build-${DEVICE}.sh..."
+  "${ROOT_DIR}/scripts/build-${DEVICE}.sh"
 fi
+
+VERSION="$(grep -oE 'project\(PortalOS VERSION [0-9]+\.[0-9]+(\.[0-9]+)?' "${ROOT_DIR}/CMakeLists.txt" | awk '{print $3}')"
+VERSION="${VERSION:-0.0.0}"
 
 mkdir -p "${OUT_DIR}"
 rm -rf "${STAGE_DIR}"
 mkdir -p "${STAGE_DIR}/PortalOS/bin" \
          "${STAGE_DIR}/Apps/PortalOS" \
          "${STAGE_DIR}/.tmp_update"
+
+# Device ID and version manifest (checked by portal-xmb & runportal.sh before applying OTA)
+printf '%s\n' "${DEVICE}" > "${STAGE_DIR}/PortalOS/ota_device.txt"
+printf '%s\n' "${VERSION}" > "${STAGE_DIR}/PortalOS/ota_version.txt"
 
 cp "${TG_BIN}" "${STAGE_DIR}/PortalOS/bin/portal-xmb"
 chmod +x "${STAGE_DIR}/PortalOS/bin/portal-xmb"
@@ -29,45 +44,45 @@ fi
 
 # CA bundle for HTTPS (the stock firmware ships none), see scripts/update-cacert.sh.
 mkdir -p "${STAGE_DIR}/PortalOS/certs"
-cp "${ROOT_DIR}/target/tg5050/certs/cacert.pem" "${STAGE_DIR}/PortalOS/certs/cacert.pem"
+cp "${TARGET_DIR}/certs/cacert.pem" "${STAGE_DIR}/PortalOS/certs/cacert.pem"
 # USB file transfer (MTP): uMTP-Responder, GPLv3, built by scripts/build-umtprd.sh.
-if [[ -f "${ROOT_DIR}/target/tg5050/umtprd/umtprd" ]]; then
-  cp "${ROOT_DIR}/target/tg5050/umtprd/umtprd" "${STAGE_DIR}/PortalOS/bin/umtprd"
+if [[ -f "${TARGET_DIR}/umtprd/umtprd" ]]; then
+  cp "${TARGET_DIR}/umtprd/umtprd" "${STAGE_DIR}/PortalOS/bin/umtprd"
   chmod +x "${STAGE_DIR}/PortalOS/bin/umtprd"
   mkdir -p "${STAGE_DIR}/PortalOS/licenses"
-  cp "${ROOT_DIR}/target/tg5050/umtprd/LICENSE" "${STAGE_DIR}/PortalOS/licenses/umtprd-GPL-3.0.txt" 2>/dev/null || true
-  cp "${ROOT_DIR}/target/tg5050/umtprd/SOURCE" "${STAGE_DIR}/PortalOS/licenses/umtprd-SOURCE.txt" 2>/dev/null || true
+  cp "${TARGET_DIR}/umtprd/LICENSE" "${STAGE_DIR}/PortalOS/licenses/umtprd-GPL-3.0.txt" 2>/dev/null || true
+  cp "${TARGET_DIR}/umtprd/SOURCE" "${STAGE_DIR}/PortalOS/licenses/umtprd-SOURCE.txt" 2>/dev/null || true
 fi
-if [[ -f "${ROOT_DIR}/target/tg5050/fatresize" ]]; then
-  cp "${ROOT_DIR}/target/tg5050/fatresize" "${STAGE_DIR}/PortalOS/bin/fatresize"
+if [[ -f "${TARGET_DIR}/fatresize" ]]; then
+  cp "${TARGET_DIR}/fatresize" "${STAGE_DIR}/PortalOS/bin/fatresize"
   chmod +x "${STAGE_DIR}/PortalOS/bin/fatresize"
 fi
 
 cp -r "${ROOT_DIR}/assets" "${STAGE_DIR}/PortalOS/assets"
 
 for script in runportal.sh launch_ppsspp.sh expand_sdcard.sh install_bootlogo.sh usb_mtp.sh time_sync.sh app_runner.sh; do
-  if [[ -f "${ROOT_DIR}/target/tg5050/${script}" ]]; then
-    cp "${ROOT_DIR}/target/tg5050/${script}" "${STAGE_DIR}/PortalOS/${script}"
+  if [[ -f "${TARGET_DIR}/${script}" ]]; then
+    cp "${TARGET_DIR}/${script}" "${STAGE_DIR}/PortalOS/${script}"
     chmod +x "${STAGE_DIR}/PortalOS/${script}"
   fi
 done
 
-for hook in updater tg5050.sh; do
-  if [[ -f "${ROOT_DIR}/target/tg5050/.tmp_update/${hook}" ]]; then
-    cp "${ROOT_DIR}/target/tg5050/.tmp_update/${hook}" "${STAGE_DIR}/.tmp_update/${hook}"
+for hook in updater "${DEVICE}.sh"; do
+  if [[ -f "${TARGET_DIR}/.tmp_update/${hook}" ]]; then
+    cp "${TARGET_DIR}/.tmp_update/${hook}" "${STAGE_DIR}/.tmp_update/${hook}"
     chmod +x "${STAGE_DIR}/.tmp_update/${hook}"
   fi
 done
 
-if [[ -d "${ROOT_DIR}/target/tg5050/Apps/PortalOS" ]]; then
-  cp -r "${ROOT_DIR}/target/tg5050/Apps/PortalOS/"* "${STAGE_DIR}/Apps/PortalOS/"
+if [[ -d "${TARGET_DIR}/Apps/PortalOS" ]]; then
+  cp -r "${TARGET_DIR}/Apps/PortalOS/"* "${STAGE_DIR}/Apps/PortalOS/"
 fi
 
 # Note: intentionally excludes portal.conf, keyremap.conf, Emus/PPSSPP, ISO, PSP, Music, Videos, Pictures, Themes
-# so user data and PPSSPP edition (1.19.3 vs 2.0) are preserved across OTA updates.
+# so user data and PPSSPP edition are preserved across OTA updates.
 tar -czf "${OUT_TAR}" -C "${STAGE_DIR}" PortalOS Apps .tmp_update
 (cd "$(dirname "${OUT_TAR}")" && sha256sum "$(basename "${OUT_TAR}")" > "${OUT_TAR}.sha256")
 rm -rf "${STAGE_DIR}"
 
-echo "[PortalOS] OTA package ready: ${OUT_TAR}"
+echo "[PortalOS] ${DEVICE_UPPER} OTA package ready: ${OUT_TAR} (device=${DEVICE}, version=${VERSION})"
 ls -lh "${OUT_TAR}" "${OUT_TAR}.sha256"

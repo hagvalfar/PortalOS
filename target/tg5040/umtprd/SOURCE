@@ -1,0 +1,4 @@
+uMTP-Responder (umtprd), GPL-3.0
+Source: https://github.com/viveris/uMTP-Responder.git
+Revision: 2727e7879cb093a79c6b69aadb07189f5ee3a24e
+Built unmodified with scripts/build-umtprd.sh

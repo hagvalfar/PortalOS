@@ -1,8 +1,8 @@
-# Handoff: PortalOS state at v0.45.7 (latest release)
+# Handoff: PortalOS state (v0.45.7 released, v0.50 + TG5040 WIP on `main`)
 
 This is a briefing for an AI assistant that continues work on PortalOS. It explains what the system does on the device, why things are built the way they are, and what is still open. For the details, read the commit messages; they explain the reasoning behind each change. For the user-facing summary, see `docs/PATCHNOTES.md`.
 
-Version history in short: v0.42 clock sync, v0.43.x DHCP/OTA fixes, logo and bootscreens, v0.44 file-based translations (8 languages), v0.45 App Store v2 (own package format, catalog repo), v0.45.1–v0.45.3 robustness and boot speed, v0.45.4 more apps, v0.45.5–v0.45.7 PortMaster and ports. All work is on `main`; `v0.45.7` is marked *Latest* on GitHub, older v0.45.x releases are pre-releases.
+Version history in short: v0.42 clock sync, v0.43.x DHCP/OTA fixes, logo and bootscreens, v0.44 file-based translations (8 languages), v0.45 App Store v2 (own package format, catalog repo), v0.45.1–v0.45.3 robustness and boot speed, v0.45.4 more apps, v0.45.5–v0.45.7 PortMaster and ports, v0.50 WIP (CSO metadata, favorites/recent/playtime, delete, music search/sort, auto-sleep & brightness hotkeys, TG5040 port, OTA hardening & CI). All work is on `main`; `v0.45.7` is marked *Latest* on GitHub, older v0.45.x releases are pre-releases.
 
 ## Device facts (TG5050 stock firmware)
 
@@ -101,6 +101,26 @@ The official **TrimUI edition** of PortMaster (PortMaster-GUI release 2026.12.14
 
 **Logs:** `PortalOS/logs/portmaster.log` (app start), `/Apps/PortMaster/PortMaster/log.txt` (PortMaster's own), `PortalOS/logs/ports.log` (ports). Tested on the device: PortMaster GUI, port install (2048, Celeste Classic), Celeste with controls, pause and MENU exit.
 
+## TG5040 port (Trimui Smart Pro — Allwinner A133P / PowerVR GE8300)
+
+Added full multi-target support (`-DPORTAL_TARGET_TG5040=ON`, shared `PORTAL_TARGET_TRIMUI=1` macro) alongside TG5050:
+
+- **Build & packaging:** `scripts/build-tg5040.sh` (Docker `ghcr.io/loveretro/tg5040-toolchain:latest`, GCC 8.3 + `stdc++fs`), `scripts/build-ota-package-tg5040.sh`, `scripts/build-sd-image-tg5040.sh`, `target/tg5040/`.
+- **Hardware differences vs TG5050 (confirmed on device):**
+  - **No fan:** Fan setting hidden on `TG5040` in VSH menu (`src/ui/vsh_menu.cpp`), Performance settings (`src/ui/xmb.cpp`), and FN-switch action cycling (`ToggleFanMax` skipped).
+  - **No Home button, no L3/R3:** Input Tester hides `HOME`/`L3`/`R3` and centers `MENU`; Key Remapper hides `Home`. `src/core/input.cpp` maps `SDL_CONTROLLER_BUTTON_GUIDE`, raw joystick button 8, and evdev `BTN_MODE`/`KEY_MENU` to `Action::Menu` with a 250 ms debounce so SDL + evdev cannot double-trigger.
+  - **Audio (inverted ALSA attenuation):** On TG5040 (`amixer`), `Headphone` and `digital volume` are **inverted** (`0` = 0 dB / 100% max volume, `63` = mute). Fixed in `src/tools/powerd.cpp` (`atten = level <= 0 ? 63 : max(0, 40 - level * 2)`) and `target/tg5040/runportal.sh` (`Headphone 0`, `digital volume 8`, `DAC Swap Off`). Confirmed working on hardware.
+  - **MP3 playback (`libmad.so.0` crash):** Stock TG5040 `SDL2_mixer 2.0.1` links `libmad.so.0`, which causes distorted audio and heap corruption (`SIGSEGV` exit 139 / `SIGABRT` exit 134) on AArch64. Replaced MP3 playback on `TG5040` with a 64-bit-safe streaming decoder (`src/media/dr_mp3.h`, `src/media/mp3_player.{hpp,cpp}`) via `Mix_HookMusic()` with resampling.
+  - **Wi-Fi (Allwinner XR829, 2.4 GHz only):** `wpa_cli` on TG5040 defaults to `/etc/wifi/sockets` while `runportal.sh` starts `wpa_supplicant` on `/var/run/wpa_supplicant`. Fixed `src/core/network.cpp` to auto-detect the socket dir and always pass `-p <dir> -i wlan0`, import `/etc/wifi/wpa_supplicant.conf`, set `scan_ssid 1`, `ieee80211w 0`, `key_mgmt WPA-PSK`, pass `-s <script>` to `udhcpc`, and log `[PortalOS WiFi]` scan/connect/status/IP to `PortalOS/portal.log`. Note: XR829 does **not** see 5 GHz hotspots.
+  - **PPSSPP 2.0 PowerVR (`JuggyMcNutty/ppsspp-powervr-handhelds`):** Default TG5040 config in `src/core/config.hpp` is `Performance` CPU (1.8–2.0 GHz), `1x` resolution, `Vulkan` (with automatic OpenGL fallback in `target/tg5040/launch_ppsspp.sh`). One-time A133P defaults applied to `ppsspp.ini`: `AnisotropyLevel=0`, `SplineBezierQuality=0`, `HardwareTransform=True`, `SoftwareSkinning=True`, `TextureBackoffCache=True`, `FastMemoryAccess=True`, `InflightFrames=2`, `VSync=False`. `controls.ini` binds `Pause = 1-111,10-198,10-110,1-122,1-82`.
+  - **In-game volume OSD:** `trimui_osdd` only exists on TG5040 firmware v1.1.0+; `runportal.sh` checks both `/usr/trimui/osd/trimui_osdd` and `/usr/trimui/bin/trimui_osdd` and logs its PID.
+
+## OTA hardening & CI / Release workflows
+
+- **Device & version verification:** `scripts/build-ota-package.sh` (now multi-device via `PORTAL_DEVICE=tg5050|tg5040`) writes `PortalOS/ota_device.txt` and `PortalOS/ota_version.txt`. Both `src/core/network.cpp` (`download_and_stage_update`) and `runportal.sh` (`apply_pending_ota`) reject wrong-device packages.
+- **Full rollback without `tar -T`:** Stock BusyBox `tar` does not support `-T`. Both `target/tg5050/runportal.sh` and `target/tg5040/runportal.sh` collect existing overwritten files via POSIX `set --` and archive them into `ota_rollback.tar` before extraction, restoring them on failure.
+- **Automated verification & CI:** `scripts/test-ota-package.sh` verifies OTA archives using `busybox gzip` + `busybox tar`, SHA-256, device ID, version consistency, AArch64 ELF headers, and excluded user-data paths. Added `.github/workflows/ci.yml` (PC tests + TG5050 & TG5040 OTA builds/tests) and updated `.github/workflows/release.yml` for dual-device OTA + SD image releases.
+
 ## Conventions
 
 - **Device builds:** `scripts/build-tg5050.sh` (docker toolchain `ghcr.io/loveretro/tg5050-toolchain`; output owned by root). Arm64 emulation (binfmt/qemu) is not available, so device binaries cannot be run on the PC; check symbols against the firmware image instead.
@@ -115,6 +135,12 @@ The official **TrimUI edition** of PortMaster (PortMaster-GUI release 2026.12.14
 
 ## Open points
 
+- **TG5040 hardware verification (latest build pushed via MTP, awaiting test feedback):**
+  - Verify `dr_mp3` MP3 playback quality & stability on TG5040.
+  - Verify `MENU` button (250 ms debounce + raw button 8 + evdev) in PortalOS and PPSSPP.
+  - Check `[PortalOS WiFi] ... | status: ... | ip: ...` in `PortalOS/portal.log` after connecting to a 2.4 GHz network / router (`ieee80211w=0` fix).
+  - Check `trimui_osdd pid:` in `PortalOS/portal.log` (whether stock firmware on the test unit is v1.1.0+ with `trimui_osdd`).
+- **Version bump:** `CMakeLists.txt` and `src/core/network.hpp` are still at `0.45.7`; bump to `0.50.0` (and update `docs/PATCHNOTES.md`, `README.md`, `site/index.html`, wiki) when ready to tag v0.50.
 - **Ports:** only 2048 and Celeste Classic are tested. Each new port may need something else from a "real" TrimUI system; `ports.log` shows the input devices and the port's output.
 - **Cheat Downloader** needs a compatibility layer for NextUI libraries.
 - **Speaker/headphone switching** is unreliable.

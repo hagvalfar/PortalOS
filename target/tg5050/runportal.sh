@@ -249,22 +249,44 @@ apply_pending_ota() {
   # archive, so a damaged package fails here before anything is replaced.
   ota_ok=0
   ota_progress 8 "@ota.preparing"
+  EXPECTED_DEV="tg5050"
+  ROLLBACK_TAR="${PORTAL_DIR}/updates/ota_rollback.tar"
+  rm -f "${ROLLBACK_TAR}" /tmp/portal_ota_list
   if gzip -t "${OTA_PKG}" 2>>"${PORTAL_DIR}/ota.log"; then
-    total="$(gzip -dc "${OTA_PKG}" | tar -tf - 2>>"${PORTAL_DIR}/ota.log" | wc -l)"
-    [ "${total:-0}" -gt 0 ] 2>/dev/null || total=1
-    ota_progress 15 "@ota.extract"
-    rm -f /tmp/portal_ota_rc
-    { gzip -dc "${OTA_PKG}" | tar -xvf - -C "${SDCARD}" 2>>"${PORTAL_DIR}/ota.log"
-      echo $? > /tmp/portal_ota_rc; } | {
-      n=0
-      while read -r _; do
-        n=$((n + 1))
-        [ $((n % 8)) -eq 0 ] && ota_progress $((15 + n * 80 / total)) "@ota.extract"
-      done
-    }
-    [ "$(cat /tmp/portal_ota_rc 2>/dev/null)" = "0" ] && ota_ok=1
-    rm -f /tmp/portal_ota_rc
+    PKG_DEV="$(gzip -dc "${OTA_PKG}" 2>/dev/null | tar -xOf - PortalOS/ota_device.txt 2>/dev/null | tr -d ' \r\n\t')"
+    if [ -n "${PKG_DEV}" ] && [ "${PKG_DEV}" != "${EXPECTED_DEV}" ]; then
+      echo "[PortalOS] OTA rejected: wrong device '${PKG_DEV}' (expected '${EXPECTED_DEV}')"
+      echo "$(date '+%Y-%m-%d %H:%M:%S')    rejected: wrong device ${PKG_DEV} != ${EXPECTED_DEV}" >> "${PORTAL_DIR}/ota.log"
+    else
+      gzip -dc "${OTA_PKG}" | tar -tf - 2>>"${PORTAL_DIR}/ota.log" > /tmp/portal_ota_list
+      total="$(wc -l < /tmp/portal_ota_list 2>/dev/null || echo 1)"
+      [ "${total:-0}" -gt 0 ] 2>/dev/null || total=1
+      # Full rollback backup: archive every existing file this OTA will overwrite.
+      # Avoid tar -T because stock busybox tar does not support -T.
+      set --
+      while IFS= read -r rel; do
+        [ -f "${SDCARD}/${rel}" ] && set -- "$@" "${rel}"
+      done < /tmp/portal_ota_list
+      if [ "$#" -gt 0 ]; then
+        tar -cf "${ROLLBACK_TAR}.tmp" -C "${SDCARD}" "$@" 2>/dev/null && \
+          mv -f "${ROLLBACK_TAR}.tmp" "${ROLLBACK_TAR}"
+        rm -f "${ROLLBACK_TAR}.tmp"
+      fi
+      ota_progress 15 "@ota.extract"
+      rm -f /tmp/portal_ota_rc
+      { gzip -dc "${OTA_PKG}" | tar -xvf - -C "${SDCARD}" 2>>"${PORTAL_DIR}/ota.log"
+        echo $? > /tmp/portal_ota_rc; } | {
+        n=0
+        while read -r _; do
+          n=$((n + 1))
+          [ $((n % 8)) -eq 0 ] && ota_progress $((15 + n * 80 / total)) "@ota.extract"
+        done
+      }
+      [ "$(cat /tmp/portal_ota_rc 2>/dev/null)" = "0" ] && ota_ok=1
+      rm -f /tmp/portal_ota_rc
+    fi
   fi
+  rm -f /tmp/portal_ota_list
 
   if [ "${ota_ok}" = 1 ]; then
     ota_progress 97 "@ota.finish"
@@ -273,7 +295,7 @@ apply_pending_ota() {
              "${PORTAL_DIR}/expand_sdcard.sh" "${PORTAL_DIR}/install_bootlogo.sh" \
              "${PORTAL_DIR}/app_runner.sh" "${SDCARD}/.tmp_update/updater" 2>/dev/null || true
     rm -f "${OTA_PKG}" "${PORTAL_DIR}/updates/pending_version.txt" \
-          "${BIN}.bak" "${PORTAL_DIR}/runportal.sh.bak"
+          "${BIN}.bak" "${PORTAL_DIR}/runportal.sh.bak" "${ROLLBACK_TAR}"
     sync
     ota_progress 100 "@ota.complete"
     stop_ota_ui
@@ -281,9 +303,13 @@ apply_pending_ota() {
     echo "$(date '+%Y-%m-%d %H:%M:%S')    applied, restarting" >> "${PORTAL_DIR}/ota.log"
     PORTAL_OTA_RESTART=1 exec sh "${PORTAL_DIR}/runportal.sh"
   else
-    echo "[PortalOS] OTA extraction failed — rolling back previous binaries"
+    echo "[PortalOS] OTA extraction failed — rolling back previous files"
     echo "$(date '+%Y-%m-%d %H:%M:%S')    extraction failed, rolled back" >> "${PORTAL_DIR}/ota.log"
     ota_progress 100 "@ota.failed"
+    if [ -f "${ROLLBACK_TAR}" ]; then
+      tar -xf "${ROLLBACK_TAR}" -C "${SDCARD}" 2>/dev/null || true
+      rm -f "${ROLLBACK_TAR}"
+    fi
     [ -f "${BIN}.bak" ] && mv -f "${BIN}.bak" "${BIN}"
     [ -f "${PORTAL_DIR}/runportal.sh.bak" ] && mv -f "${PORTAL_DIR}/runportal.sh.bak" "${PORTAL_DIR}/runportal.sh"
     rm -f "${OTA_PKG}"

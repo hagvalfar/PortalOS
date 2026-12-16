@@ -367,7 +367,7 @@ void XmbApp::launch_installed_app(const InstalledApp& app, XmbUpdateResult& res)
   const std::string script =
       app.kind == InstalledKind::Package ? app.manifest.launch : app.legacy_launch;
   play_sfx(sfx_launch_);
-#ifndef PORTAL_TARGET_TG5050
+#ifndef PORTAL_TARGET_TRIMUI
   if (!std::getenv("PORTAL_RUNNER")) {
     // Desktop without scripts/build-pc.sh: run it right here.
     const int rc = std::system(app_runner_command(cfg_.data_root, "run", app.dir, script, app_lang()).c_str());

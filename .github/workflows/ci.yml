@@ -1,0 +1,62 @@
+name: PortalOS CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  test-pc:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            cmake ninja-build pkg-config zlib1g-dev \
+            libsdl2-dev libsdl2-ttf-dev libsdl2-image-dev libsdl2-mixer-dev libgles2-mesa-dev
+
+      - name: Build PC binaries & run core unit tests
+        run: |
+          cmake -S . -B build/pc -G Ninja -DCMAKE_BUILD_TYPE=Release
+          cmake --build build/pc -j"$(nproc)"
+          ./build/pc/portal-core-tests
+
+  ota-tg5050:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install busybox
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends busybox binutils
+
+      - name: Cross-compile TG5050
+        run: ./scripts/build-tg5050.sh
+
+      - name: Build & verify TG5050 OTA package with busybox
+        run: |
+          PORTAL_DEVICE=tg5050 ./scripts/build-ota-package.sh
+          ./scripts/test-ota-package.sh dist/PortalOS-TG5050-OTA.tar.gz tg5050
+
+  ota-tg5040:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install busybox
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends busybox binutils
+
+      - name: Cross-compile TG5040
+        run: ./scripts/build-tg5040.sh
+
+      - name: Build & verify TG5040 OTA package with busybox
+        run: |
+          PORTAL_DEVICE=tg5040 ./scripts/build-ota-package.sh
+          ./scripts/test-ota-package.sh dist/PortalOS-TG5040-OTA.tar.gz tg5040

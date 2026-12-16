@@ -17,6 +17,7 @@
 #include "core/input.hpp"
 #include "core/network.hpp"
 #include "media/media_scanner.hpp"
+#include "media/mp3_player.hpp"
 #include "media/psp_scanner.hpp"
 #include "ui/renderer.hpp"
 #include "ui/theme_store.hpp"
@@ -348,6 +349,7 @@ class XmbApp {
   bool music_playing_ = false;
   bool music_paused_ = false;
   void* music_handle_ = nullptr;
+  Mp3Player mp3_player_;
 
   // Pending game launch
   std::string pending_game_path_;
