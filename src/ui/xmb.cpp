@@ -4137,7 +4137,7 @@ void XmbApp::render_active_screen(Renderer& r) {
         "5/5  Aurora",
     };
     const auto& track = music_[music_cursor_];
-    r.draw_rounded_rect(120.0f, 112.0f, 1040.0f, 496.0f, style::kRadius, style::kSurface);
+    r.draw_rounded_rect(120.0f, 100.0f, 1040.0f, 528.0f, style::kRadius, style::kSurface);
 
     // Header: optional album art + title + artist/album + visualizer badge
     const bool has_cover = !track.cover_path.empty();
@@ -4145,21 +4145,21 @@ void XmbApp::render_active_screen(Renderer& r) {
     if (has_cover) {
       GLuint ctex = r.load_image_texture(track.cover_path);
       if (ctex) {
-        r.draw_rounded_rect(152.0f, 134.0f, 116.0f, 116.0f, 10.0f, {0.0f, 0.0f, 0.0f, 0.35f});
-        r.draw_texture(ctex, 156.0f, 138.0f, 108.0f, 108.0f, 1.0f);
+        r.draw_rounded_rect(152.0f, 124.0f, 116.0f, 116.0f, 10.0f, {0.0f, 0.0f, 0.0f, 0.35f});
+        r.draw_texture(ctex, 156.0f, 128.0f, 108.0f, 108.0f, 1.0f);
       }
     }
-    r.draw_text(tr(cfg_.language, "music.title"), text_cx, 138.0f, 16,
+    r.draw_text(tr(cfg_.language, "music.title"), text_cx, 128.0f, 16,
                 {0.75f, 0.85f, 0.98f, 0.92f}, true);
-    r.draw_text(kVisNames[music_vis_mode_ % 5], 1128.0f, 138.0f, 15,
+    r.draw_text(kVisNames[music_vis_mode_ % 5], 1128.0f, 128.0f, 15,
                 {0.62f, 0.84f, 1.0f, 0.92f}, false, true);
-    r.draw_text(track.display_name, text_cx, 174.0f, 28,
+    r.draw_text(track.display_name, text_cx, 164.0f, 28,
                 {1.0f, 1.0f, 1.0f, 1.0f}, true);
     std::string sub = music_paused_ ? tr(cfg_.language, "music.paused")
                                     : tr(cfg_.language, "music.playing");
     if (!track.artist.empty()) sub += "  •  " + track.artist;
     if (!track.album.empty()) sub += "  •  " + track.album;
-    r.draw_text(sub, text_cx, 218.0f, 16, {0.80f, 0.84f, 0.90f, 0.92f}, true);
+    r.draw_text(sub, text_cx, 208.0f, 16, {0.80f, 0.84f, 0.90f, 0.92f}, true);
 
     // Real-time audio analysis (falls back to gentle idle wave when paused)
     AudioVisData vis{};
@@ -4171,8 +4171,8 @@ void XmbApp::render_active_screen(Renderer& r) {
         0.92f,
     };
 
-    // Visualizer viewport: x = 156..1124 (w=968), y = 266..574 (h=308)
-    const float vx = 156.0f, vy = 266.0f, vw = 968.0f, vh = 308.0f;
+    // Visualizer viewport: x = 156..1124 (w=968), y = 256..532 (h=276)
+    const float vx = 156.0f, vy = 256.0f, vw = 968.0f, vh = 276.0f;
     r.draw_rounded_rect(vx, vy, vw, vh, 12.0f, {0.02f, 0.04f, 0.09f, 0.42f});
 
     const int mode = music_vis_mode_ % 5;
@@ -4306,19 +4306,30 @@ void XmbApp::render_active_screen(Renderer& r) {
     const double pos_s = mp3_player_.is_active() ? mp3_player_.position_sec() : 0.0;
     const double dur_s = mp3_player_.is_active() ? mp3_player_.duration_sec() : 0.0;
     const float bar_x = vx;
-    const float bar_y = vy + vh + 10.0f;
+    const float bar_y = vy + vh + 14.0f;
     const float bar_w = vw;
     r.draw_rounded_rect(bar_x, bar_y, bar_w, 6.0f, 3.0f, {1.0f, 1.0f, 1.0f, 0.14f});
     if (dur_s > 0.5) {
       const float frac = static_cast<float>(std::clamp(pos_s / dur_s, 0.0, 1.0));
       r.draw_rounded_rect(bar_x, bar_y, std::max(6.0f, bar_w * frac), 6.0f, 3.0f, accent);
-      r.draw_text(fmt_mmss(pos_s) + " / " + fmt_mmss(dur_s), bar_x, bar_y + 10.0f, 13,
+      r.draw_text(fmt_mmss(pos_s) + " / " + fmt_mmss(dur_s), bar_x, bar_y + 12.0f, 14,
                   {0.82f, 0.88f, 0.96f, 0.88f});
     }
     const std::string dap_badges = std::string(kEqShort[music_eq_mode_ % 5]) + "  •  " +
                                    kRepShort[music_repeat_mode_ % 4] + "  •  SELECT: Hold";
-    r.draw_text(dap_badges, bar_x + bar_w, bar_y + 10.0f, 13,
+    r.draw_text(dap_badges, bar_x + bar_w, bar_y + 12.0f, 14,
                 {0.68f, 0.86f, 1.0f, 0.90f}, false, true);
+
+    // Clear in-card key legend for X (Repeat/Shuffle), Y (Software EQ), Visualizer & Hold
+    const std::string key_legend = cfg_.ps_button_icons
+        ? (cfg_.language == Language::German
+               ? "△ Repeat/Shuffle   •   □ EQ   •   ↑/↓ Visualizer   •   SELECT Hold"
+               : "△ Repeat/Shuffle   •   □ EQ   •   ↑/↓ Visualizer   •   SELECT Hold")
+        : (cfg_.language == Language::German
+               ? "X Repeat/Shuffle   •   Y EQ   •   ↑/↓ Visualizer   •   SELECT Hold"
+               : "X Repeat/Shuffle   •   Y EQ   •   ↑/↓ Visualizer   •   SELECT Hold");
+    r.draw_text(key_legend, Renderer::kWidth * 0.5f, bar_y + 38.0f, 14,
+                {0.72f, 0.78f, 0.88f, 0.85f}, true);
 
     if (music_dap_hold_) {
       r.draw_rect(0.0f, 0.0f, Renderer::kWidth, Renderer::kHeight, {0.0f, 0.0f, 0.0f, 0.94f});
@@ -4333,7 +4344,9 @@ void XmbApp::render_active_screen(Renderer& r) {
     }
 
     draw_bottom_bar(r, tr(cfg_.language, "help.play_pause"), tr(cfg_.language, "help.back"),
-                    "EQ / Repeat", "L1/R1 Track • ←/→ ±10s");
+                    "Repeat/Shuffle",
+                    cfg_.ps_button_icons ? "□ EQ • L1/R1 Track • ←/→ ±10s"
+                                         : "Y EQ • L1/R1 Track • ←/→ ±10s");
     return;
   }
 
