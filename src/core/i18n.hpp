@@ -1,7 +1,10 @@
 #pragma once
 
 // Device name for user-visible texts.
-#ifdef PORTAL_TARGET_TG5040
+#ifdef PORTAL_TARGET_TG3040
+#define PORTAL_DEVICE_NAME "Trimui Brick"
+#define PORTAL_DEVICE_NAME_UC "TRIMUI BRICK"
+#elif defined(PORTAL_TARGET_TG5040)
 #define PORTAL_DEVICE_NAME "Trimui Smart Pro"
 #define PORTAL_DEVICE_NAME_UC "TRIMUI SMART PRO"
 #else

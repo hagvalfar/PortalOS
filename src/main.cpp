@@ -76,8 +76,15 @@ int main(int argc, char* argv[]) {
   Uint32 flags = SDL_WINDOW_OPENGL | SDL_WINDOW_SHOWN;
   if (fullscreen) flags |= SDL_WINDOW_FULLSCREEN_DESKTOP;
 
+#ifdef PORTAL_TARGET_TG3040
+  constexpr int kInitW = 1024;
+  constexpr int kInitH = 768;
+#else
+  constexpr int kInitW = portal::Renderer::kWidth;
+  constexpr int kInitH = portal::Renderer::kHeight;
+#endif
   SDL_Window* window = SDL_CreateWindow("PortalOS", SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED,
-                                        portal::Renderer::kWidth, portal::Renderer::kHeight, flags);
+                                        kInitW, kInitH, flags);
   if (!window) {
     std::cerr << "[PortalOS] SDL_CreateWindow failed: " << SDL_GetError() << "\n";
     SDL_Quit();
@@ -94,6 +101,10 @@ int main(int argc, char* argv[]) {
   SDL_GL_SetSwapInterval(1);
   if (mark_boot) portal::boot_mark(cfg.data_root, "window ready");
 
+  int draw_w = kInitW;
+  int draw_h = kInitH;
+  SDL_GL_GetDrawableSize(window, &draw_w, &draw_h);
+
   int exit_code = 0;
   {
     portal::Renderer renderer;
@@ -103,6 +114,7 @@ int main(int argc, char* argv[]) {
       SDL_Quit();
       return 1;
     }
+    renderer.set_viewport_size(draw_w, draw_h);
 
     portal::InputManager input_mgr;
     input_mgr.init();

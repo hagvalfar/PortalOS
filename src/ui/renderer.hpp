@@ -58,7 +58,11 @@ class Renderer {
   bool init(const std::string& assets_root);
   void shutdown();
 
-  void begin_frame();
+  void set_viewport_size(int w, int h) {
+    if (w > 0) vp_w_ = w;
+    if (h > 0) vp_h_ = h;
+  }
+  void begin_frame(int vp_w = 0, int vp_h = 0);
   void end_frame(SDL_Window* window);
 
   void draw_xmb_wave(float time_sec, const ThemeSpec& theme, bool use_monthly,
@@ -106,6 +110,8 @@ class Renderer {
   // Exact pixel sizes are opened on first use so draw_text(size_px) renders at
   // the requested size instead of snapping to one of the four presets above.
   std::string font_path_;
+  int vp_w_ = kWidth;
+  int vp_h_ = kHeight;
   std::string font_bold_path_;
   static constexpr int kBoldFromPx = 30;
   mutable std::unordered_map<int, TTF_Font*> sized_fonts_;

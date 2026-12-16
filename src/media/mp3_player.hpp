@@ -8,6 +8,14 @@
 
 namespace portal {
 
+enum class AudioEqPreset {
+  Flat = 0,
+  BassBoost = 1,
+  Vocal = 2,
+  Warm = 3,
+  Treble = 4,
+};
+
 struct AudioVisData {
   std::array<float, 24> bands{};  // 24 logarithmic frequency bands [0..1]
   std::array<float, 64> wave{};   // 64 oscilloscope samples [-1..1]
@@ -17,7 +25,7 @@ struct AudioVisData {
 
 // Unified 64-bit-safe streaming audio player for MP3 (dr_mp3), FLAC (dr_flac),
 // and M4A/AAC-LC (minimp4 + miniaac) via SDL2_mixer Mix_HookMusic, plus a
-// real-time Mix_SetPostMix analyzer that works for all formats (incl. OGG/WAV).
+// real-time Mix_SetPostMix analyzer & software EQ for all formats (incl. OGG/WAV).
 class Mp3Player {
  public:
   Mp3Player() = default;
@@ -37,6 +45,14 @@ class Mp3Player {
   void set_paused(bool paused);
   void stop();
   bool is_active() const { return active_.load(); }
+  bool is_eof() const { return eof_.load(); }
+
+  // DAP controls: seek (+/- seconds), track timing, and real-time software EQ.
+  bool seek_relative(int delta_sec);
+  double position_sec() const { return pos_sec_.load(); }
+  double duration_sec() const { return dur_sec_.load(); }
+  void set_eq_preset(AudioEqPreset preset) { eq_preset_.store(static_cast<int>(preset)); }
+  AudioEqPreset eq_preset() const { return static_cast<AudioEqPreset>(eq_preset_.load()); }
 
   // Copies the latest real-time spectrum/waveform snapshot for visualization.
   void get_vis_data(AudioVisData& out);
@@ -50,7 +66,15 @@ class Mp3Player {
   Impl* impl_ = nullptr;
   std::atomic<bool> active_{false};
   std::atomic<bool> paused_{false};
+  std::atomic<bool> eof_{false};
+  std::atomic<double> pos_sec_{0.0};
+  std::atomic<double> dur_sec_{0.0};
+  std::atomic<int> eq_preset_{0};
   bool analyzer_installed_ = false;
+
+  // Lightweight stereo 2-band biquad EQ state (audio thread only)
+  float eq_lp_l_ = 0.0f, eq_lp_r_ = 0.0f;
+  float eq_hp_l_ = 0.0f, eq_hp_r_ = 0.0f;
 
   std::mutex vis_mutex_;
   std::array<float, 256> pcm_ring_{};

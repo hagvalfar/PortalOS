@@ -62,7 +62,7 @@ fi
 
 cp -r "${ROOT_DIR}/assets" "${STAGE_DIR}/PortalOS/assets"
 
-for script in runportal.sh launch_ppsspp.sh expand_sdcard.sh install_bootlogo.sh usb_mtp.sh time_sync.sh app_runner.sh udhcpc_portal.sh; do
+for script in runportal.sh launch_ppsspp.sh launch_retro.sh expand_sdcard.sh install_bootlogo.sh usb_mtp.sh time_sync.sh app_runner.sh udhcpc_portal.sh; do
   if [[ -f "${TARGET_DIR}/${script}" ]]; then
     cp "${TARGET_DIR}/${script}" "${STAGE_DIR}/PortalOS/${script}"
     chmod +x "${STAGE_DIR}/PortalOS/${script}"

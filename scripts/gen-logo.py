@@ -228,10 +228,176 @@ def write_bootlogo() -> None:
     (ROOT / "assets/boot/bootlogo.bmp").write_bytes(header + info + pixels)
 
 
+def write_bmp24(img, out_path: Path) -> None:
+    """Writes a 24-bit uncompressed bottom-up Windows BMP (40-byte BITMAPINFOHEADER)."""
+    import struct
+    rgb = img.convert("RGB")
+    w, h = rgb.size
+    raw = rgb.tobytes()
+    row_bytes = w * 3
+    pad = b"\0" * ((4 - row_bytes % 4) % 4)
+    rows = []
+    for y in range(h - 1, -1, -1):
+        start = y * row_bytes
+        row = bytearray(row_bytes)
+        # RGB -> BGR
+        for i in range(0, row_bytes, 3):
+            row[i] = raw[start + i + 2]
+            row[i + 1] = raw[start + i + 1]
+            row[i + 2] = raw[start + i]
+        rows.append(bytes(row) + pad)
+    pixels = b"".join(rows)
+    header = struct.pack("<2sIHHI", b"BM", 54 + len(pixels), 0, 0, 54)
+    info = struct.pack("<IiiHHIIiiII", 40, w, h, 1, 24, 0, 0, 2834, 2834, 0, 0)
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    out_path.write_bytes(header + info + pixels)
+
+
+def render_retro_artwork(w: int, h: int, subtitle: str, vertical_icon: bool = False):
+    """Renders a retro-inspired dark PortalOS bootlogo with CRT scanlines and classic color stripes."""
+    from PIL import Image, ImageDraw, ImageFont
+
+    img = Image.new("RGB", (w, h), (8, 10, 15))
+    draw = ImageDraw.Draw(img)
+
+    # Subtle radial vignette / phosphor glow behind center
+    cx, cy = w // 2, h // 2
+    max_r = max(w, h) * 0.65
+    for y in range(h):
+        dy = (y - cy) / max_r
+        # CRT scanlines: slightly dim every odd row
+        scan = 0.80 if (y % 2 == 1) else 1.0
+        for x in range(w):
+            dx = (x - cx) / max_r
+            d2 = dx * dx + dy * dy
+            glow = max(0.0, 1.0 - d2 * 1.6)
+            r = int((8 + 14 * glow) * scan)
+            g = int((10 + 20 * glow) * scan)
+            b = int((15 + 32 * glow) * scan)
+            img.putpixel((x, y), (r, g, b))
+
+    s = min(w / 448.0, h / 252.0)
+
+    # Retro framing corner brackets
+    m = int(14 * s)
+    bl = int(18 * s)
+    bc = (48, 72, 104)
+    for (x0, y0, sx, sy) in ((m, m, 1, 1), (w - 1 - m, m, -1, 1),
+                            (m, h - 1 - m, 1, -1), (w - 1 - m, h - 1 - m, -1, -1)):
+        draw.line([(x0, y0), (x0 + sx * bl, y0)], fill=bc, width=max(1, int(2 * s)))
+        draw.line([(x0, y0), (x0, y0 + sy * bl)], fill=bc, width=max(1, int(2 * s)))
+
+    # Classic retro 4-color accent stripes (Game Boy / SNES / PS1 inspired)
+    stripes = [
+        (230, 57, 70),    # Crimson
+        (244, 162, 97),   # Amber
+        (42, 157, 143),   # Teal
+        (72, 149, 239),   # Cobalt
+    ]
+    stripe_w = int(280 * s)
+    stripe_x0 = cx - stripe_w // 2
+    stripe_y = int(cy + 14 * s)
+    band_h = max(2, int(3 * s))
+    gap = max(1, int(2 * s))
+    for i, col in enumerate(stripes):
+        y0 = stripe_y + i * (band_h + gap)
+        draw.rectangle([stripe_x0, y0, stripe_x0 + stripe_w, y0 + band_h - 1], fill=col)
+
+    # Pixel-geometric handheld icon centered above the wordmark
+    icon_cy = int(cy - 62 * s)
+    lw = max(2, int(2.5 * s))
+    if vertical_icon:
+        # Vertical Trimui Brick silhouette
+        bw, bh = int(46 * s), int(64 * s)
+        x0, y0 = cx - bw // 2, icon_cy - bh // 2
+        draw.rounded_rectangle([x0, y0, x0 + bw, y0 + bh], radius=int(7 * s),
+                               fill=(16, 22, 34), outline=(185, 220, 255), width=lw)
+        # 4:3 screen
+        sw, sh = int(34 * s), int(26 * s)
+        sx0, sy0 = cx - sw // 2, y0 + int(7 * s)
+        draw.rectangle([sx0, sy0, sx0 + sw, sy0 + sh], fill=(24, 62, 118), outline=(96, 180, 255), width=max(1, int(1.5 * s)))
+        # D-pad (left) & ABXY (right)
+        dp_x, dp_y = x0 + int(13 * s), y0 + int(46 * s)
+        dp_r = max(2, int(4 * s))
+        draw.line([(dp_x - dp_r, dp_y), (dp_x + dp_r, dp_y)], fill=(210, 230, 250), width=max(2, int(2 * s)))
+        draw.line([(dp_x, dp_y - dp_r), (dp_x, dp_y + dp_r)], fill=(210, 230, 250), width=max(2, int(2 * s)))
+        ab_x, ab_y = x0 + bw - int(13 * s), y0 + int(46 * s)
+        br = max(1, int(2 * s))
+        for dx, dy, col in ((0, -4, stripes[3]), (4, 0, stripes[0]), (0, 4, stripes[2]), (-4, 0, stripes[1])):
+            px, py = ab_x + int(dx * s), ab_y + int(dy * s)
+            draw.ellipse([px - br, py - br, px + br, py + br], fill=col)
+    else:
+        # Landscape Trimui Smart Pro silhouette
+        bw, bh = int(84 * s), int(38 * s)
+        x0, y0 = cx - bw // 2, icon_cy - bh // 2
+        draw.rounded_rectangle([x0, y0, x0 + bw, y0 + bh], radius=int(12 * s),
+                               fill=(16, 22, 34), outline=(185, 220, 255), width=lw)
+        sw, sh = int(46 * s), int(26 * s)
+        sx0, sy0 = cx - sw // 2, icon_cy - sh // 2
+        draw.rectangle([sx0, sy0, sx0 + sw, sy0 + sh], fill=(24, 62, 118), outline=(96, 180, 255), width=max(1, int(1.5 * s)))
+        dp_x, dp_y = x0 + int(10 * s), icon_cy
+        dp_r = max(2, int(4 * s))
+        draw.line([(dp_x - dp_r, dp_y), (dp_x + dp_r, dp_y)], fill=(210, 230, 250), width=max(2, int(2 * s)))
+        draw.line([(dp_x, dp_y - dp_r), (dp_x, dp_y + dp_r)], fill=(210, 230, 250), width=max(2, int(2 * s)))
+        ab_x, ab_y = x0 + bw - int(10 * s), icon_cy
+        br = max(1, int(2 * s))
+        for dx, dy, col in ((0, -4, stripes[3]), (4, 0, stripes[0]), (0, 4, stripes[2]), (-4, 0, stripes[1])):
+            px, py = ab_x + int(dx * s), ab_y + int(dy * s)
+            draw.ellipse([px - br, py - br, px + br, py + br], fill=col)
+
+    # Wordmark: PORTAL OS with subtle cyan retro offset shadow
+    font_title = ImageFont.truetype(str(FONT_BOLD), max(16, int(36 * s)))
+    font_sub = ImageFont.truetype(str(FONT_REG), max(9, int(11 * s)))
+    title = "PORTAL OS"
+    tb = draw.textbbox((0, 0), title, font=font_title)
+    tw, th = tb[2] - tb[0], tb[3] - tb[1]
+    tx = cx - tw // 2
+    ty = int(cy - 26 * s)
+    off = max(1, int(2 * s))
+    draw.text((tx + off, ty + off), title, font=font_title, fill=(32, 92, 160))
+    draw.text((tx, ty), title, font=font_title, fill=(244, 248, 255))
+
+    # Spaced retro subtitle below the 4-color stripe ribbon
+    spaced = "  ".join(subtitle) if len(subtitle) < 12 else subtitle
+    sb = draw.textbbox((0, 0), spaced, font=font_sub)
+    sw_t = sb[2] - sb[0]
+    sub_y = stripe_y + len(stripes) * (band_h + gap) + int(12 * s)
+    draw.text((cx - sw_t // 2, sub_y), spaced, font=font_sub, fill=(158, 200, 240))
+
+    return img
+
+
+def write_retro_bootlogos() -> None:
+    """Generates retro-inspired 24-bit BMP bootlogos for TG3040 (4:3), TG5040 & TG5050 (16:9),
+    plus a 1280x720 retro bootscreen PNG & thumbnail."""
+    boot_dir = ROOT / "assets/boot"
+    boot_dir.mkdir(parents=True, exist_ok=True)
+    # Device-specific 24-bit BMP bootlogos
+    write_bmp24(render_retro_artwork(448, 336, "TRIMUI BRICK  •  RETRO EDITION", vertical_icon=True),
+                boot_dir / "bootlogo-tg3040.bmp")
+    write_bmp24(render_retro_artwork(448, 252, "TRIMUI SMART PRO  •  PORTABLE SYSTEM", vertical_icon=False),
+                boot_dir / "bootlogo-tg5040.bmp")
+    write_bmp24(render_retro_artwork(448, 252, "TRIMUI SMART PRO S  •  PORTABLE SYSTEM", vertical_icon=False),
+                boot_dir / "bootlogo-tg5050.bmp")
+    write_bmp24(render_retro_artwork(448, 252, "PORTABLE RETRO SYSTEM", vertical_icon=False),
+                boot_dir / "bootlogo.bmp")
+    # Also generate retro bootscreen PNG + thumb (1280x720)
+    bs_dir = boot_dir / "bootscreens"
+    bs_dir.mkdir(parents=True, exist_ok=True)
+    bs = render_retro_artwork(1280, 720, "PORTABLE RETRO SYSTEM", vertical_icon=False)
+    bs.save(bs_dir / "retro.png")
+    bs.resize((256, 144)).save(bs_dir / "retro_thumb.png")
+    print("retro bootlogos generated: bootlogo.bmp, bootlogo-tg3040.bmp, bootlogo-tg5040.bmp, bootlogo-tg5050.bmp, bootscreens/retro.png")
+
+
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("--bootscreens", action="store_true", help="also re-render the bootscreens")
+    ap.add_argument("--retro-bootlogos", action="store_true", help="generate retro-inspired 24-bit BMP bootlogos (no Firefox needed)")
     args = ap.parse_args()
+    if args.retro_bootlogos:
+        write_retro_bootlogos()
+        raise SystemExit(0)
     if not shutil.which("firefox"):
         raise SystemExit("firefox is required (headless screenshots)")
     r = Renderer()
@@ -242,4 +408,5 @@ if __name__ == "__main__":
     finally:
         r.close()
     write_bootlogo()
+    write_retro_bootlogos()
     print("done")

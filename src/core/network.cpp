@@ -634,26 +634,36 @@ std::string select_ota_asset_url(const std::string& release_json,
     const auto slash = url.rfind('/');
     const std::string fname = (slash == std::string::npos) ? url : url.substr(slash + 1);
 
-#ifdef PORTAL_TARGET_TG5040
+#ifdef PORTAL_TARGET_TG3040
+    constexpr const char* kExactOta = "PortalOS-TG3040-OTA.tar.gz";
+    constexpr const char* kExactSha = "PortalOS-TG3040-OTA.tar.gz.sha256";
+    constexpr const char* kTargetTag = "TG3040";
+    constexpr const char* kOtherTag1 = "TG5050";
+    constexpr const char* kOtherTag2 = "TG5040";
+#elif defined(PORTAL_TARGET_TG5040)
     constexpr const char* kExactOta = "PortalOS-TG5040-OTA.tar.gz";
     constexpr const char* kExactSha = "PortalOS-TG5040-OTA.tar.gz.sha256";
     constexpr const char* kTargetTag = "TG5040";
-    constexpr const char* kOtherTag = "TG5050";
+    constexpr const char* kOtherTag1 = "TG5050";
+    constexpr const char* kOtherTag2 = "TG3040";
 #else
     constexpr const char* kExactOta = "PortalOS-TG5050-OTA.tar.gz";
     constexpr const char* kExactSha = "PortalOS-TG5050-OTA.tar.gz.sha256";
     constexpr const char* kTargetTag = "TG5050";
-    constexpr const char* kOtherTag = "TG5040";
+    constexpr const char* kOtherTag1 = "TG5040";
+    constexpr const char* kOtherTag2 = "TG3040";
 #endif
+    const bool is_other = (fname.find(kOtherTag1) != std::string::npos ||
+                           fname.find(kOtherTag2) != std::string::npos);
     if (fname == kExactSha ||
-        (fname.find(kOtherTag) == std::string::npos &&
+        (!is_other &&
          fname.find("OTA") != std::string::npos && fname.size() > 7 &&
          fname.compare(fname.size() - 7, 7, ".sha256") == 0)) {
       sha_url = url;
       continue;
     }
 
-    if (fname.find(kOtherTag) != std::string::npos) continue;
+    if (is_other) continue;
 
     int score = -1;
     if (fname == kExactOta) {
@@ -851,7 +861,9 @@ bool download_and_stage_update(const UpdateInfo& info,
 
   // Verify target device ID if PortalOS/ota_device.txt is present in the archive,
   // so a TG5040 never installs a TG5050 package and vice versa.
-#ifdef PORTAL_TARGET_TG5040
+#ifdef PORTAL_TARGET_TG3040
+  const std::string expected_dev = "tg3040";
+#elif defined(PORTAL_TARGET_TG5040)
   const std::string expected_dev = "tg5040";
 #else
   const std::string expected_dev = "tg5050";

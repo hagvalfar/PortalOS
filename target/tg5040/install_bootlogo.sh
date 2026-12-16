@@ -101,7 +101,9 @@ write_logo() {
 
 case "${1:-}" in
   install)
-    SRC="${2:-${PORTAL_DIR}/assets/boot/bootlogo.bmp}"
+DEFAULT_LOGO="${PORTAL_DIR}/assets/boot/bootlogo-tg5040.bmp"
+[ -f "${DEFAULT_LOGO}" ] || DEFAULT_LOGO="${PORTAL_DIR}/assets/boot/bootlogo.bmp"
+    SRC="${2:-${DEFAULT_LOGO}}"
     check_bmp "${SRC}"
     mount_partition rw
     backup_stock
@@ -117,7 +119,7 @@ case "${1:-}" in
     ;;
   status)
     mount_partition ro
-    if cmp -s "${MNT}/bootlogo.bmp" "${PORTAL_DIR}/assets/boot/bootlogo.bmp"; then echo portalos
+    if cmp -s "${MNT}/bootlogo.bmp" "${PORTAL_DIR}/assets/boot/bootlogo-tg5040.bmp" 2>/dev/null || cmp -s "${MNT}/bootlogo.bmp" "${PORTAL_DIR}/assets/boot/bootlogo.bmp"; then echo portalos
     elif [ -f "${BACKUP}" ] && cmp -s "${MNT}/bootlogo.bmp" "${BACKUP}"; then echo stock
     else echo unknown
     fi

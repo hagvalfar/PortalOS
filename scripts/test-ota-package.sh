@@ -5,7 +5,7 @@
 set -euo pipefail
 
 if [[ "$#" -lt 2 ]]; then
-  echo "Usage: $0 <path-to-ota.tar.gz> <expected-device: tg5050|tg5040> [--tag vX.Y.Z]"
+  echo "Usage: $0 <path-to-ota.tar.gz> <expected-device: tg5050|tg5040|tg3040> [--tag vX.Y.Z]"
   exit 1
 fi
 
@@ -78,7 +78,6 @@ REQUIRED_FILES=(
   "PortalOS/bin/portal-powerd"
   "PortalOS/certs/cacert.pem"
   "PortalOS/runportal.sh"
-  "PortalOS/launch_ppsspp.sh"
   "PortalOS/expand_sdcard.sh"
   "PortalOS/usb_mtp.sh"
   "PortalOS/time_sync.sh"
@@ -95,6 +94,11 @@ REQUIRED_FILES=(
   "PortalOS/assets/lang/pl.lang"
   "PortalOS/assets/lang/ja.lang"
 )
+if [[ "${EXPECTED_DEV}" == "tg3040" ]]; then
+  REQUIRED_FILES+=("PortalOS/launch_retro.sh")
+else
+  REQUIRED_FILES+=("PortalOS/launch_ppsspp.sh")
+fi
 for rel in "${REQUIRED_FILES[@]}"; do
   if [[ ! -s "${TMP_DIR}/${rel}" ]]; then
     echo "[OTA-TEST] FAIL: Missing or empty required file: ${rel}"

@@ -476,14 +476,14 @@ void Renderer::evict_lru(Map& cache, std::size_t limit, std::uint64_t frame) {
   }
 }
 
-void Renderer::begin_frame() {
+void Renderer::begin_frame(int vp_w, int vp_h) {
   // Evict cached images only between frames: textures fetched earlier in a
   // frame must stay valid until it has been drawn.
   ++frame_;
   if (image_cache_.size() > kImageCacheLimit) evict_lru(image_cache_, kImageCacheLimit, frame_);
   if (text_cache_.size() > kTextCacheLimit) evict_lru(text_cache_, kTextCacheLimit, frame_);
   if (missing_images_.size() > 1024) missing_images_.clear();
-  glViewport(0, 0, kWidth, kHeight);
+  glViewport(0, 0, vp_w > 0 ? vp_w : vp_w_, vp_h > 0 ? vp_h : vp_h_);
   glClearColor(0.0f, 0.0f, 0.0f, 1.0f);
   glClear(GL_COLOR_BUFFER_BIT);
 }

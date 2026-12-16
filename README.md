@@ -9,11 +9,11 @@
   <img src="docs/screenshots/game.png" alt="PortalOS XMB, Game category" width="720">
 </p>
 
-**PortalOS** is a lightweight, native C++20 / OpenGL ES **PSP-style XMB (XrossMediaBar)** operating environment built for the **Trimui Smart Pro S (`TG5050`)** and **Trimui Smart Pro (`TG5040`)**.
+**PortalOS** is a lightweight, native C++20 / OpenGL ES **PSP-style XMB (XrossMediaBar)** operating environment built for the **Trimui Smart Pro S (`TG5050`)**, **Trimui Smart Pro (`TG5040`)**, and **Trimui Brick (`TG3040`)**.
 
-Designed to turn both Trimui Smart Pro handhelds into sleek, dedicated modern PSP & media consoles, PortalOS replaces the stock interface while keeping Trimui's official Linux kernels and hardware drivers (Mali-G57 Vulkan, Wi-Fi 6, Bluetooth 5.4, active fan on `TG5050`; PowerVR GE8300 Vulkan, 2.4 GHz Wi-Fi on `TG5040`, and RGB joystick rings).
+Designed to turn Trimui handhelds into sleek, dedicated retro, PSP & DAP media consoles, PortalOS replaces the stock interface while keeping Trimui's official Linux kernels and hardware drivers.
 
-🌐 **[Website](https://hagvalfar.github.io/PortalOS/)** · 📖 **[Full Documentation & Guides in the PortalOS Wiki](https://github.com/hagvalfar/PortalOS/wiki)** · 📦 **[Download Latest Release (`v0.50.1`)](https://github.com/hagvalfar/PortalOS/releases)** · 📝 **[Patch Notes](docs/PATCHNOTES.md)**
+🌐 **[Website](https://hagvalfar.github.io/PortalOS/)** · 📖 **[Full Documentation & Guides in the PortalOS Wiki](https://github.com/hagvalfar/PortalOS/wiki)** · 📦 **[Download Latest Release (`v0.51.0`)](https://github.com/hagvalfar/PortalOS/releases)** · 📝 **[Patch Notes](docs/PATCHNOTES.md)**
 
 ---
 
@@ -32,9 +32,9 @@ Designed to turn both Trimui Smart Pro handhelds into sleek, dedicated modern PS
 
 ## Target Hardware
 
-- **Trimui Smart Pro S (`TG5050`):** Allwinner A523 (8× Cortex-A55) + ARM Mali-G57 MC1 (Vulkan & OpenGL ES), Wi-Fi 6, Bluetooth 5.4, active cooling fan
-- **Trimui Smart Pro (`TG5040`):** Allwinner A133P (4× Cortex-A53) + PowerVR GE8300 (Vulkan & OpenGL ES), 2.4 GHz Wi-Fi (XR829), Bluetooth
-- **Display:** 4.96" IPS, 1280×720 (exact 16:9 PSP aspect ratio)
+- **Trimui Smart Pro S (`TG5050`):** Allwinner A523 (8× Cortex-A55) + ARM Mali-G57 MC1 (Vulkan & OpenGL ES), Wi-Fi 6, Bluetooth 5.4, active cooling fan, 4.96" 1280×720 (16:9)
+- **Trimui Smart Pro (`TG5040`):** Allwinner A133P (4× Cortex-A53) + PowerVR GE8300 (Vulkan & OpenGL ES), 2.4 GHz Wi-Fi (XR829), Bluetooth, 4.96" 1280×720 (16:9)
+- **Trimui Brick (`TG3040`):** Allwinner A133P (4× Cortex-A53) + PowerVR GE8300, 3.2" 1024×768 (4:3), classic retro systems focus, pre-installed PortMaster, DAP Music Player
 - **Memory:** 1 GB LPDDR4X + **512 MiB LZ4/ZSTD zRAM Swap** (PortalOS uses a lean native C++/SDL2/GLES shell and unloads itself when launching PPSSPP so games get maximum RAM)
 
 ---

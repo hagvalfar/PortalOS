@@ -101,6 +101,8 @@ struct Mp3Player::Impl {
   double src_pos = 0.0;
   std::vector<std::int16_t> src_buf;  // interleaved frames (src_ch samples per frame)
   std::size_t src_frames = 0;
+  std::uint64_t played_frames = 0;
+  std::uint64_t total_frames = 0;
   bool eof = false;
 
   ~Impl() {
@@ -233,6 +235,7 @@ bool Mp3Player::play(const std::string& path) {
     next->kind = CodecKind::Mp3;
     next->src_rate = next->mp3.sampleRate > 0 ? next->mp3.sampleRate : 44100;
     next->src_ch = next->mp3.channels > 0 ? next->mp3.channels : 2;
+    next->total_frames = drmp3_get_pcm_frame_count(&next->mp3);
   } else if (ext == ".flac") {
     next->flac = drflac_open_file(path.c_str(), nullptr);
     if (!next->flac) {
@@ -243,6 +246,7 @@ bool Mp3Player::play(const std::string& path) {
     next->kind = CodecKind::Flac;
     next->src_rate = next->flac->sampleRate > 0 ? next->flac->sampleRate : 44100;
     next->src_ch = next->flac->channels > 0 ? next->flac->channels : 2;
+    next->total_frames = next->flac->totalPCMFrameCount;
   } else if (ext == ".m4a") {
     next->kind = CodecKind::M4a;
     next->m4a_file = std::fopen(path.c_str(), "rb");
@@ -295,6 +299,7 @@ bool Mp3Player::play(const std::string& path) {
       delete next;
       return false;
     }
+    next->total_frames = static_cast<std::uint64_t>(next->m4a_sample_count) * 1024ULL;
   } else {
     delete next;
     return false;
@@ -312,9 +317,52 @@ bool Mp3Player::play(const std::string& path) {
     std::lock_guard<std::mutex> lock(mutex_);
     impl_ = next;
     paused_.store(false);
+    eof_.store(false);
+    pos_sec_.store(0.0);
+    dur_sec_.store(next->src_rate > 0
+                       ? static_cast<double>(next->total_frames) / static_cast<double>(next->src_rate)
+                       : 0.0);
     active_.store(true);
   }
   Mix_HookMusic(&Mp3Player::audio_callback, this);
+  return true;
+}
+
+bool Mp3Player::seek_relative(int delta_sec) {
+  std::lock_guard<std::mutex> lock(mutex_);
+  Impl* d = impl_;
+  if (!d || !active_.load() || d->src_rate == 0) return false;
+
+  const std::int64_t cur = static_cast<std::int64_t>(d->played_frames);
+  const std::int64_t delta = static_cast<std::int64_t>(delta_sec) * static_cast<std::int64_t>(d->src_rate);
+  std::int64_t target = std::max<std::int64_t>(0, cur + delta);
+  if (d->total_frames > 0 && target >= static_cast<std::int64_t>(d->total_frames)) {
+    target = static_cast<std::int64_t>(d->total_frames) - static_cast<std::int64_t>(d->src_rate);
+    if (target < 0) target = 0;
+  }
+
+  bool ok = false;
+  if (d->kind == CodecKind::Mp3) {
+    ok = drmp3_seek_to_pcm_frame(&d->mp3, static_cast<drmp3_uint64>(target)) != 0;
+  } else if (d->kind == CodecKind::Flac && d->flac) {
+    ok = drflac_seek_to_pcm_frame(d->flac, static_cast<drflac_uint64>(target)) != 0;
+  } else if (d->kind == CodecKind::M4a) {
+    unsigned idx = static_cast<unsigned>(target / 1024);
+    if (idx >= d->m4a_sample_count && d->m4a_sample_count > 0) idx = d->m4a_sample_count - 1;
+    d->m4a_sample_idx = idx;
+    d->m4a_pcm.clear();
+    d->m4a_pcm_pos = 0;
+    target = static_cast<std::int64_t>(idx) * 1024;
+    ok = true;
+  }
+  if (!ok) return false;
+
+  d->played_frames = static_cast<std::uint64_t>(target);
+  d->src_frames = 0;
+  d->src_pos = 0.0;
+  d->eof = false;
+  eof_.store(false);
+  pos_sec_.store(static_cast<double>(d->played_frames) / static_cast<double>(d->src_rate));
   return true;
 }
 
@@ -325,6 +373,9 @@ void Mp3Player::stop() {
     Mix_HookMusic(nullptr, nullptr);
   }
   paused_.store(false);
+  eof_.store(false);
+  pos_sec_.store(0.0);
+  dur_sec_.store(0.0);
   std::lock_guard<std::mutex> lock(mutex_);
   if (impl_) {
     delete impl_;
@@ -336,9 +387,48 @@ void Mp3Player::postmix_callback(void* udata, std::uint8_t* stream, int len) {
   auto* self = static_cast<Mp3Player*>(udata);
   if (!self || !stream || len < 4) return;
 
-  const auto* s16 = reinterpret_cast<const std::int16_t*>(stream);
+  auto* s16 = reinterpret_cast<std::int16_t*>(stream);
   const std::size_t frames = static_cast<std::size_t>(len) / (sizeof(std::int16_t) * 2);
   if (frames == 0) return;
+
+  // Lightweight real-time 2-band software EQ (low shelf ~180 Hz, high shelf ~4 kHz)
+  const int preset = self->eq_preset_.load(std::memory_order_relaxed);
+  if (preset != 0) {
+    float bass_gain = 0.0f;
+    float mid_gain = 0.0f;
+    float treble_gain = 0.0f;
+    switch (static_cast<AudioEqPreset>(preset)) {
+      case AudioEqPreset::BassBoost: bass_gain = 0.55f; treble_gain = 0.10f; break;
+      case AudioEqPreset::Vocal:     bass_gain = -0.18f; mid_gain = 0.30f; treble_gain = 0.12f; break;
+      case AudioEqPreset::Warm:      bass_gain = 0.30f; treble_gain = -0.22f; break;
+      case AudioEqPreset::Treble:    bass_gain = -0.10f; treble_gain = 0.48f; break;
+      default: break;
+    }
+    constexpr float kLpAlpha = 0.025f;  // ~180 Hz at 44.1 kHz
+    constexpr float kHpAlpha = 0.42f;   // ~4 kHz split
+    float lp_l = self->eq_lp_l_, lp_r = self->eq_lp_r_;
+    float hp_l = self->eq_hp_l_, hp_r = self->eq_hp_r_;
+    for (std::size_t i = 0; i < frames; ++i) {
+      const float in_l = static_cast<float>(s16[i * 2]);
+      const float in_r = static_cast<float>(s16[i * 2 + 1]);
+      lp_l += kLpAlpha * (in_l - lp_l);
+      lp_r += kLpAlpha * (in_r - lp_r);
+      hp_l += kHpAlpha * (in_l - hp_l);
+      hp_r += kHpAlpha * (in_r - hp_r);
+      const float high_l = in_l - hp_l;
+      const float high_r = in_r - hp_r;
+      const float mid_l = hp_l - lp_l;
+      const float mid_r = hp_r - lp_r;
+      const float out_l = in_l + bass_gain * lp_l + mid_gain * mid_l + treble_gain * high_l;
+      const float out_r = in_r + bass_gain * lp_r + mid_gain * mid_r + treble_gain * high_r;
+      s16[i * 2] = clamp_s16(out_l);
+      s16[i * 2 + 1] = clamp_s16(out_r);
+    }
+    self->eq_lp_l_ = lp_l;
+    self->eq_lp_r_ = lp_r;
+    self->eq_hp_l_ = hp_l;
+    self->eq_hp_r_ = hp_r;
+  }
 
   std::unique_lock<std::mutex> lock(self->vis_mutex_, std::try_to_lock);
   if (!lock.owns_lock()) return;
@@ -442,7 +532,15 @@ void Mp3Player::audio_callback(void* udata, std::uint8_t* stream, int len) {
   if (d->src_rate == static_cast<std::uint32_t>(d->out_freq) &&
       d->src_ch == static_cast<std::uint32_t>(out_ch)) {
     const std::size_t got = d->read_source_frames(out, static_cast<std::size_t>(out_frames));
-    if (got == 0) d->eof = true;
+    d->played_frames += got;
+    if (d->src_rate > 0) {
+      self->pos_sec_.store(static_cast<double>(d->played_frames) / static_cast<double>(d->src_rate),
+                           std::memory_order_relaxed);
+    }
+    if (got == 0) {
+      d->eof = true;
+      self->eof_.store(true);
+    }
     return;
   }
 
@@ -465,6 +563,7 @@ void Mp3Player::audio_callback(void* udata, std::uint8_t* stream, int len) {
     ensure_frames(i1 + 1);
     if (i0 >= d->src_frames) {
       d->eof = true;
+      self->eof_.store(true);
       break;
     }
     const std::size_t i1c = std::min(i1, d->src_frames - 1);
@@ -483,6 +582,11 @@ void Mp3Player::audio_callback(void* udata, std::uint8_t* stream, int len) {
 
   // Discard consumed source frames
   const std::size_t consume = static_cast<std::size_t>(d->src_pos);
+  d->played_frames += consume;
+  if (d->src_rate > 0) {
+    self->pos_sec_.store(static_cast<double>(d->played_frames) / static_cast<double>(d->src_rate),
+                         std::memory_order_relaxed);
+  }
   if (consume > 0 && consume < d->src_frames) {
     const std::size_t rem = d->src_frames - consume;
     std::memmove(d->src_buf.data(), d->src_buf.data() + consume * sc,
@@ -506,6 +610,7 @@ void Mp3Player::init_analyzer() {}
 void Mp3Player::shutdown_analyzer() {}
 bool Mp3Player::supports_extension(const std::string&) { return false; }
 bool Mp3Player::play(const std::string&) { return false; }
+bool Mp3Player::seek_relative(int) { return false; }
 void Mp3Player::set_paused(bool) {}
 void Mp3Player::stop() {}
 void Mp3Player::get_vis_data(AudioVisData& out) { out = AudioVisData{}; }

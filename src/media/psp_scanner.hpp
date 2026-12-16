@@ -21,10 +21,12 @@ struct PspGameEntry {
   std::string title;
   std::string disc_id;
   std::string system_version;
-  std::string format;  // ISO, CSO, CHD, EBOOT
+  std::string format;  // ISO, CSO, CHD, EBOOT, PORT, or retro system short name (GB/GBA/PSX/...)
   std::string icon_path;
   std::string pic1_path;
   uint64_t size_bytes = 0;
+  std::string retro_core;       // Non-empty for classic Libretro ROMs (TG3040 Brick)
+  bool retro_high_perf = false; // True for PSX / Amiga / Sega CD
 };
 
 // Parses a binary PARAM.SFO buffer (\0PSF magic).

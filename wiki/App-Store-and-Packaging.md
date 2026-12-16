@@ -37,6 +37,9 @@ If an app cannot start, for example because files are missing, it can leave a sh
 | Moonlight | app | starts the Moonlight client built into the TrimUI firmware |
 | Pocket Controller | app | handheld as a USB gamepad for a PC; quit with SELECT + START (stops USB file transfer while it runs) |
 | PortMaster | app | installs ports (Stardew Valley, Celeste, …); see *PortMaster* below |
+| mkxp-z (RPG Maker XP/VX) | app | native OpenGL ES 2.0 RPG Maker XP, VX & VX Ace player (`/Roms/RPGMaker/<Game>/`, optional RTP in `/Bios/RPGMaker/RTP`); see [mkxp-z](MKXP-Z) |
+| PortalOS Sync | app | device-to-device (Wi-Fi / USB-C) & USB-drive sync for saves, media & ROMs; see [PortalOS Sync](PortalOS-Sync) |
+| Cheat Downloader | app | one-click PSP `cheat.db` updater |
 | PICO-8 | app | needs your own PICO-8: `pico8_64` and `pico8.dat` (Raspberry Pi version from lexaloffle.com) in `/Bios/PICO`; carts in `/Roms/PICO8`; quit via START → *shutdown pico-8* |
 
 The services log in with user **`portal`** (SSH: **`root`**) and a password that is generated on first start. *My Apps* shows it next to the address while the service runs; it is stored in `PortalOS/appdata/<id>/password`. Write your own password into that file and restart the service to change it. Audiobookshelf downloads the app from its author on the first start (Wi-Fi needed once).

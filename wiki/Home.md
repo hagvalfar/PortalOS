@@ -6,29 +6,33 @@
 
 🌐 **[PortalOS website](https://hagvalfar.github.io/PortalOS/)**
 
-**PortalOS** is a lightweight, native C++20 / OpenGL ES **PSP-style XMB (XrossMediaBar)** operating environment built for the **Trimui Smart Pro S (`TG5050`)** and **Trimui Smart Pro (`TG5040`)**.
+**PortalOS** is a lightweight, native C++20 / OpenGL ES **PSP-style XMB (XrossMediaBar)** operating environment built for the **Trimui Smart Pro S (`TG5050`)**, **Trimui Smart Pro (`TG5040`)**, and **Trimui Brick (`TG3040`)**.
 
-It transforms both Trimui Smart Pro handhelds into a sleek, dedicated PSP gaming and media console while keeping Trimui's official Linux kernels and hardware drivers (Mali-G57 Vulkan & active fan on `TG5050`; PowerVR GE8300 Vulkan on `TG5040`, Wi-Fi, Bluetooth, and RGB joystick rings).
+It transforms Trimui handhelds into sleek, dedicated retro, PSP & DAP media consoles while keeping Trimui's official Linux kernels and hardware drivers.
 
 ---
 
-## Official Editions (`v0.50.0`)
+## Official Editions (`v0.51.0`)
 
-PortalOS ships as ready-to-flash SD card images for both devices:
+PortalOS ships as ready-to-flash SD card images and BusyBox-verified OTA updates for all three devices:
 
-| Device | Edition | Image Asset | PPSSPP Backend | Highlights |
-|---|---|---|---|---|
-| **Trimui Smart Pro (`TG5040`)** | **PPSSPP 2.0 PowerVR** | `PortalOS-v0.50.0-TG5040-PPSSPP-2.0.img.xz` | PPSSPP v2.0 PowerVR (`PPSSPPSDL_TrimUI`) | Tuned for Allwinner A133P / PowerVR GE8300 (Vulkan + OpenGL fallback) |
-| **Trimui Smart Pro S (`TG5050`)** | **PPSSPP 1.19.3** | `PortalOS-v0.44-TG5050-PPSSPP-1.19.3.img.xz` | Stock TG5050 PPSSPP 1.19.3 (SDL2) | Proven stock stability, Vulkan & OpenGL ES (update via OTA to `v0.50.0`) |
-| **Trimui Smart Pro S (`TG5050`)** | **PPSSPP 2.0** | `PortalOS-v0.44-TG5050-PPSSPP-2.0.img.xz` | Cross-compiled PPSSPP v2.0 (static SDL3) | Latest PPSSPP 2.0 fixes & features (update via OTA to `v0.50.0`) |
+| Device | Edition | Image Asset | Highlights |
+|---|---|---|---|
+| **Trimui Brick (`TG3040`)** | **Brick Retro Edition (4:3)** | `PortalOS-v0.51.0-TG3040-Brick-SD.img.xz` | 1024×768 4:3, classic retro focus (GB/GBC/GBA/NES/SNES/PSX/Sega/Amiga), pre-installed PortMaster, DAP Music Player, retro Brick bootlogo |
+| **Trimui Smart Pro (`TG5040`)** | **PPSSPP 2.0 PowerVR** | `PortalOS-v0.51.0-TG5040-PPSSPP-2.0.img.xz` | Tuned for Allwinner A133P / PowerVR GE8300 (Vulkan + OpenGL fallback), GPU devfreq boost, retro bootlogo |
+| **Trimui Smart Pro S (`TG5050`)** | **PPSSPP Edition** | `PortalOS-v0.51.0-TG5050-SD.img.xz` | Allwinner A523 / Mali-G57, active fan, Wi-Fi 6, GPU devfreq boost, retro bootlogo |
 
-> **Important:** Match the image and OTA package to your device (`TG5050` for Smart Pro S, `TG5040` for Smart Pro). Since `v0.50.0`, PortalOS automatically rejects wrong-device OTA packages.
+> **Important:** Match the image and OTA package to your device (`TG5050`, `TG5040`, or `TG3040`). PortalOS strictly rejects wrong-device OTA packages.
 
 Download all editions from **[GitHub Releases](https://github.com/hagvalfar/PortalOS/releases)**.
 
 ---
 
 ## What's New
+
+**v0.51.0:** **Trimui Brick (`TG3040`)** 4:3 Brick Edition with classic retro library & pre-installed PortMaster; **DAP Music Player** upgrade (5-preset software EQ, seek ±10s, Repeat/Shuffle, Screen-Off Pocket Hold); **Retro-inspired Bootlogos** for all 3 devices; **PPSSPP performance upgrades** (GPU devfreq boost, Quality/Balanced/Max Speed presets, PPSSPP Profiles); **Standby Wi-Fi auto-reconnect**; plus **PortalOS Sync**, **mkxp-z 2.4.2**, **EasyRPG Player 0.8.1.1**, and the **RPG Maker Game Catalog** (65 curated XP/VX/Ace & RM2k/2k3 games) in the App Store!
+
+![PortalOS Retro Bootlogos](https://raw.githubusercontent.com/hagvalfar/PortalOS/main/docs/img/retro-bootlogos.png)
 
 **v0.50.1:** Native `.m4a` (AAC-LC) & `.flac` music playback on both `TG5050` & `TG5040`, 5 real-time audio-reactive music visualizers (Spectrum, Mirror EQ, Waveform, Radial Pulse, Aurora) with album art, and **Cheat Downloader `v1.0.0`** live in the App Store.
 
@@ -82,9 +86,10 @@ See **[docs/PATCHNOTES.md](https://github.com/hagvalfar/PortalOS/blob/main/docs/
 4. **[Theme Creation Guide](Theme-Creation-Guide)** — Creating custom `.ptheme` packs (`theme.json`), wave colors, local testing, and publishing to the Theme Store.
 5. **[App Store & App Packaging](App-Store-and-Packaging)** — Installing PortMaster, RetroArch, Moonlight, Grout, PICO-8, Cheat Downloader, FTP/SSH servers & more, plus packaging your own apps and `.pak.zip` bundles.
 6. **[PortalOS Sync](PortalOS-Sync)** — Sync PSP saves, music, pictures, themes & ROMs between two PortalOS handhelds over Wi-Fi, USB-C (`HOST` ↔ `DC`), or a USB flash drive.
-7. **[Building from Source](Building-from-Source)** — Ubuntu PC preview, Docker TG5050/TG5040 cross-compilation, building PPSSPP v2.0 (SDL3), building SD images, and troubleshooting with `portal.log`.
-8. **[Roadmap](Roadmap)** — Milestones to `v1.0`: release pipeline, everyday comfort features and the Trimui Smart Pro (`TG5040`) port.
-9. **[Credits & Sources](Credits-and-Sources)** — Upstream open-source repositories, credits, and AI-assisted development note.
+7. **[mkxp-z (RPG Maker XP/VX)](MKXP-Z)** — Run RPG Maker XP, VX & VX Ace games natively with OpenGL ES 2.0, RTP support, and direct *Game*-tab integration.
+8. **[Building from Source](Building-from-Source)** — Ubuntu PC preview, Docker TG5050/TG5040 cross-compilation, building PPSSPP v2.0 (SDL3), building SD images, and troubleshooting with `portal.log`.
+9. **[Roadmap](Roadmap)** — Milestones to `v1.0`: `TG5050`, `TG5040`, and the Trimui Brick (`TG3040`) Brick Edition.
+10. **[Credits & Sources](Credits-and-Sources)** — Upstream open-source repositories, credits, and AI-assisted development note.
 
 ---
 

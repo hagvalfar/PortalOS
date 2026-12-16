@@ -2,6 +2,7 @@
 
 #include "core/hardware.hpp"
 #include "core/i18n.hpp"
+#include "media/retro_scanner.hpp"
 #include "ui/style.hpp"
 
 #ifdef PORTAL_HAS_SDL_MIXER
@@ -22,6 +23,7 @@
 #include <type_traits>
 
 namespace portal {
+namespace fs = std::filesystem;
 namespace {
 
 float exp_approach(float current, float target, float speed, float dt) {
@@ -259,6 +261,7 @@ XmbApp::XmbApp(PortalConfig& cfg, const std::string& config_path)
     : cfg_(cfg), config_path_(config_path) {}
 
 XmbApp::~XmbApp() {
+  set_dap_hold(false);
   stop_background_scraper();
   stop_music();
 #ifdef PORTAL_HAS_SDL_MIXER
@@ -534,12 +537,42 @@ void XmbApp::reload_libraries() {
       return static_cast<long long>(
           std::chrono::duration_cast<std::chrono::milliseconds>(clock::now() - t).count());
     };
+#ifdef PORTAL_TARGET_TG3040
+    library_games_.clear();
+    {
+      auto retro_libs = scan_retro_libraries(root);
+      for (const auto& lib : retro_libs) {
+        if (!lib.spec) continue;
+        for (const auto& rg : lib.games) {
+          PspGameEntry e;
+          e.path = rg.path;
+          e.title = rg.title;
+          e.disc_id = lib.spec->id;
+          e.format = lib.spec->short_name;
+          e.icon_path = rg.cover_path;
+          e.retro_core = rg.core;
+          e.retro_high_perf = lib.spec->high_perf;
+          library_games_.push_back(std::move(e));
+        }
+      }
+      auto ports = scan_ports(root);
+      library_games_.insert(library_games_.end(), std::make_move_iterator(ports.begin()),
+                            std::make_move_iterator(ports.end()));
+      if (path_exists(fs::path(root) / "PortalOS/apps/ppsspp-powervr") ||
+          path_exists(fs::path(root) / "Emus/PPSSPP/PPSSPPSDL")) {
+        auto psp = scan_psp_games(root);
+        library_games_.insert(library_games_.end(), std::make_move_iterator(psp.begin()),
+                              std::make_move_iterator(psp.end()));
+      }
+    }
+#else
     library_games_ = scan_psp_games(root);
     {
       auto ports = scan_ports(root);  // PortMaster ports follow the PSP games
       library_games_.insert(library_games_.end(), std::make_move_iterator(ports.begin()),
                             std::make_move_iterator(ports.end()));
     }
+#endif
     const long long games_ms = ms_since(started);
     const std::size_t n_games = library_games_.size();
     library_games_ready_.store(true);
@@ -942,6 +975,58 @@ void XmbApp::show_toast(const std::string& msg, float seconds) {
   toast_timer_ = seconds;
 }
 
+void XmbApp::set_dap_hold(bool hold) {
+  if (music_dap_hold_ == hold) return;
+  music_dap_hold_ = hold;
+  std::error_code ec;
+  const fs::path bl_dir("/sys/class/backlight");
+  if (!fs::is_directory(bl_dir, ec)) return;
+  for (const auto& entry : fs::directory_iterator(bl_dir, ec)) {
+    const fs::path bp = entry.path() / "brightness";
+    if (!fs::is_regular_file(bp, ec)) continue;
+    if (hold) {
+      std::ifstream in(bp);
+      std::string cur;
+      std::getline(in, cur);
+      if (!cur.empty() && cur != "0") dap_saved_backlight_ = cur;
+      std::ofstream out(bp, std::ios::trunc);
+      if (out.is_open()) out << "0\n";
+    } else {
+      const std::string val = (!dap_saved_backlight_.empty() && dap_saved_backlight_ != "0")
+                                  ? dap_saved_backlight_
+                                  : "120";
+      std::ofstream out(bp, std::ios::trunc);
+      if (out.is_open()) out << val << "\n";
+    }
+    break;
+  }
+}
+
+void XmbApp::advance_music_track(int dir) {
+  if (music_.empty()) return;
+  const int n = static_cast<int>(music_.size());
+  if (music_repeat_mode_ == 2 && dir == 0) {
+    // Repeat One (auto-advance)
+    play_music_index(music_cursor_);
+    return;
+  }
+  if (music_repeat_mode_ == 3 && n > 1) {
+    // Shuffle
+    int next = (music_cursor_ + 1 + static_cast<int>(std::fmod(time_sec_ * 997.0f, static_cast<float>(n - 1)))) % n;
+    if (next == music_cursor_) next = (music_cursor_ + 1) % n;
+    play_music_index(next);
+    return;
+  }
+  const int step = (dir < 0) ? -1 : 1;
+  if (dir == 0 && music_repeat_mode_ == 0 && music_cursor_ + 1 >= n) {
+    // Repeat Off at end of list: stop cleanly
+    stop_music();
+    return;
+  }
+  const int next = (music_cursor_ + step + n) % n;
+  play_music_index(next);
+}
+
 void XmbApp::play_music_index(int idx) {
   if (idx < 0 || idx >= static_cast<int>(music_.size())) return;
   stop_music();
@@ -957,7 +1042,7 @@ void XmbApp::play_music_index(int idx) {
       return;
     }
     // Fallback to SDL2_mixer for non-TG5040 if native decoder rejected an exotic profile
-#ifdef PORTAL_TARGET_TG5040
+#ifdef PORTAL_TARGET_A133P
     show_toast(std::string(tr(cfg_.language, "toast.audio_preview")) + music_[idx].display_name);
     return;
 #endif
@@ -1344,6 +1429,8 @@ void XmbApp::trigger_gameboot(const PspGameEntry& game) {
   pending_game_title_ = game.title;
   pending_game_icon_ = game.icon_path;
   pending_game_key_ = game_stats_key(game);
+  pending_retro_core_ = game.retro_core;
+  pending_retro_high_perf_ = game.retro_high_perf;
   state_timer_ = cfg_.skip_gameboot ? 1.55f : 0.0f;
   screen_ = AppScreen::Gameboot;
 }
@@ -1545,6 +1632,21 @@ XmbUpdateResult XmbApp::update_frame(float dt, const InputState& input) {
   update_idle_sleep(dt, input);
   poll_usb_mtp(dt);
   poll_app_jobs();
+  // DAP auto-advance when current track finishes
+  if (music_playing_ && !music_paused_ && !music_.empty()) {
+    bool finished = false;
+    if (mp3_player_.is_active()) {
+      finished = mp3_player_.is_eof();
+    }
+#ifdef PORTAL_HAS_SDL_MIXER
+    else if (music_handle_ && !Mix_PlayingMusic()) {
+      finished = true;
+    }
+#endif
+    if (finished) {
+      advance_music_track(0);
+    }
+  }
   if (poll_update_task(dt)) {
     save_config(config_path_, cfg_);
 #ifdef PORTAL_TARGET_TRIMUI
@@ -1882,7 +1984,7 @@ XmbUpdateResult XmbApp::update_frame(float dt, const InputState& input) {
   }
 
   if (screen_ == AppScreen::KeyMapperView) {
-#ifdef PORTAL_TARGET_TG5040
+#ifdef PORTAL_TARGET_A133P
     static constexpr std::array<Action, 9> kRemapActions = {{
         Action::Confirm,
         Action::Cancel,
@@ -1971,6 +2073,15 @@ XmbUpdateResult XmbApp::update_frame(float dt, const InputState& input) {
         save_game_stats(cfg_.data_root, game_stats_);
         std::ofstream sf("/tmp/portal_play_session", std::ios::trunc);
         if (sf.is_open()) sf << pending_game_key_ << "\n" << now << "\n";
+      }
+      if (!pending_retro_core_.empty()) {
+        std::ofstream rout("/tmp/portal_launch_retro", std::ios::trunc);
+        rout << pending_retro_core_ << "\n"
+             << (pending_retro_high_perf_ ? "1" : "0") << "\n"
+             << pending_game_path_ << "\n";
+      } else {
+        std::error_code rm_ec;
+        fs::remove("/tmp/portal_launch_retro", rm_ec);
       }
       std::ofstream out("/tmp/portal_launch_game", std::ios::trunc);
       out << pending_game_path_;
@@ -2251,7 +2362,20 @@ XmbUpdateResult XmbApp::update_frame(float dt, const InputState& input) {
   }
 
   if (screen_ == AppScreen::MusicPlayer) {
+    // DAP Screen-Off / Pocket Hold Mode: lock all inputs except Select/Start to unlock.
+    if (music_dap_hold_) {
+      if (input.is_pressed(Action::VshMenu) || input.is_pressed(Action::Start)) {
+        set_dap_hold(false);
+        show_toast(cfg_.language == Language::German ? "DAP-Sperre aufgehoben" : "DAP Hold unlocked");
+      }
+      return res;
+    }
+    if (input.is_pressed(Action::VshMenu) || input.is_pressed(Action::Start)) {
+      set_dap_hold(true);
+      return res;
+    }
     if (input.is_pressed(Action::Cancel)) {
+      set_dap_hold(false);
       screen_ = AppScreen::MainXmb;
       return res;
     }
@@ -2271,21 +2395,42 @@ XmbUpdateResult XmbApp::update_frame(float dt, const InputState& input) {
       music_paused_ = !music_paused_;
 #endif
     }
-    if (input.is_pressed(Action::Left) || input.is_pressed(Action::L1)) {
-      if (!music_.empty()) {
-        const int next = (music_cursor_ - 1 + static_cast<int>(music_.size())) %
-                         static_cast<int>(music_.size());
-        play_music_index(next);
+    if (input.is_pressed(Action::L1)) {
+      advance_music_track(-1);
+    }
+    if (input.is_pressed(Action::R1)) {
+      advance_music_track(1);
+    }
+    if (input.is_pressed(Action::Left)) {
+      if (mp3_player_.is_active()) {
+        mp3_player_.seek_relative(-10);
+      } else {
+        advance_music_track(-1);
       }
     }
-    if (input.is_pressed(Action::Right) || input.is_pressed(Action::R1)) {
-      if (!music_.empty()) {
-        const int next = (music_cursor_ + 1) % static_cast<int>(music_.size());
-        play_music_index(next);
+    if (input.is_pressed(Action::Right)) {
+      if (mp3_player_.is_active()) {
+        mp3_player_.seek_relative(10);
+      } else {
+        advance_music_track(1);
       }
     }
-    if (input.is_pressed(Action::Options) || input.is_pressed(Action::Square) ||
-        input.is_pressed(Action::Down)) {
+    if (input.is_pressed(Action::Square)) {
+      static constexpr const char* kEqNames[5] = {
+          "EQ: Flat", "EQ: Bass Boost", "EQ: Vocal", "EQ: Warm", "EQ: Treble"};
+      music_eq_mode_ = (music_eq_mode_ + 1) % 5;
+      mp3_player_.set_eq_preset(static_cast<AudioEqPreset>(music_eq_mode_));
+      show_toast(kEqNames[music_eq_mode_]);
+      play_sfx(sfx_scroll_);
+    }
+    if (input.is_pressed(Action::Options)) {
+      static constexpr const char* kRepNames[4] = {
+          "Repeat: Off", "Repeat: All", "Repeat: One", "Mode: Shuffle"};
+      music_repeat_mode_ = (music_repeat_mode_ + 1) % 4;
+      show_toast(kRepNames[music_repeat_mode_]);
+      play_sfx(sfx_scroll_);
+    }
+    if (input.is_pressed(Action::Down)) {
       music_vis_mode_ = (music_vis_mode_ + 1) % 5;
       music_vis_peaks_.fill(0.0f);
       play_sfx(sfx_scroll_);
@@ -2833,7 +2978,7 @@ std::vector<SettingRow> XmbApp::build_settings_rows(SettingsEntry page) {
       rows.push_back({t("status.btn_style"),
                       t(cfg_.ps_button_icons ? "status.btn_ps" : "status.btn_abxy"),
                       toggle(cfg_.ps_button_icons), {}});
-#ifdef PORTAL_TARGET_TG5040
+#ifdef PORTAL_TARGET_A133P
       if (cfg_.fn_action == FnAction::ToggleFanMax) cfg_.fn_action = FnAction::TogglePerformance;
       rows.push_back({t("rgb.fn"), t(fn_action_key(cfg_.fn_action)),
                       [this](int dir) {
@@ -2853,17 +2998,23 @@ std::vector<SettingRow> XmbApp::build_settings_rows(SettingsEntry page) {
 
     case SettingsEntry::Performance:
       rows.push_back({t("cfw.cpu"), to_string(cfg_.cpu_profile), cycle(cfg_.cpu_profile, 4), {}});
-#ifndef PORTAL_TARGET_TG5040
+#ifndef PORTAL_TARGET_A133P
       rows.push_back({t("cfw.fan"), to_string(cfg_.fan_mode), cycle(cfg_.fan_mode, 3), {}});
 #endif
-      rows.push_back({t("cfw.backend"), to_string(cfg_.ppsspp_backend), cycle(cfg_.ppsspp_backend, 2), {}});
-      rows.push_back({t("cfw.res"), std::to_string(cfg_.ppsspp_resolution) + "x PSP (720p)",
-                      [this](int dir) {
-                        cfg_.ppsspp_resolution = 1 + ((cfg_.ppsspp_resolution - 1 + dir + 3) % 3);
-                        config_dirty_ = true;
-                      },
-                      {}});
-      rows.push_back({t("cfw.preset"), to_string(cfg_.ppsspp_preset), cycle(cfg_.ppsspp_preset, 3), {}});
+#ifdef PORTAL_TARGET_TG3040
+      if (path_exists(fs::path(cfg_.data_root) / "PortalOS/apps/ppsspp-powervr") ||
+          path_exists(fs::path(cfg_.data_root) / "Emus/PPSSPP/PPSSPPSDL"))
+#endif
+      {
+        rows.push_back({t("cfw.backend"), to_string(cfg_.ppsspp_backend), cycle(cfg_.ppsspp_backend, 2), {}});
+        rows.push_back({t("cfw.res"), std::to_string(cfg_.ppsspp_resolution) + "x PSP (720p)",
+                        [this](int dir) {
+                          cfg_.ppsspp_resolution = 1 + ((cfg_.ppsspp_resolution - 1 + dir + 3) % 3);
+                          config_dirty_ = true;
+                        },
+                        {}});
+        rows.push_back({t("cfw.preset"), to_string(cfg_.ppsspp_preset), cycle(cfg_.ppsspp_preset, 3), {}});
+      }
       rows.push_back({t("cfw.scraper"), on_off(cfg_.auto_scrape_boxart),
                       [this](int) {
                         cfg_.auto_scrape_boxart = !cfg_.auto_scrape_boxart;
@@ -3734,7 +3885,7 @@ void XmbApp::render_active_screen(Renderer& r) {
     // Center System Buttons (SELECT, START, MENU[, HOME])
     draw_pad_box(420.0f, 224.0f, 195.0f, 46.0f, "SELECT", last_input_.is_held(Action::VshMenu));
     draw_pad_box(665.0f, 224.0f, 195.0f, 46.0f, "START", last_input_.is_held(Action::Start));
-#ifdef PORTAL_TARGET_TG5040
+#ifdef PORTAL_TARGET_A133P
     draw_pad_box(542.0f, 288.0f, 196.0f, 46.0f, "MENU", last_input_.is_held(Action::Menu));
 #else
     draw_pad_box(420.0f, 288.0f, 195.0f, 46.0f, "MENU", last_input_.is_held(Action::Menu));
@@ -3746,7 +3897,7 @@ void XmbApp::render_active_screen(Renderer& r) {
     const float lx = 231.0f + (static_cast<float>(last_input_.analog_x) / 32768.0f) * 46.0f;
     const float ly = 449.0f + (static_cast<float>(last_input_.analog_y) / 32768.0f) * 46.0f;
     r.draw_rounded_rect(lx - 11.0f, ly - 11.0f, 22.0f, 22.0f, 11.0f, {0.35f, 0.88f, 1.0f, 0.96f});
-#ifndef PORTAL_TARGET_TG5040
+#ifndef PORTAL_TARGET_A133P
     draw_pad_box(186.0f, 526.0f, 90.0f, 36.0f, "L3", last_input_.is_held(Action::L3));
 #endif
 
@@ -3756,7 +3907,7 @@ void XmbApp::render_active_screen(Renderer& r) {
     const float ry_pos = 449.0f + (static_cast<float>(last_input_.right_y) / 32768.0f) * 46.0f;
     r.draw_rounded_rect(rx_pos - 11.0f, ry_pos - 11.0f, 22.0f, 22.0f, 11.0f,
                         {0.35f, 0.88f, 1.0f, 0.96f});
-#ifndef PORTAL_TARGET_TG5040
+#ifndef PORTAL_TARGET_A133P
     draw_pad_box(1004.0f, 526.0f, 90.0f, 36.0f, "R3", last_input_.is_held(Action::R3));
 #endif
 
@@ -3792,7 +3943,7 @@ void XmbApp::render_active_screen(Renderer& r) {
       const char* label;
       Action action;
     };
-#ifdef PORTAL_TARGET_TG5040
+#ifdef PORTAL_TARGET_A133P
     static constexpr std::array<RemapRow, 9> kRows = {{
         {"Confirm (OK)", Action::Confirm},
         {"Cancel (Back)", Action::Cancel},
@@ -4142,8 +4293,47 @@ void XmbApp::render_active_screen(Renderer& r) {
       }
     }
 
+    // DAP status strip: progress bar + MM:SS + EQ & Repeat/Shuffle badges
+    static constexpr const char* kEqShort[5] = {"EQ: Flat", "EQ: Bass", "EQ: Vocal", "EQ: Warm", "EQ: Treble"};
+    static constexpr const char* kRepShort[4] = {"Off", "Repeat All", "Repeat 1", "Shuffle"};
+    auto fmt_mmss = [](double sec) -> std::string {
+      if (sec < 0.0) sec = 0.0;
+      const int s = static_cast<int>(sec);
+      char buf[16];
+      std::snprintf(buf, sizeof(buf), "%d:%02d", s / 60, s % 60);
+      return buf;
+    };
+    const double pos_s = mp3_player_.is_active() ? mp3_player_.position_sec() : 0.0;
+    const double dur_s = mp3_player_.is_active() ? mp3_player_.duration_sec() : 0.0;
+    const float bar_x = vx;
+    const float bar_y = vy + vh + 10.0f;
+    const float bar_w = vw;
+    r.draw_rounded_rect(bar_x, bar_y, bar_w, 6.0f, 3.0f, {1.0f, 1.0f, 1.0f, 0.14f});
+    if (dur_s > 0.5) {
+      const float frac = static_cast<float>(std::clamp(pos_s / dur_s, 0.0, 1.0));
+      r.draw_rounded_rect(bar_x, bar_y, std::max(6.0f, bar_w * frac), 6.0f, 3.0f, accent);
+      r.draw_text(fmt_mmss(pos_s) + " / " + fmt_mmss(dur_s), bar_x, bar_y + 10.0f, 13,
+                  {0.82f, 0.88f, 0.96f, 0.88f});
+    }
+    const std::string dap_badges = std::string(kEqShort[music_eq_mode_ % 5]) + "  •  " +
+                                   kRepShort[music_repeat_mode_ % 4] + "  •  SELECT: Hold";
+    r.draw_text(dap_badges, bar_x + bar_w, bar_y + 10.0f, 13,
+                {0.68f, 0.86f, 1.0f, 0.90f}, false, true);
+
+    if (music_dap_hold_) {
+      r.draw_rect(0.0f, 0.0f, Renderer::kWidth, Renderer::kHeight, {0.0f, 0.0f, 0.0f, 0.94f});
+      r.draw_text("DAP HOLD", Renderer::kWidth * 0.5f, Renderer::kHeight * 0.44f, 30,
+                  {0.65f, 0.84f, 1.0f, 0.90f}, true);
+      r.draw_text(track.display_name, Renderer::kWidth * 0.5f, Renderer::kHeight * 0.52f, 18,
+                  {0.85f, 0.88f, 0.92f, 0.80f}, true);
+      r.draw_text(cfg_.language == Language::German ? "SELECT zum Entsperren" : "Press SELECT to unlock",
+                  Renderer::kWidth * 0.5f, Renderer::kHeight * 0.58f, 15,
+                  {0.55f, 0.62f, 0.72f, 0.80f}, true);
+      return;
+    }
+
     draw_bottom_bar(r, tr(cfg_.language, "help.play_pause"), tr(cfg_.language, "help.back"),
-                    "Visualizer", tr(cfg_.language, "help.music_right"));
+                    "EQ / Repeat", "L1/R1 Track • ←/→ ±10s");
     return;
   }
 
@@ -4430,7 +4620,9 @@ void XmbApp::render_active_screen(Renderer& r) {
 
     const std::array<std::pair<std::string, std::string>, 6> rows = {{
         {tr(cfg_.language, "sys.software"), std::string("PortalOS v") + kPortalOsVersion},
-#ifdef PORTAL_TARGET_TG5040
+#ifdef PORTAL_TARGET_TG3040
+        {tr(cfg_.language, "sys.hardware"), "Trimui Brick (TG3040) • A133P / PowerVR GE8300"},
+#elif defined(PORTAL_TARGET_TG5040)
         {tr(cfg_.language, "sys.hardware"), "Trimui Smart Pro (TG5040) • A133P / PowerVR GE8300"},
 #else
         {tr(cfg_.language, "sys.hardware"), "Trimui Smart Pro S (TG5050) • A523 / Mali-G57"},

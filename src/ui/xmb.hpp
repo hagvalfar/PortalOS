@@ -344,19 +344,27 @@ class XmbApp {
   float photo_pan_x_ = 0.0f;
   float photo_pan_y_ = 0.0f;
 
-  // Music player state
+  // Music player / DAP state
   int music_cursor_ = -1;
   bool music_playing_ = false;
   bool music_paused_ = false;
   void* music_handle_ = nullptr;
   Mp3Player mp3_player_;
   int music_vis_mode_ = 0;
+  int music_eq_mode_ = 0;      // 0=Flat, 1=Bass, 2=Vocal, 3=Warm, 4=Treble
+  int music_repeat_mode_ = 1;  // 0=Off, 1=Repeat All, 2=Repeat One, 3=Shuffle
+  bool music_dap_hold_ = false;
+  std::string dap_saved_backlight_;
   std::array<float, 24> music_vis_peaks_{};
+  void set_dap_hold(bool hold);
+  void advance_music_track(int dir);
 
   // Pending game launch
   std::string pending_game_path_;
   std::string pending_game_title_;
   std::string pending_game_icon_;
+  std::string pending_retro_core_;
+  bool pending_retro_high_perf_ = false;
   std::string toast_msg_;
   float toast_timer_ = 0.0f;
   // Volume indicator, fed by portal-powerd through /tmp/portal_volume.

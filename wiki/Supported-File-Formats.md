@@ -37,4 +37,5 @@ PortalOS scans `/ISO/` and `/Roms/PSP/` **recursively** (subfolders are supporte
 |---|---|---|---|
 | **Themes** | `/Themes/` | `.ptheme` (ZIP) or `/Themes/<id>/theme.json` | See [Theme Creation Guide](Theme-Creation-Guide) |
 | **Ports** | `/Data/ports/` | `<name>.sh` + folder, installed by **PortMaster** | Listed in *Game* after the PSP games, with name and picture from the port's `gameinfo.xml` |
+| **RPG Maker XP / VX / VX Ace** | `/Roms/RPGMaker/<Game>/` | RGSS 1/2/3 games (`Game.ini`, `.rxproj`/`.rvproj`/`.rvproj2`, `.rgssad`/`.rgss2a`/`.rgss3a`), optional RTP in `/Bios/RPGMaker/RTP` | Run natively via **mkxp-z** from the App Store; auto-registered in *Game* (see [mkxp-z](MKXP-Z)) |
 | **Apps** | `/Apps/` | `.zip` or NextUI `.pak.zip` (`<AppId>/launch.sh` or `PortMaster.sh`) | See [App Store & App Packaging](App-Store-and-Packaging) |

@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.20)
-project(PortalOS VERSION 0.50.1 LANGUAGES CXX)
+project(PortalOS VERSION 0.51.0 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -7,6 +7,7 @@ set(CMAKE_CXX_EXTENSIONS OFF)
 
 option(PORTAL_TARGET_TG5050 "Build for Trimui Smart Pro S (TG5050 / DRM-KMS)" OFF)
 option(PORTAL_TARGET_TG5040 "Build for Trimui Smart Pro (TG5040 / Allwinner A133P)" OFF)
+option(PORTAL_TARGET_TG3040 "Build for Trimui Brick (TG3040 / Allwinner A133P)" OFF)
 
 add_library(portal_core STATIC
   src/apps/apps.cpp
@@ -17,6 +18,7 @@ add_library(portal_core STATIC
   src/core/network.cpp
   src/core/sha256.cpp
   src/media/psp_scanner.cpp
+  src/media/retro_scanner.cpp
   src/media/media_scanner.cpp
   src/ui/theme_store.cpp
 )
@@ -30,7 +32,9 @@ endif()
 if(PORTAL_TARGET_TG5050)
   target_compile_definitions(portal_core PUBLIC PORTAL_TARGET_TG5050=1 PORTAL_TARGET_TRIMUI=1)
 elseif(PORTAL_TARGET_TG5040)
-  target_compile_definitions(portal_core PUBLIC PORTAL_TARGET_TG5040=1 PORTAL_TARGET_TRIMUI=1)
+  target_compile_definitions(portal_core PUBLIC PORTAL_TARGET_TG5040=1 PORTAL_TARGET_A133P=1 PORTAL_TARGET_TRIMUI=1)
+elseif(PORTAL_TARGET_TG3040)
+  target_compile_definitions(portal_core PUBLIC PORTAL_TARGET_TG3040=1 PORTAL_TARGET_A133P=1 PORTAL_TARGET_TRIMUI=1)
 endif()
 target_compile_options(portal_core PRIVATE -Wall -Wextra -Wpedantic)
 
@@ -114,7 +118,9 @@ if(SDL2_FOUND AND SDL2_TTF_FOUND AND GLESV2_FOUND)
   if(PORTAL_TARGET_TG5050)
     target_compile_definitions(portal-xmb PRIVATE PORTAL_TARGET_TG5050=1 PORTAL_TARGET_TRIMUI=1)
   elseif(PORTAL_TARGET_TG5040)
-    target_compile_definitions(portal-xmb PRIVATE PORTAL_TARGET_TG5040=1 PORTAL_TARGET_TRIMUI=1)
+    target_compile_definitions(portal-xmb PRIVATE PORTAL_TARGET_TG5040=1 PORTAL_TARGET_A133P=1 PORTAL_TARGET_TRIMUI=1)
+  elseif(PORTAL_TARGET_TG3040)
+    target_compile_definitions(portal-xmb PRIVATE PORTAL_TARGET_TG3040=1 PORTAL_TARGET_A133P=1 PORTAL_TARGET_TRIMUI=1)
   endif()
 
   target_compile_options(portal-xmb PRIVATE -Wall -Wextra -Wpedantic)
@@ -130,6 +136,8 @@ endif()
 if(PORTAL_TARGET_TG5050)
   target_compile_definitions(portal-powerd PRIVATE PORTAL_TARGET_TG5050=1 PORTAL_TARGET_TRIMUI=1)
 elseif(PORTAL_TARGET_TG5040)
-  target_compile_definitions(portal-powerd PRIVATE PORTAL_TARGET_TG5040=1 PORTAL_TARGET_TRIMUI=1)
+  target_compile_definitions(portal-powerd PRIVATE PORTAL_TARGET_TG5040=1 PORTAL_TARGET_A133P=1 PORTAL_TARGET_TRIMUI=1)
+elseif(PORTAL_TARGET_TG3040)
+  target_compile_definitions(portal-powerd PRIVATE PORTAL_TARGET_TG3040=1 PORTAL_TARGET_A133P=1 PORTAL_TARGET_TRIMUI=1)
 endif()
 target_compile_options(portal-powerd PRIVATE -Wall -Wextra -Wpedantic)

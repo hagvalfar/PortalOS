@@ -68,15 +68,15 @@ struct PortalConfig {
   Language language = Language::English;
   bool setup_completed = false;
 
-#ifdef PORTAL_TARGET_TG5040
+#ifdef PORTAL_TARGET_A133P
   CpuProfile cpu_profile = CpuProfile::Performance;  // A133P needs performance clocks for PSP
 #else
   CpuProfile cpu_profile = CpuProfile::Balanced;
 #endif
   FanMode fan_mode = FanMode::Auto;
   PpssppBackend ppsspp_backend = PpssppBackend::Vulkan;
-#ifdef PORTAL_TARGET_TG5040
-  int ppsspp_resolution = 1;  // 1x native default on TG5040 (A133P / PowerVR GE8300)
+#ifdef PORTAL_TARGET_A133P
+  int ppsspp_resolution = 1;  // 1x native default on TG5040/TG3040 (A133P / PowerVR GE8300)
 #else
   int ppsspp_resolution = 2;  // 1x, 2x, 3x
 #endif

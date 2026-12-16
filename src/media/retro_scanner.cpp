@@ -1,0 +1,142 @@
+#include "media/retro_scanner.hpp"
+
+#include <algorithm>
+#include <cctype>
+#include <filesystem>
+#include <sstream>
+
+namespace fs = std::filesystem;
+
+namespace portal {
+namespace {
+
+std::vector<std::string> split_pipe(const char* s) {
+  std::vector<std::string> out;
+  std::istringstream ss(s ? s : "");
+  std::string tok;
+  while (std::getline(ss, tok, '|')) {
+    if (!tok.empty()) out.push_back(tok);
+  }
+  return out;
+}
+
+std::string lower_str(std::string s) {
+  for (char& c : s) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+  return s;
+}
+
+std::string clean_rom_title(const std::string& stem) {
+  std::string out;
+  out.reserve(stem.size());
+  int paren = 0;
+  int bracket = 0;
+  for (char c : stem) {
+    if (c == '(') {
+      ++paren;
+      continue;
+    }
+    if (c == ')' && paren > 0) {
+      --paren;
+      continue;
+    }
+    if (c == '[') {
+      ++bracket;
+      continue;
+    }
+    if (c == ']' && bracket > 0) {
+      --bracket;
+      continue;
+    }
+    if (paren == 0 && bracket == 0) {
+      out.push_back(c == '_' ? ' ' : c);
+    }
+  }
+  while (!out.empty() && (out.back() == ' ' || out.back() == '-')) out.pop_back();
+  while (!out.empty() && out.front() == ' ') out.erase(out.begin());
+  return out.empty() ? stem : out;
+}
+
+std::string find_cover(const std::string& data_root, const std::string& sys_folder,
+                       const std::string& stem) {
+  std::error_code ec;
+  const fs::path candidates[] = {
+      fs::path(data_root) / "Imgs" / sys_folder / (stem + ".png"),
+      fs::path(data_root) / "Imgs" / sys_folder / (stem + ".jpg"),
+      fs::path(data_root) / "Roms" / sys_folder / "Imgs" / (stem + ".png"),
+      fs::path(data_root) / "Roms" / sys_folder / "Imgs" / (stem + ".jpg"),
+  };
+  for (const auto& p : candidates) {
+    if (fs::is_regular_file(p, ec)) return p.string();
+  }
+  return {};
+}
+
+}  // namespace
+
+const std::vector<RetroSystemSpec>& retro_system_specs() {
+  static const std::vector<RetroSystemSpec> kSpecs = {
+      {"GB", "Game Boy", "GB", "gambatte_libretro.so", "Roms/GB", ".gb|.zip|.7z", false},
+      {"GBC", "Game Boy Color", "GBC", "gambatte_libretro.so", "Roms/GBC", ".gbc|.zip|.7z", false},
+      {"GBA", "Game Boy Advance", "GBA", "mgba_libretro.so", "Roms/GBA", ".gba|.zip|.7z", false},
+      {"NES", "NES / Famicom", "NES", "fceumm_libretro.so", "Roms/FC|Roms/NES", ".nes|.fds|.zip|.7z", false},
+      {"SNES", "Super Nintendo", "SNES", "snes9x_libretro.so", "Roms/SFC|Roms/SNES", ".sfc|.smc|.zip|.7z", false},
+      {"PSX", "PlayStation", "PSX", "pcsx_rearmed_libretro.so", "Roms/PS|Roms/PSX", ".chd|.pbp|.cue|.m3u|.iso", true},
+      {"MD", "Sega Mega Drive", "MD", "genesis_plus_gx_libretro.so", "Roms/MD|Roms/GENESIS", ".md|.gen|.smd|.bin|.zip|.7z", false},
+      {"MS", "Sega Master System", "SMS", "genesis_plus_gx_libretro.so", "Roms/MS|Roms/SMS", ".sms|.zip|.7z", false},
+      {"GG", "Sega Game Gear", "GG", "genesis_plus_gx_libretro.so", "Roms/GG", ".gg|.zip|.7z", false},
+      {"SEGACD", "Sega CD", "SCD", "genesis_plus_gx_libretro.so", "Roms/SEGACD|Roms/MDCD", ".chd|.cue|.iso|.m3u", true},
+      {"AMIGA", "Commodore Amiga", "AMIGA", "puae_libretro.so", "Roms/AMIGA", ".adf|.lha|.hdf|.ipf|.m3u|.zip", true},
+      {"PCE", "PC Engine", "PCE", "mednafen_pce_fast_libretro.so", "Roms/PCE", ".pce|.chd|.cue|.zip", false},
+      {"ARCADE", "Arcade / Neo Geo", "ARCADE", "fbneo_libretro.so", "Roms/FBNEO|Roms/NEOGEO|Roms/ARCADE", ".zip|.7z", true},
+  };
+  return kSpecs;
+}
+
+std::vector<RetroSystemLibrary> scan_retro_libraries(const std::string& data_root) {
+  std::vector<RetroSystemLibrary> libs;
+  const auto& specs = retro_system_specs();
+  std::error_code ec;
+
+  for (const auto& spec : specs) {
+    RetroSystemLibrary lib;
+    lib.spec = &spec;
+    const auto folders = split_pipe(spec.folders);
+    const auto exts = split_pipe(spec.extensions);
+
+    for (const auto& rel_dir : folders) {
+      const fs::path dir = fs::path(data_root) / rel_dir;
+      if (!fs::is_directory(dir, ec)) continue;
+      const std::string sys_folder = dir.filename().string();
+      for (fs::directory_iterator it(dir, fs::directory_options::skip_permission_denied, ec), end;
+           it != end; it.increment(ec)) {
+        if (ec) {
+          ec.clear();
+          continue;
+        }
+        if (!it->is_regular_file(ec)) continue;
+        const fs::path p = it->path();
+        const std::string fname = p.filename().string();
+        if (fname.empty() || fname[0] == '.') continue;
+        const std::string ext = lower_str(p.extension().string());
+        if (std::find(exts.begin(), exts.end(), ext) == exts.end()) continue;
+
+        const std::string stem = p.stem().string();
+        RetroGameEntry g;
+        g.system_id = spec.id;
+        g.core = spec.core;
+        g.title = clean_rom_title(stem);
+        g.path = p.string();
+        g.cover_path = find_cover(data_root, sys_folder, stem);
+        lib.games.push_back(std::move(g));
+      }
+    }
+
+    std::sort(lib.games.begin(), lib.games.end(), [](const RetroGameEntry& a, const RetroGameEntry& b) {
+      return lower_str(a.title) < lower_str(b.title);
+    });
+    libs.push_back(std::move(lib));
+  }
+  return libs;
+}
+
+}  // namespace portal

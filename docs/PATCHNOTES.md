@@ -1,5 +1,26 @@
 # PortalOS Patch Notes
 
+## v0.51.0 (Trimui Brick TG3040, DAP Music Player, Retro Bootlogos & RPG Maker Ecosystem)
+
+- **Trimui Brick (`TG3040`) Brick Edition:**
+  - Dedicated `TG3040` target (`1024×768` 4:3 viewport, Allwinner A133P / PowerVR GE8300) with ready-to-flash SD image (`PortalOS-v0.51.0-TG3040-Brick-SD.img.xz`) and BusyBox-verified OTA (`PortalOS-TG3040-OTA.tar.gz`).
+  - Focus on classic retro systems (`GB`, `GBC`, `GBA`, `NES`, `SNES`, `PSX`, `MD`, `MS`, `GG`, `SEGACD`, `AMIGA`, `PCE`, `ARCADE`) launched via RetroArch (`launch_retro.sh` with automatic `ondemand`/`performance` CPU governor).
+  - **PortMaster pre-installed** directly in the Brick SD image; PPSSPP is kept optional (PPSSPP settings stay hidden unless installed).
+- **DAP Music Player Upgrade (TG5050, TG5040 & TG3040):**
+  - **5-preset real-time Software EQ** (*Flat, Bass Boost, Vocal, Warm, Treble*) in `Mix_SetPostMix` across all audio formats.
+  - **Seek (±10s)**, elapsed/total time progress bar (`MM:SS / MM:SS`), and **Auto-Advance** with *Repeat Off / Repeat All / Repeat One / Shuffle*.
+  - **DAP Screen-Off / Pocket Hold Mode** (`SELECT` / `START`): blanks the display backlight and locks buttons while music & hardware volume keys continue uninterrupted.
+- **Retro-Inspired Bootlogos (all 3 devices):**
+  - New 24-bit BMP bootlogos (`bootlogo-tg3040.bmp` 4:3 Brick Edition, `bootlogo-tg5040.bmp`, `bootlogo-tg5050.bmp`) with dark CRT scanlines, classic retro color stripes, and device silhouettes (plus `retro` bootscreen).
+- **PPSSPP Performance & Wi-Fi Standby Fixes:**
+  - GPU devfreq boost + **Quality / Balanced / Max Speed** presets in VSH & Settings + **PPSSPP Game Profiles** in the App Store.
+  - Automatic Wi-Fi reconnect & DHCP lease renewal after standby wake on both `TG5040` and `TG5050`.
+- **New App Store Releases (20 apps total):**
+  - **PortalOS Sync `v1.0.0`:** Device-to-device (Wi-Fi / USB-C) & USB flash drive sync.
+  - **mkxp-z `v2.4.2`:** Standalone native `aarch64` OpenGL ES 2.0 player for RPG Maker XP / VX / VX Ace.
+  - **EasyRPG Player `v0.8.1.1`:** Standalone native `aarch64` (`GLIBC_2.17`) player for RPG Maker 2000 / 2003.
+  - **RPG Maker Game Catalog `v1.0.0`:** 65 curated, deduplicated games (25 XP/VX/Ace Pokémon fangames & classics + 20 German & 20 English RM2k/2k3 classics) with 1-click download & Game-tab integration.
+
 ## v0.50.1 (M4A/FLAC Audio, 5 Real-Time Visualizers & Cheat Downloader)
 
 - **Native `.m4a` (AAC-LC), `.flac` & `.mp3` playback on both devices:** Unified 64-bit-safe streaming audio engine (`minimp4` + `miniaac` + `dr_flac` + `dr_mp3`) with automatic resampling — `.m4a` and `.flac` now play natively on both Trimui Smart Pro S (`TG5050`) and Trimui Smart Pro (`TG5040`).

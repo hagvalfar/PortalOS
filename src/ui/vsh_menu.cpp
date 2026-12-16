@@ -13,7 +13,7 @@ namespace {
 
 enum VshRow {
   kRowCpu = 0,
-#ifndef PORTAL_TARGET_TG5040
+#ifndef PORTAL_TARGET_A133P
   kRowFan,
 #endif
   kRowBackend,
@@ -57,7 +57,7 @@ VshAction VshMenu::update(const InputState& input, PortalConfig& cfg, bool& conf
       cfg.cpu_profile = static_cast<CpuProfile>(cycle_int(static_cast<int>(cfg.cpu_profile), 0, 3, lr));
       config_dirty = true;
       break;
-#ifndef PORTAL_TARGET_TG5040
+#ifndef PORTAL_TARGET_A133P
     case kRowFan:
       cfg.fan_mode = static_cast<FanMode>(cycle_int(static_cast<int>(cfg.fan_mode), 0, 2, lr));
       config_dirty = true;
@@ -123,7 +123,7 @@ void VshMenu::render(Renderer& r, const PortalConfig& cfg) const {
                                                   : tr(cfg.language, "cfw.swap_ab_a"));
   const std::array<std::pair<std::string, std::string>, kItemCount> rows = {{
       {tr(cfg.language, "vsh.cpu"), to_string(cfg.cpu_profile)},
-#ifndef PORTAL_TARGET_TG5040
+#ifndef PORTAL_TARGET_A133P
       {tr(cfg.language, "vsh.fan"), to_string(cfg.fan_mode)},
 #endif
       {tr(cfg.language, "vsh.backend"), to_string(cfg.ppsspp_backend)},

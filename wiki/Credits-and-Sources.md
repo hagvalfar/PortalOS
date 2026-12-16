@@ -31,6 +31,7 @@ PortalOS builds on top of, integrates, or takes inspiration from the following o
 ### App Store Catalog (apps packaged for PortalOS)
 - **[NextUI Pak Store](https://nextui.loveretro.games/pak-store/)** — Inspiration for the first App Store
 - **[PortsMaster/PortMaster-GUI](https://github.com/PortsMaster/PortMaster-GUI)** — PortMaster for Trimui (MIT), bundled in its TrimUI edition; the PortalOS theme for PortMaster is built from its default theme
+- **[mkxp-z/mkxp-z](https://github.com/mkxp-z/mkxp-z)** — Native OpenGL ES 2.0 RPG Maker XP / VX / VX Ace runtime (GPL-2.0-or-later), cross-compiled for `aarch64` with Ruby 3.1 & OpenAL-Soft 1.23.1 for the PortalOS App Store
 - **[python/cpython](https://github.com/python/cpython)** & **[libexpat](https://github.com/libexpat/libexpat)** — the `xml` package and `pyexpat` (CPython 3.10.4, PSF license; expat, MIT) that the PortMaster app adds to the stock Python
 - **[josegonzalez](https://github.com/josegonzalez)** — MinUI / Trimui Paks:
   - [minui-ftpserver-pak](https://github.com/josegonzalez/minui-ftpserver-pak) (FTP Server)

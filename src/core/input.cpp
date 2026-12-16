@@ -79,13 +79,13 @@ Action map_controller_button(Uint8 button, bool swap_xo) {
 #endif
     case SDL_CONTROLLER_BUTTON_LEFTSHOULDER: return Action::L1;
     case SDL_CONTROLLER_BUTTON_RIGHTSHOULDER: return Action::R1;
-#ifndef PORTAL_TARGET_TG5040
+#ifndef PORTAL_TARGET_A133P
     case SDL_CONTROLLER_BUTTON_LEFTSTICK: return Action::L3;
     case SDL_CONTROLLER_BUTTON_RIGHTSTICK: return Action::R3;
 #endif
     case SDL_CONTROLLER_BUTTON_BACK: return Action::VshMenu;  // Select
     case SDL_CONTROLLER_BUTTON_START: return Action::Start;
-#ifdef PORTAL_TARGET_TG5040
+#ifdef PORTAL_TARGET_A133P
     // Trimui Smart Pro (TG5040) has no Home button; Guide/BTN_MODE is the physical MENU button.
     case SDL_CONTROLLER_BUTTON_GUIDE: return Action::Menu;
 #else
@@ -135,7 +135,7 @@ void InputManager::poll_evdev_special_keys(InputState& state) {
     while (read(fd, &ev, sizeof(ev)) == static_cast<ssize_t>(sizeof(ev))) {
       if (ev.type != EV_KEY) continue;
       Action a = Action::Count;
-#ifdef PORTAL_TARGET_TG5040
+#ifdef PORTAL_TARGET_A133P
       if (ev.code == KEY_MENU || ev.code == BTN_MODE || ev.code == KEY_HOME || ev.code == KEY_HOMEPAGE) {
         a = Action::Menu;
       }
@@ -148,7 +148,7 @@ void InputManager::poll_evdev_special_keys(InputState& state) {
 #endif
       if (a != Action::Count) {
         if (ev.value == 1) {
-#ifdef PORTAL_TARGET_TG5040
+#ifdef PORTAL_TARGET_A133P
           const Uint32 now = SDL_GetTicks();
           if (a == Action::Menu && now - last_menu_ms_ < 250) continue;
           if (a == Action::Menu) last_menu_ms_ = now;
@@ -166,7 +166,7 @@ void InputManager::open_first_controller() {
   if (controller_) return;
   const int count = SDL_NumJoysticks();
   for (int i = 0; i < count; ++i) {
-#ifdef PORTAL_TARGET_TG5040
+#ifdef PORTAL_TARGET_A133P
     // Log every joystick with GUID and mapping: PPSSPP (SDL3) needs a mapping
     // that matches this GUID for MENU (guide) to reach its pause menu.
     char guid[64] = {};
@@ -333,7 +333,7 @@ void InputManager::poll(bool swap_xo, InputState& state) {
         state.last_raw_button = ev.cbutton.button;
         const Action a = resolve_controller_button(ev.cbutton.button, swap_xo);
         if (a != Action::Count) {
-#ifdef PORTAL_TARGET_TG5040
+#ifdef PORTAL_TARGET_A133P
           if (a == Action::Menu) {
             const Uint32 now = SDL_GetTicks();
             if (now - last_menu_ms_ < 250) break;
@@ -360,7 +360,7 @@ void InputManager::poll(bool swap_xo, InputState& state) {
           state.raw_btn_pressed[ev.jbutton.button] = true;
         }
         if (state.last_raw_button < 0) state.last_raw_button = ev.jbutton.button;
-#ifdef PORTAL_TARGET_TG5040
+#ifdef PORTAL_TARGET_A133P
         // Trimui Smart Pro MENU button is raw joystick button 8 (b8); if SDL's
         // built-in GameController map doesn't map it to Guide, handle it here.
         if (ev.jbutton.button == 8) {
@@ -385,7 +385,7 @@ void InputManager::poll(bool swap_xo, InputState& state) {
   }
 
   poll_evdev_special_keys(state);
-#ifdef PORTAL_TARGET_TG5040
+#ifdef PORTAL_TARGET_A133P
   // Holding MENU quits a game (portal-powerd); that press must not open the
   // VSH menu once PortalOS is back, so MENU is ignored right after start.
   if (SDL_GetTicks() < 2500) {

@@ -159,7 +159,7 @@ int load_volume() {
 }
 
 void apply_volume(int level) {
-#ifdef PORTAL_TARGET_TG5040
+#ifdef PORTAL_TARGET_A133P
   // Allwinner A133P (TG5040) ALSA 'digital volume' is an inverted attenuation
   // control: 0 = 0 dB (100% max volume), 63 = max attenuation (muted).
   const int atten = level <= 0 ? 63 : std::max(0, 40 - level * 2);
@@ -570,7 +570,7 @@ pid_t running_port_group() {
 }
 
 
-#ifdef PORTAL_TARGET_TG5040
+#ifdef PORTAL_TARGET_A133P
 // ---- TG5040 diagnostics & in-game MENU fallback ---------------------------
 const char* const kLogDir = "/mnt/SDCARD/PortalOS/logs";
 
@@ -716,7 +716,7 @@ int main(int argc, char** argv) {
   long ignore_until = 0;
   pid_t port_group = 0;  // a port that got TERM after MENU
   long port_kill_at = 0;
-#ifdef PORTAL_TARGET_TG5040
+#ifdef PORTAL_TARGET_A133P
   bool menu_down = false;
   long menu_down_since = 0;
   pid_t emu_pid = 0;  // emulator that got TERM after a long MENU press
@@ -736,7 +736,7 @@ int main(int argc, char** argv) {
 #endif
 
   while (g_running) {
-#ifdef PORTAL_TARGET_TG5040
+#ifdef PORTAL_TARGET_A133P
     const int timeout_ms = (key_down || menu_down) ? 100 : 250;
 #else
     const int timeout_ms = key_down ? 100 : 250;
@@ -797,7 +797,7 @@ int main(int argc, char** argv) {
       if (kill(-port_group, 0) == 0) kill(-port_group, SIGKILL);
       port_group = 0;
     }
-#ifdef PORTAL_TARGET_TG5040
+#ifdef PORTAL_TARGET_A133P
     if (now - wpa_checked_at >= 5000) {
       wpa_checked_at = now;
       stop_foreign_wpa_supplicant();
@@ -887,7 +887,7 @@ int main(int argc, char** argv) {
           show_volume_osd(volume);
           continue;
         }
-#ifdef PORTAL_TARGET_TG5040
+#ifdef PORTAL_TARGET_A133P
         if (ev.type == EV_KEY && (is_home_key(ev.code) || ev.code == KEY_MENU) && ev.value != 2) {
           append_log("input.log", "MENU code=" + std::to_string(ev.code) + " value=" +
                                       std::to_string(ev.value) + " dev=[" +

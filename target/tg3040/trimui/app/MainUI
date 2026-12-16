@@ -1,0 +1,20 @@
+#!/bin/sh
+# First-boot SD hook executed by Stock Trimui firmware when present at /mnt/SDCARD/trimui/app/MainUI
+set -u
+
+SDCARD="/mnt/SDCARD"
+APP_DIR="${SDCARD}/trimui/app"
+
+if [ -f /usr/trimui/bin/runtrimui.sh ] && [ ! -f /usr/trimui/bin/runtrimui-original.sh ]; then
+  cp /usr/trimui/bin/runtrimui.sh /usr/trimui/bin/runtrimui-original.sh
+  cp "${APP_DIR}/runtrimui.sh" /usr/trimui/bin/runtrimui.sh
+  chmod +x /usr/trimui/bin/runtrimui.sh
+fi
+
+rm -rf "${SDCARD}/trimui"
+sync
+
+if [ -f "${SDCARD}/.tmp_update/updater" ]; then
+  chmod +x "${SDCARD}/.tmp_update/updater"
+  exec sh "${SDCARD}/.tmp_update/updater"
+fi
