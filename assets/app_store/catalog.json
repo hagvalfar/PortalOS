@@ -366,6 +366,33 @@
     },
     {
       "schema": 1,
+      "id": "ppsspp-profiles",
+      "version": "1.0.0",
+      "type": "app",
+      "name": {
+        "en": "PPSSPP Game Profiles",
+        "de": "PPSSPP Spiele-Profile"
+      },
+      "description": {
+        "en": "Downloads curated per-game PPSSPP performance configs for heavy PSP titles (God of War, Gran Turismo, GTA, Tekken, WipEout & more) without overwriting existing configs.",
+        "de": "Lädt kuratierte PPSSPP-Performance-Profile für anspruchsvolle PSP-Spiele (God of War, Gran Turismo, GTA, Tekken, WipEout u. a.), ohne bestehende Configs zu überschreiben."
+      },
+      "author": "PortalOS / cobaltgit",
+      "category": "ROM Management",
+      "homepage": "https://github.com/cobaltgit/TSP-PPSSPP",
+      "license": "MIT",
+      "app": {
+        "launch": "launch.sh"
+      },
+      "download": {
+        "url": "https://github.com/hagvalfar/PortalOS-Apps/releases/download/ppsspp-profiles-v1.0.0/ppsspp-profiles-1.0.0.zip",
+        "sha256": "4d0a7cd3116f15c2a35deb07fb619281bb1d80f0b9dd52764f000bfac8fdf534",
+        "size": 10967
+      },
+      "icon_url": "https://github.com/hagvalfar/PortalOS-Apps/releases/download/ppsspp-profiles-v1.0.0/icon-ppsspp-profiles.png"
+    },
+    {
+      "schema": 1,
       "id": "ssh-server",
       "version": "2024.86",
       "type": "service",

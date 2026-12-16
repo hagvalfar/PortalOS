@@ -106,6 +106,15 @@ const char* to_string(PpssppBackend backend) {
   return "Vulkan";
 }
 
+const char* to_string(PpssppPreset preset) {
+  switch (preset) {
+    case PpssppPreset::Quality: return "Quality";
+    case PpssppPreset::Balanced: return "Balanced";
+    case PpssppPreset::MaxSpeed: return "Max Speed";
+  }
+  return "Balanced";
+}
+
 const char* to_string(RgbMode mode) {
   switch (mode) {
     case RgbMode::Off: return "Off";
@@ -174,6 +183,13 @@ PpssppBackend ppsspp_backend_from_string(const std::string& s) {
   return PpssppBackend::Vulkan;
 }
 
+PpssppPreset ppsspp_preset_from_string(const std::string& s) {
+  const std::string l = lower_copy(trim(s));
+  if (l == "quality") return PpssppPreset::Quality;
+  if (l == "max speed" || l == "maxspeed" || l == "max") return PpssppPreset::MaxSpeed;
+  return PpssppPreset::Balanced;
+}
+
 RgbMode rgb_mode_from_string(const std::string& s) {
   const std::string l = lower_copy(trim(s));
   if (l == "off") return RgbMode::Off;
@@ -225,7 +241,7 @@ bool load_config(const std::string& path, PortalConfig& out) {
         out.ppsspp_resolution = std::clamp(std::stoi(val), 1, 3);
       } catch (...) {
       }
-    } else if (key == "rgb_mode") out.rgb_mode = rgb_mode_from_string(val);
+    } else if (key == "ppsspp_preset") out.ppsspp_preset = ppsspp_preset_from_string(val); else if (key == "rgb_mode") out.rgb_mode = rgb_mode_from_string(val);
     else if (key == "rgb_color") out.rgb_color = rgb_color_from_string(val);
     else if (key == "rgb_brightness") {
       try {
@@ -298,6 +314,7 @@ bool save_config(const std::string& path, const PortalConfig& cfg) {
   out << "fan_mode=" << to_string(cfg.fan_mode) << "\n";
   out << "ppsspp_backend=" << to_string(cfg.ppsspp_backend) << "\n";
   out << "ppsspp_resolution=" << cfg.ppsspp_resolution << "\n";
+  out << "ppsspp_preset=" << to_string(cfg.ppsspp_preset) << "\n";
   out << "rgb_mode=" << to_string(cfg.rgb_mode) << "\n";
   out << "rgb_color=" << to_string(cfg.rgb_color) << "\n";
   out << "rgb_brightness=" << cfg.rgb_brightness << "\n";

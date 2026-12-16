@@ -29,6 +29,7 @@ CPU_PROFILE="$(read_conf cpu_profile Balanced)"
 FAN_MODE="$(read_conf fan_mode Auto)"
 BACKEND="$(read_conf ppsspp_backend Vulkan)"
 RES="$(read_conf ppsspp_resolution 2)"
+PRESET="$(read_conf ppsspp_preset Balanced)"
 PORTAL_LANG="$(read_conf language English)"
 
 apply_cpu_cluster() {
@@ -60,6 +61,31 @@ case "${CPU_PROFILE}" in
   *)           apply_cpu_cluster ondemand    672000 1416000 1200000 1992000 ;;
 esac
 
+# GPU / DRAM devfreq boost: prevents simple_ondemand from idling Mali-G57 at min clock.
+DEVFREQ_SAVED="/tmp/portal_devfreq_saved"
+rm -f "${DEVFREQ_SAVED}"
+if [ "${CPU_PROFILE}" != "Powersave" ]; then
+  for df in /sys/class/devfreq/*; do
+    [ -w "${df}/governor" ] || continue
+    case "${df}" in
+      *gpu*|*mali*|*pvr*|*rgx*|*dram*|*dmc*|*ddrfreq*)
+        old_gov="$(cat "${df}/governor" 2>/dev/null || true)"
+        [ -n "${old_gov}" ] && printf '%s|%s\n' "${df}/governor" "${old_gov}" >> "${DEVFREQ_SAVED}"
+        echo performance > "${df}/governor" 2>/dev/null || true
+        ;;
+    esac
+  done
+fi
+
+restore_devfreq() {
+  if [ -f "${DEVFREQ_SAVED}" ]; then
+    while IFS='|' read -r path gov; do
+      [ -w "${path}" ] && [ -n "${gov}" ] && echo "${gov}" > "${path}" 2>/dev/null || true
+    done < "${DEVFREQ_SAVED}"
+    rm -f "${DEVFREQ_SAVED}"
+  fi
+}
+
 # Optional fan control sysfs hook (varies by TG5050 kernel driver)
 for fan_pwm in /sys/class/hwmon/hwmon*/pwm1 /sys/devices/platform/*fan*/pwm1; do
   if [ -w "${fan_pwm}" ]; then
@@ -90,6 +116,46 @@ if [ -f "${PPSSPP_INI}" ]; then
   esac
   sed -i "s/^Language = [a-z][a-z]_[A-Z][A-Z].*/Language = ${PPSSPP_LOCALE}/" "${PPSSPP_INI}"
   sed -i "s/^Language = [0-9][0-9]*/Language = ${PPSSPP_SYSLANG}/" "${PPSSPP_INI}"
+
+  # Apply PPSSPP performance preset (Quality / Balanced / Max Speed)
+  case "${PRESET}" in
+    Quality)
+      sed -i 's/^FrameSkip = .*/FrameSkip = 0/' "${PPSSPP_INI}"
+      sed -i 's/^AutoFrameSkip = .*/AutoFrameSkip = False/' "${PPSSPP_INI}"
+      sed -i 's/^AnisotropyLevel = .*/AnisotropyLevel = 4/' "${PPSSPP_INI}"
+      sed -i 's/^SplineBezierQuality = .*/SplineBezierQuality = 2/' "${PPSSPP_INI}"
+      sed -i 's/^SkipGPUReadbackMode = .*/SkipGPUReadbackMode = 0/' "${PPSSPP_INI}"
+      sed -i 's/^SkipBufferEffects = .*/SkipBufferEffects = False/' "${PPSSPP_INI}"
+      sed -i 's/^DisableRangeCulling = .*/DisableRangeCulling = False/' "${PPSSPP_INI}"
+      ;;
+    "Max Speed"|MaxSpeed)
+      sed -i 's/^FrameSkip = .*/FrameSkip = 1/' "${PPSSPP_INI}"
+      sed -i 's/^AutoFrameSkip = .*/AutoFrameSkip = True/' "${PPSSPP_INI}"
+      sed -i 's/^AnisotropyLevel = .*/AnisotropyLevel = 0/' "${PPSSPP_INI}"
+      sed -i 's/^SplineBezierQuality = .*/SplineBezierQuality = 0/' "${PPSSPP_INI}"
+      sed -i 's/^HardwareTransform = .*/HardwareTransform = True/' "${PPSSPP_INI}"
+      sed -i 's/^SoftwareSkinning = .*/SoftwareSkinning = True/' "${PPSSPP_INI}"
+      sed -i 's/^TextureBackoffCache = .*/TextureBackoffCache = True/' "${PPSSPP_INI}"
+      sed -i 's/^FastMemoryAccess = .*/FastMemoryAccess = True/' "${PPSSPP_INI}"
+      sed -i 's/^InflightFrames = .*/InflightFrames = 2/' "${PPSSPP_INI}"
+      sed -i 's/^SkipGPUReadbackMode = .*/SkipGPUReadbackMode = 1/' "${PPSSPP_INI}"
+      sed -i 's/^DisableRangeCulling = .*/DisableRangeCulling = True/' "${PPSSPP_INI}"
+      ;;
+    *)
+      sed -i 's/^FrameSkip = .*/FrameSkip = 0/' "${PPSSPP_INI}"
+      sed -i 's/^AutoFrameSkip = .*/AutoFrameSkip = False/' "${PPSSPP_INI}"
+      sed -i 's/^AnisotropyLevel = .*/AnisotropyLevel = 0/' "${PPSSPP_INI}"
+      sed -i 's/^SplineBezierQuality = .*/SplineBezierQuality = 0/' "${PPSSPP_INI}"
+      sed -i 's/^HardwareTransform = .*/HardwareTransform = True/' "${PPSSPP_INI}"
+      sed -i 's/^SoftwareSkinning = .*/SoftwareSkinning = True/' "${PPSSPP_INI}"
+      sed -i 's/^TextureBackoffCache = .*/TextureBackoffCache = True/' "${PPSSPP_INI}"
+      sed -i 's/^FastMemoryAccess = .*/FastMemoryAccess = True/' "${PPSSPP_INI}"
+      sed -i 's/^InflightFrames = .*/InflightFrames = 2/' "${PPSSPP_INI}"
+      sed -i 's/^SkipGPUReadbackMode = .*/SkipGPUReadbackMode = 0/' "${PPSSPP_INI}"
+      sed -i 's/^SkipBufferEffects = .*/SkipBufferEffects = False/' "${PPSSPP_INI}"
+      sed -i 's/^DisableRangeCulling = .*/DisableRangeCulling = False/' "${PPSSPP_INI}"
+      ;;
+  esac
 fi
 
 CONTROLS_INI="${SDCARD}/.config/ppsspp/PSP/SYSTEM/controls.ini"
@@ -129,5 +195,5 @@ if [ "${rc}" -ne 0 ]; then
   echo "PPSSPP launch failed (exit ${rc})" > /tmp/portal_ppsspp_error
 fi
 
-# Restore balanced clocks in background so XMB appears immediately
-apply_cpu_cluster ondemand 672000 1416000 840000 1800000 &
+# Restore balanced clocks and GPU devfreq in background so XMB appears immediately
+( apply_cpu_cluster ondemand 672000 1416000 840000 1800000; restore_devfreq ) &

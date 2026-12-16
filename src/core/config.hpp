@@ -34,6 +34,12 @@ enum class PpssppBackend {
   OpenGLES = 1,
 };
 
+enum class PpssppPreset {
+  Quality = 0,
+  Balanced = 1,
+  MaxSpeed = 2,
+};
+
 enum class RgbMode {
   Off = 0,
   ThemeSync = 1,
@@ -74,6 +80,7 @@ struct PortalConfig {
 #else
   int ppsspp_resolution = 2;  // 1x, 2x, 3x
 #endif
+  PpssppPreset ppsspp_preset = PpssppPreset::Balanced;
 
   RgbMode rgb_mode = RgbMode::ThemeSync;
   RgbColorPreset rgb_color = RgbColorPreset::CyanBlue;
@@ -114,6 +121,7 @@ const char* language_native_name(Language lang);
 const char* to_string(CpuProfile profile);
 const char* to_string(FanMode mode);
 const char* to_string(PpssppBackend backend);
+const char* to_string(PpssppPreset preset);
 const char* to_string(RgbMode mode);
 const char* to_string(RgbColorPreset color);
 const char* to_string(FnAction action);
@@ -122,6 +130,7 @@ Language language_from_string(const std::string& s);
 CpuProfile cpu_profile_from_string(const std::string& s);
 FanMode fan_mode_from_string(const std::string& s);
 PpssppBackend ppsspp_backend_from_string(const std::string& s);
+PpssppPreset ppsspp_preset_from_string(const std::string& s);
 RgbMode rgb_mode_from_string(const std::string& s);
 RgbColorPreset rgb_color_from_string(const std::string& s);
 FnAction fn_action_from_string(const std::string& s);

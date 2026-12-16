@@ -2863,6 +2863,7 @@ std::vector<SettingRow> XmbApp::build_settings_rows(SettingsEntry page) {
                         config_dirty_ = true;
                       },
                       {}});
+      rows.push_back({t("cfw.preset"), to_string(cfg_.ppsspp_preset), cycle(cfg_.ppsspp_preset, 3), {}});
       rows.push_back({t("cfw.scraper"), on_off(cfg_.auto_scrape_boxart),
                       [this](int) {
                         cfg_.auto_scrape_boxart = !cfg_.auto_scrape_boxart;

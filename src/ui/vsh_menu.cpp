@@ -18,6 +18,7 @@ enum VshRow {
 #endif
   kRowBackend,
   kRowRes,
+  kRowPreset,
   kRowSwap,
   kRowColdboot,
   kRowUsb,
@@ -71,6 +72,11 @@ VshAction VshMenu::update(const InputState& input, PortalConfig& cfg, bool& conf
       cfg.ppsspp_resolution = cycle_int(cfg.ppsspp_resolution, 1, 3, lr);
       config_dirty = true;
       break;
+    case kRowPreset:
+      cfg.ppsspp_preset =
+          static_cast<PpssppPreset>(cycle_int(static_cast<int>(cfg.ppsspp_preset), 0, 2, lr));
+      config_dirty = true;
+      break;
     case kRowSwap:
       cfg.swap_xo = !cfg.swap_xo;
       config_dirty = true;
@@ -122,6 +128,7 @@ void VshMenu::render(Renderer& r, const PortalConfig& cfg) const {
 #endif
       {tr(cfg.language, "vsh.backend"), to_string(cfg.ppsspp_backend)},
       {tr(cfg.language, "vsh.res"), std::to_string(cfg.ppsspp_resolution) + "x PSP"},
+      {tr(cfg.language, "vsh.preset"), to_string(cfg.ppsspp_preset)},
       {tr(cfg.language, "vsh.swap"), swap_val},
       {tr(cfg.language, "vsh.coldboot"),
        cfg.skip_coldboot ? tr(cfg.language, "vsh.enabled") : tr(cfg.language, "vsh.disabled")},
