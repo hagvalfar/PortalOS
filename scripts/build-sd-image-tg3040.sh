@@ -43,7 +43,13 @@ mkdir -p "${SD_STAGE}"
 TMP_BASE="/tmp/portalos-tg3040-base"
 rm -rf "${TMP_BASE}"
 mkdir -p "${TMP_BASE}"
-unzip -q "${STOCK_BASE}" -d "${TMP_BASE}"
+if command -v 7z >/dev/null 2>&1; then
+  7z x -y -o"${TMP_BASE}" "${STOCK_BASE}" >/dev/null
+elif command -v bsdtar >/dev/null 2>&1; then
+  bsdtar -xf "${STOCK_BASE}" -C "${TMP_BASE}"
+else
+  unzip -q "${STOCK_BASE}" -d "${TMP_BASE}"
+fi
 shopt -s dotglob nullglob
 SUBS=("${TMP_BASE}"/*)
 if [[ ${#SUBS[@]} -eq 1 && -d "${SUBS[0]}" ]]; then
