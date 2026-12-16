@@ -15,6 +15,10 @@ Designed to turn Trimui handhelds into sleek, dedicated retro, PSP & DAP media c
 
 🌐 **[Website](https://hagvalfar.github.io/PortalOS/)** · 📖 **[Full Documentation & Guides in the PortalOS Wiki](https://github.com/hagvalfar/PortalOS/wiki)** · 📦 **[Download Latest Release (`v0.51.0`)](https://github.com/hagvalfar/PortalOS/releases)** · 📝 **[Patch Notes](docs/PATCHNOTES.md)**
 
+<p align="center">
+  <a href="https://ko-fi.com/A3T32CK6UE"><img src="https://ko-fi.com/img/githubbutton_sm.svg" alt="Support me on Ko-fi"></a>
+</p>
+
 ---
 
 ## Screenshots
