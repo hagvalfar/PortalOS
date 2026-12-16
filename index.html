@@ -4,9 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>PortalOS · PSP-style XMB for Trimui Smart Pro &amp; Smart Pro S</title>
-<meta name="description" content="PortalOS turns the Trimui Smart Pro (TG5040) and Trimui Smart Pro S (TG5050) into a dedicated PSP-style handheld: an XMB home screen in 8 languages, PPSSPP 1.19.3 and 2.0 editions, themes, music, photos, USB file transfer and Wi-Fi updates.">
+<meta name="description" content="PortalOS turns the Trimui Smart Pro S (TG5050), Trimui Smart Pro (TG5040), and Trimui Brick (TG3040) into dedicated PSP, retro & DAP handhelds: XMB in 8 languages, DAP Music Player, RPG Maker ecosystem (mkxp-z, EasyRPG & Catalog), PortalOS Sync, themes, MTP and Wi-Fi updates.">
 <meta property="og:title" content="PortalOS">
-<meta property="og:description" content="A PSP-style XMB home screen for the Trimui Smart Pro (TG5040) and Trimui Smart Pro S (TG5050).">
+<meta property="og:description" content="A PSP-style XMB home screen for the Trimui Smart Pro S (TG5050), Trimui Smart Pro (TG5040), and Trimui Brick (TG3040).">
 <meta property="og:image" content="img/screenshots/game.png">
 <link rel="icon" href="img/emblem.svg" type="image/svg+xml">
 <style>
@@ -190,7 +190,7 @@ footer nav { display: flex; gap: 22px; }
     </svg>
   </div>
   <div class="wrap">
-    <span class="eyebrow"><b>v0.50.1</b> Open source · Trimui Smart Pro (TG5040) &amp; Smart Pro S (TG5050)</span>
+    <span class="eyebrow"><b>v0.51.0</b> Open source · Trimui Smart Pro S (TG5050), Smart Pro (TG5040) &amp; Brick (TG3040)</span>
     <h1>The <span class="glow">PSP-style home screen</span> your Trimui Smart Pro deserves.</h1>
     <p class="lead">PortalOS replaces the stock menu with a fast XrossMediaBar: games, music, photos, video and settings in one familiar row, with PPSSPP built in and nothing in the way.</p>
     <div class="cta">
@@ -301,7 +301,8 @@ footer nav { display: flex; gap: 22px; }
       <div><h3>Uses the whole card</h3><p>The SD card is expanded to its full size after the first-time setup.</p></div>
       <div><h3>Input tester and remapper</h3><p>Check every button and stick, and remap them if you like. Both live in My Apps.</p></div>
       <div><h3>8 languages built in</h3><p>English, Deutsch, Español, Français, Italiano, Português, Polski and 日本語 — file-based and synced to PPSSPP.</p></div>
-      <div><h3>Native RPG Maker XP / VX / VX Ace <span class="new">New</span></h3><p>Install <b>mkxp-z</b> from the App Store to run RGSS 1/2/3 games natively with OpenGL ES 2.0, RTP support and direct Game-tab entries — <a href="https://github.com/hagvalfar/PortalOS/wiki/MKXP-Z">setup guide</a>.</p></div>
+      <div><h3>Native RPG Maker &amp; Game Catalog <span class="new">New</span></h3><p>Install <b>mkxp-z</b> (XP/VX/Ace), <b>EasyRPG</b> (2000/2003) and the <b>RPG Maker Game Catalog</b> (65 curated games) from the App Store — <a href="https://github.com/hagvalfar/PortalOS/wiki/RPG-Maker-Catalog">catalog</a> · <a href="https://github.com/hagvalfar/PortalOS/wiki/MKXP-Z">mkxp-z</a> · <a href="https://github.com/hagvalfar/PortalOS/wiki/EasyRPG">EasyRPG</a>.</p></div>
+      <div><h3>DAP Music Player &amp; Pocket Hold <span class="new">New</span></h3><p>Native MP3/FLAC/M4A streaming with 5 real-time visualizers, 5-preset software EQ, seek ±10s, repeat/shuffle and screen-off pocket hold — <a href="https://github.com/hagvalfar/PortalOS/wiki/DAP-Music-Player">DAP guide</a>.</p></div>
       <div><h3>Stock system stays</h3><p>PortalOS lives on the SD card. Take it out and the device boots its original software.</p></div>
     </div>
   </div>
@@ -312,7 +313,7 @@ footer nav { display: flex; gap: 22px; }
     <div class="kicker">Install</div>
     <h2>Three steps to the XMB.</h2>
     <div class="steps">
-      <div class="step"><h3>Download</h3><p>Pick your device from the releases: <code>TG5040</code> (Smart Pro, PPSSPP 2.0 PowerVR) or <code>TG5050</code> (Smart Pro S, PPSSPP 1.19.3 / 2.0).</p></div>
+      <div class="step"><h3>Download</h3><p>Pick your device from the releases: <code>TG5050</code> (Smart Pro S), <code>TG5040</code> (Smart Pro, PPSSPP 2.0 PowerVR), or <code>TG3040</code> (Trimui Brick 4:3 Retro Edition).</p></div>
       <div class="step"><h3>Flash the SD card</h3><p>Write the <code>.img.xz</code> file to a microSD card with balenaEtcher or Raspberry Pi Imager. No unpacking needed.</p></div>
       <div class="step"><h3>Boot and set up</h3><p>Insert the card and switch on. The setup wizard asks for language, Wi-Fi, time and theme, then expands the card.</p></div>
     </div>
@@ -321,7 +322,7 @@ footer nav { display: flex; gap: 22px; }
       <a class="btn" href="https://github.com/hagvalfar/PortalOS/wiki/Installation-and-Flashing">Installation guide</a>
       <a class="btn" href="https://github.com/hagvalfar/PortalOS/blob/main/docs/PATCHNOTES.md">Patch notes</a>
     </div>
-    <p class="note">Already on PortalOS v0.43.2 or later? Use <b>Settings → System Update</b> instead (on v0.42–v0.43, extract the matching <code>PortalOS-TG5050-OTA.tar.gz</code> or <code>PortalOS-TG5040-OTA.tar.gz</code> to the SD card root once). No games, BIOS files or cover art are included.</p>
+    <p class="note">Already on PortalOS v0.43.2 or later? Use <b>Settings → System Update</b> instead (or extract the matching <code>PortalOS-TG5050-OTA.tar.gz</code>, <code>PortalOS-TG5040-OTA.tar.gz</code>, or <code>PortalOS-TG3040-OTA.tar.gz</code>). No games, BIOS files or cover art are included.</p>
   </div>
 </section>
 </main>
