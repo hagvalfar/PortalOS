@@ -288,6 +288,33 @@
     },
     {
       "schema": 1,
+      "id": "mkxp-z",
+      "version": "2.4.2",
+      "type": "app",
+      "name": {
+        "en": "mkxp-z (RPG Maker XP/VX)",
+        "de": "mkxp-z (RPG Maker XP/VX)"
+      },
+      "description": {
+        "en": "Native high-performance RPG Maker XP, VX and VX Ace player (RGSS 1/2/3) with OpenGL ES 2.0 and gamepad support. Put games in /Roms/RPGMaker/<Game>/ and optional RTP in /Bios/RPGMaker/RTP.",
+        "de": "Nativer High-Performance-Player für RPG Maker XP, VX und VX Ace (RGSS 1/2/3) mit OpenGL ES 2.0 und Gamepad-Steuerung. Spiele nach /Roms/RPGMaker/<Spiel>/ kopieren, optionales RTP nach /Bios/RPGMaker/RTP."
+      },
+      "author": "mkxp-z / PortalOS",
+      "category": "Emulation",
+      "homepage": "https://github.com/mkxp-z/mkxp-z",
+      "license": "GPL-2.0-or-later",
+      "app": {
+        "launch": "launch.sh"
+      },
+      "download": {
+        "url": "https://github.com/hagvalfar/PortalOS-Apps/releases/download/mkxp-z-v2.4.2/mkxp-z-2.4.2.zip",
+        "sha256": "a6e228d5cf78d6c7bc4c58f02baf165df5f1c0c24974db9ef4e7d4ffb16dc610",
+        "size": 9742310
+      },
+      "icon_url": "https://github.com/hagvalfar/PortalOS-Apps/releases/download/mkxp-z-v2.4.2/icon-mkxp-z.png"
+    },
+    {
+      "schema": 1,
       "id": "moonlight",
       "version": "1.0.0",
       "type": "app",
