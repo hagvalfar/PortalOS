@@ -475,7 +475,7 @@
     {
       "schema": 1,
       "id": "rpgmaker-store",
-      "version": "1.1.0",
+      "version": "1.2.0",
       "type": "app",
       "name": {
         "en": "RPG Maker Game Catalog",
@@ -493,11 +493,11 @@
         "launch": "launch.sh"
       },
       "download": {
-        "url": "https://github.com/hagvalfar/PortalOS-Apps/releases/download/rpgmaker-store-v1.1.0/rpgmaker-store-1.1.0.zip",
-        "sha256": "7b08a6b5c92c810b712382df4449495c63748475c9082b327cfd456260c27a2f",
-        "size": 109150
+        "url": "https://github.com/hagvalfar/PortalOS-Apps/releases/download/rpgmaker-store-v1.2.0/rpgmaker-store-1.2.0.zip",
+        "sha256": "d16fe4b466b8db05959e4d60fe0af6acc36250478b028c8b25f870a083290912",
+        "size": 109452
       },
-      "icon_url": "https://github.com/hagvalfar/PortalOS-Apps/releases/download/rpgmaker-store-v1.1.0/icon-rpgmaker-store.png"
+      "icon_url": "https://github.com/hagvalfar/PortalOS-Apps/releases/download/rpgmaker-store-v1.2.0/icon-rpgmaker-store.png"
     },
     {
       "schema": 1,
