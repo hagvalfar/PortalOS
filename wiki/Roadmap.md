@@ -104,6 +104,7 @@ These devices run a different base system (mostly ROCKNIX or another Linux), not
 ---
 
 ## Want to contribute?
+- See community-requested apps in **[User wanted apps](User-wanted-apps)** (DraStic, Jukahub, Oldbits Hub, Keelson Store).
 - Report bugs or suggest features in **[GitHub Issues](https://github.com/hagvalfar/PortalOS/issues)**.
 - Submit translations, `.ptheme` packs or App Store entries.
 - `TG5040` and `TG3040` (Brick) owners: testing help and feedback are especially welcome!

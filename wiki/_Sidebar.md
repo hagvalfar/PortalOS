@@ -13,6 +13,7 @@
 - **[EasyRPG (RM 2000/2003)](EasyRPG)**
 - **[Building from Source](Building-from-Source)**
 - **[Roadmap](Roadmap)**
+- **[User wanted apps](User-wanted-apps)**
 - **[Credits & Sources](Credits-and-Sources)**
 
 ---
