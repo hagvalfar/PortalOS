@@ -197,6 +197,9 @@ int main(int argc, char* argv[]) {
       if (first_frame) {
         first_frame = false;
         portal::boot_mark(cfg.data_root, "first frame");
+        // runportal.sh waits for this before it brings up Wi-Fi, so the
+        // driver modules do not compete with the GPU driver's start.
+        if (FILE* ff = std::fopen("/tmp/portal_first_frame", "w")) std::fclose(ff);
       }
     }
 

@@ -571,9 +571,19 @@ start_autostart_services() {
 }
 
 # Bringing up Wi-Fi (driver modules, wpa_supplicant -B) takes several
-# seconds; nothing before the XMB needs it, so it runs alongside. udhcpc and
-# the clock sync wait for the network by themselves.
-( setup_wifi; boot_mark "wifi started" ) &
+# seconds and nothing needs it before PortalRetro is on screen; loading its
+# driver modules while the GPU driver starts slowed SDL's start from 1.5 to
+# 5-10 s. So it waits for the first frame (/tmp/portal_first_frame, at most
+# 20 s), then also writes the boot log out. udhcpc and the clock sync wait
+# for the network by themselves.
+rm -f /tmp/portal_first_frame
+( i=0
+  while [ ! -f /tmp/portal_first_frame ] && [ "${i}" -lt 40 ]; do
+    sleep 0.5 2>/dev/null || usleep 500000 2>/dev/null || sleep 1
+    i=$((i + 1))
+  done
+  setup_wifi; boot_mark "wifi started"
+  sync ) &
 cd /tmp  # setup_wifi used to leave the script here
 setup_time
 boot_mark "time set"
