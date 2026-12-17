@@ -150,8 +150,8 @@ setup_audio() {
     amixer -q sset 'LINEOUT' unmute >/dev/null 2>&1 || true
     amixer -q sset 'SPK' unmute >/dev/null 2>&1 || true
   fi
-  # The speaker amplifier is switched on only after the first frame (see
-  # the Wi-Fi job below): switched on while no sound runs, it pops.
+  # The speaker amplifier is switched by portal-powerd (headphone jack),
+  # and kept off while portal-xmb starts (speaker_hold_until_first_frame).
   return 0
 }
 
@@ -209,6 +209,9 @@ start_system_daemons() {
   fi
 }
 
+# Speaker off until portal-xmb has opened the audio device (see
+# speaker_hold_until_first_frame); portal-powerd reads this when it starts.
+touch /tmp/portal_speaker_hold
 start_system_daemons
 boot_mark "daemons started"
 
@@ -620,6 +623,22 @@ start_autostart_services() {
 # 5-10 s. So it waits for the first frame (/tmp/portal_first_frame, at most
 # 20 s), then also writes the boot log out. udhcpc and the clock sync wait
 # for the network by themselves.
+# portal-xmb powers up the audio codec when it opens the audio device; with
+# the speaker amplifier on, that pops. portal-powerd keeps the amplifier off
+# while ${SPEAKER_HOLD} exists: from before portal-xmb starts until 0.3 s
+# after its first frame (at most 10 s), when the codec already plays silence.
+SPEAKER_HOLD=/tmp/portal_speaker_hold
+speaker_hold_until_first_frame() {
+  rm -f /tmp/portal_first_frame
+  touch "${SPEAKER_HOLD}"
+  ( i=0
+    while [ ! -f /tmp/portal_first_frame ] && [ "${i}" -lt 40 ]; do
+      sleep 0.25 2>/dev/null || sleep 1
+      i=$((i + 1))
+    done
+    sleep 0.3 2>/dev/null
+    rm -f "${SPEAKER_HOLD}" ) </dev/null >/dev/null 2>&1 &
+}
 rm -f /tmp/portal_first_frame
 start_log_copy
 ( i=0
@@ -627,7 +646,6 @@ start_log_copy
     sleep 0.5 2>/dev/null || usleep 500000 2>/dev/null || sleep 1
     i=$((i + 1))
   done
-  [ -w /sys/class/speaker/mute ] && echo 0 > /sys/class/speaker/mute 2>/dev/null
   setup_wifi; boot_mark "wifi started" ) &
 cd /tmp  # setup_wifi used to leave the script here
 setup_time
@@ -656,7 +674,9 @@ if [ -z "${PORTAL_OTA_RESTART:-}" ] && [ -f "${PORTAL_DIR}/portal.conf" ]; then
 fi
 
 while true; do
+  speaker_hold_until_first_frame
   "${BIN}" --data-root "${SDCARD}" --assets "${ASSETS}" --fullscreen ${EXTRA_ARGS}
+  rm -f "${SPEAKER_HOLD}"
   rc=$?
   echo "[PortalOS] portal-xmb exited with code ${rc}"
 

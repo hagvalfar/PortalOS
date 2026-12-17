@@ -106,6 +106,10 @@ constexpr long kVolumeRepeatMs = 90;
 const char* const kVolumeStore = "/mnt/UDISK/portal_volume";
 const char* const kVolumeNotify = "/tmp/portal_volume";
 const char* const kSpeakerMute = "/sys/class/speaker/mute";
+// While this file exists the speaker amplifier stays off: runportal.sh
+// creates it while portal-xmb starts, whose opening of the audio device
+// (codec power-up) popped in the speaker.
+const char* const kSpeakerHold = "/tmp/portal_speaker_hold";
 
 // ---- Brightness ----------------------------------------------------------
 // Level 1..10 (10%..100%), controlled via START + Vol+/Vol- anywhere (XMB or in-game).
@@ -700,7 +704,9 @@ int main(int argc, char** argv) {
   apply_volume(volume);
   int brightness = load_brightness();
   apply_brightness(brightness);
-  set_speaker_muted(headphones_inserted(fds));
+  bool speaker_held = access(kSpeakerHold, F_OK) == 0;
+  bool headphones = headphones_inserted(fds);
+  set_speaker_muted(speaker_held || headphones);
   long volume_changed_at = 0;
   long brightness_changed_at = 0;
   bool start_held = false;
@@ -743,6 +749,12 @@ int main(int argc, char** argv) {
 #endif
     const int ret = poll(pfds.data(), pfds.size(), timeout_ms);
     if (ret < 0) continue;
+
+    const bool hold_now = access(kSpeakerHold, F_OK) == 0;
+    if (hold_now != speaker_held) {
+      speaker_held = hold_now;
+      set_speaker_muted(speaker_held || headphones);
+    }
 
     // Handle external volume commands (e.g. FN Mute toggle from portal-xmb).
     if (access("/tmp/portal_volume_cmd", F_OK) == 0) {
@@ -848,7 +860,8 @@ int main(int argc, char** argv) {
       while (read(pfds[i].fd, &ev, sizeof(ev)) == static_cast<ssize_t>(sizeof(ev))) {
         if (ev.type == EV_SW && ev.code == SW_HEADPHONE_INSERT) {
           // Headphones in: speaker amplifier off, like the stock firmware.
-          set_speaker_muted(ev.value != 0);
+          headphones = ev.value != 0;
+          set_speaker_muted(speaker_held || headphones);
           continue;
         }
         if (ev.type == EV_KEY && ev.code == BTN_START) {
