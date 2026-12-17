@@ -578,7 +578,7 @@ void XmbApp::reload_libraries() {
     library_games_ready_.store(true);
     const auto media_start = clock::now();
     library_result_ = scan_library(root);
-    char msg[200];
+    char msg[320];
     std::snprintf(msg, sizeof(msg),
                   "library scanned: %zu games in %lld ms, %zu songs in %lld ms, %zu photos, %zu videos (media + apps %lld ms) "
                   "(total %lld ms)",
