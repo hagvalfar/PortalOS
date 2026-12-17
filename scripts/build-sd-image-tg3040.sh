@@ -62,11 +62,46 @@ rm -rf "${TMP_BASE}"
 
 rm -rf "${SD_STAGE}/Apps/user_guide" "${SD_STAGE}/Apps/BootRetroArch" "${SD_STAGE}/Emus/PPSSPP"
 
-# 2. Pre-install PortMaster into /Apps/PortMaster
-echo "[PortalOS TG3040] Pre-installing PortMaster..."
+# 2. Pre-install PortMaster (/Apps/PortMaster) AND register PortMaster + RetroArch in /PortalOS/apps/
+echo "[PortalOS TG3040] Pre-installing PortMaster & RetroArch apps..."
 unzip -o -q "${PORTMASTER_ZIP}" -d "${SD_STAGE}"
-mkdir -p "${SD_STAGE}/Data/ports" "${SD_STAGE}/Data/home" "${SD_STAGE}/Roms/PORTS" "${SD_STAGE}/System/etc" "${SD_STAGE}/System/resources"
+mkdir -p "${SD_STAGE}/Data/ports" "${SD_STAGE}/Data/home" "${SD_STAGE}/Roms/PORTS" \
+         "${SD_STAGE}/System/etc" "${SD_STAGE}/System/resources" "${SD_STAGE}/PortalOS/apps"
 : > "${SD_STAGE}/Apps/PortMaster/.portalos-managed"
+
+PRE_CACHE="${ROOT_DIR}/vendor/preinstalled-apps"
+mkdir -p "${PRE_CACHE}"
+python3 - "${ROOT_DIR}/assets/app_store/catalog.json" "${PRE_CACHE}" "${SD_STAGE}/PortalOS/apps" <<'PY'
+import json, pathlib, shutil, subprocess, sys, zipfile
+cat_path, cache_dir, apps_dir = map(pathlib.Path, sys.argv[1:4])
+catalog = json.loads(cat_path.read_text())
+for app_id in ("portmaster", "retroarch"):
+    entry = next((a for a in catalog["apps"] if a["id"] == app_id), None)
+    if not entry:
+        continue
+    url = entry["download"]["url"]
+    zpath = cache_dir / f"{app_id}-{entry['version']}.zip"
+    if not zpath.exists():
+        print(f"[PortalOS TG3040] Downloading pre-installed app: {app_id} {entry['version']}...")
+        subprocess.run(["curl", "-fsSL", "-o", str(zpath) + ".part", url], check=True)
+        pathlib.Path(str(zpath) + ".part").rename(zpath)
+    dst = apps_dir / app_id
+    if dst.exists():
+        shutil.rmtree(dst)
+    tmp = cache_dir / f".extract-{app_id}"
+    if tmp.exists():
+        shutil.rmtree(tmp)
+    tmp.mkdir(parents=True)
+    with zipfile.ZipFile(zpath) as zf:
+        zf.extractall(tmp)
+    # Flatten single top-level directory if zip wrapped in <app_id>/
+    items = list(tmp.iterdir())
+    src = items[0] if (len(items) == 1 and items[0].is_dir() and (items[0] / "app.json").exists()) else tmp
+    shutil.copytree(src, dst)
+    shutil.rmtree(tmp)
+    print(f"[PortalOS TG3040] Pre-installed /PortalOS/apps/{app_id}/ (v{entry['version']})")
+PY
+chmod +x "${SD_STAGE}/PortalOS/apps/"*/*.sh "${SD_STAGE}/PortalOS/apps/"*/bin/* 2>/dev/null || true
 
 # 3. Install PortalOS TG3040 binaries, assets, boot hooks, and classic retro directories
 mkdir -p "${SD_STAGE}/PortalOS/bin" \
