@@ -257,11 +257,13 @@ void boot_mark(const std::string& data_root, const std::string& step) {
     if (std::fscanf(u, "%31s", uptime) != 1) std::snprintf(uptime, sizeof(uptime), "?");
     std::fclose(u);
   }
-  const std::string path = data_root + "/PortalOS/logs/boot.log";
+  // runportal.sh points this to RAM (/tmp) on the Brick, whose firmware
+  // mounts the card with "sync": each line on the card cost up to 200 ms.
+  const char* env_path = std::getenv("PORTAL_BOOT_LOG");
+  const std::string path =
+      (env_path && *env_path) ? std::string(env_path) : data_root + "/PortalOS/logs/boot.log";
   if (FILE* f = std::fopen(path.c_str(), "a")) {
     std::fprintf(f, "%s xmb: %s\n", uptime, step.c_str());
-    // No fsync: on FAT it waits for everything the boot wrote so far
-    // (seconds on a slow card); the kernel writes the line out by itself.
     std::fclose(f);
   }
 }

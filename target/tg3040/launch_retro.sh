@@ -8,11 +8,18 @@ HIGH_PERF="${3:-0}"
 
 SD="${PORTAL_SDCARD:-/mnt/SDCARD}"
 RA_DIR="${SD}/RetroArch"
-LOG="${SD}/PortalOS/logs/retro.log"
-mkdir -p "$(dirname "${LOG}")"
+# RetroArch (-v) writes hundreds of lines at start; the firmware mounts the
+# card with "sync" (each line waits for the card), so they go to RAM and
+# the last 64 KB are appended to the card's log after the game.
+SD_LOG="${SD}/PortalOS/logs/retro.log"
+LOG="/tmp/portal_retro.log"
+mkdir -p "$(dirname "${SD_LOG}")"
+: >"${LOG}"
+save_log() { tail -c 65536 "${LOG}" >>"${SD_LOG}" 2>/dev/null; rm -f "${LOG}"; }
 
 if [ -z "${CORE_NAME}" ] || [ -z "${ROM_PATH}" ] || [ ! -f "${ROM_PATH}" ]; then
   echo "[launch_retro] Missing core or ROM: core='${CORE_NAME}' rom='${ROM_PATH}'" >>"${LOG}"
+  save_log
   exit 1
 fi
 
@@ -20,6 +27,7 @@ RA_BIN="${RA_DIR}/ra64.trimui"
 [ -x "${RA_BIN}" ] || RA_BIN="${RA_DIR}/retroarch"
 if [ ! -x "${RA_BIN}" ]; then
   echo "[launch_retro] RetroArch binary not found in ${RA_DIR}" >>"${LOG}"
+  save_log
   exit 1
 fi
 
@@ -36,6 +44,7 @@ done
 
 if [ -z "${CORE_PATH}" ]; then
   echo "[launch_retro] Core not found: ${CORE_NAME}" >>"${LOG}"
+  save_log
   exit 1
 fi
 
@@ -109,4 +118,5 @@ rm -f /tmp/stay_awake
 set_cpu ondemand cpuinfo_max_freq cpuinfo_min_freq
 
 echo "[launch_retro] Exited with rc=${rc}" >>"${LOG}"
+save_log
 exit "${rc}"

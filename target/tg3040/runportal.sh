@@ -57,32 +57,68 @@ setup_zram() {
 setup_zram
 rm -f "${LAUNCH_FLAG}" "${POWER_FLAG}"
 
-# Keep the log small: start over when it passes 1 MB.
+# Logs go to RAM first. The stock firmware mounts the SD card with "sync":
+# every write() waits until the data and the FAT are on the card (50-200 ms
+# per log line), which made the boot 8-15 s slower. A background job
+# (start_log_copy) appends the new lines to the files on the card every two
+# seconds once PortalRetro is on screen; flush_logs writes the rest before
+# a reboot or power-off.
+RUN_LOG=/tmp/portal_run.log
+TMP_BOOT_LOG=/tmp/portal_boot.log
+BOOT_LOG="${PORTAL_DIR}/logs/boot.log"
+export PORTAL_BOOT_LOG="${TMP_BOOT_LOG}"  # portal-xmb's own boot steps
+mkdir -p "${PORTAL_DIR}/logs"
+# Keep the logs small: start over when they pass 1 MB / 64 KB.
 if [ -f "${PORTAL_DIR}/portal.log" ] && [ "$(wc -c < "${PORTAL_DIR}/portal.log")" -gt 1048576 ]; then
   mv -f "${PORTAL_DIR}/portal.log" "${PORTAL_DIR}/portal.log.old"
 fi
-exec >> "${PORTAL_DIR}/portal.log" 2>&1
-echo "[PortalOS] Starting portal-xmb at $(date 2>/dev/null || echo boot)"
-
-# Boot timeline: seconds since power-on per step, in PortalOS/logs/boot.log
-# (portal-xmb adds its own steps). A boot that hangs ends at the step that
-# did not finish. Not synced: on FAT a sync (or fsync) during the boot
-# waits for everything written so far and cost several seconds; the kernel
-# writes the lines out by itself within half a minute.
-BOOT_LOG="${PORTAL_DIR}/logs/boot.log"
-mkdir -p "${PORTAL_DIR}/logs"
 if [ -f "${BOOT_LOG}" ] && [ "$(wc -c < "${BOOT_LOG}")" -gt 65536 ]; then
   mv -f "${BOOT_LOG}" "${BOOT_LOG}.old"
 fi
-boot_mark() {
-  echo "$(cut -d' ' -f1 /proc/uptime) runportal: $*" >> "${BOOT_LOG}"
+exec >> "${RUN_LOG}" 2>&1
+echo "[PortalOS] Starting portal-xmb at $(date 2>/dev/null || echo boot)"
+
+# copy_new <file in /tmp> <file on the card>: appends what is new since the
+# last call (offset in /tmp/.logoff_<name>).
+copy_new() {
+  off_file="/tmp/.logoff_${1##*/}"
+  off="$(cat "${off_file}" 2>/dev/null || echo 0)"
+  size="$(wc -c < "$1" 2>/dev/null || echo 0)"
+  [ "${size}" -gt "${off}" ] || return 0
+  tail -c +$((off + 1)) "$1" 2>/dev/null | head -c $((size - off)) >> "$2" && echo "${size}" > "${off_file}"
+  # RAM is limited: start the RAM copy over once it is written out.
+  if [ "${size}" -gt 524288 ]; then : > "$1"; echo 0 > "${off_file}"; fi
 }
-echo "=== boot $(date '+%Y-%m-%d %H:%M:%S' 2>/dev/null)" >> "${BOOT_LOG}"
-CPU0=/sys/devices/system/cpu/cpu0/cpufreq
-boot_mark "start (gov $(cat ${CPU0}/scaling_governor 2>/dev/null), $(cat ${CPU0}/scaling_cur_freq 2>/dev/null) kHz)"
-# A card that was not cleanly unmounted (e.g. after USB/MTP) can slow the
-# boot: note the kernel's FAT messages.
-dmesg 2>/dev/null | grep -iE 'FAT-fs|fsck' | tail -n 3 | sed 's/^/  dmesg: /' >> "${BOOT_LOG}"
+flush_logs() {
+  copy_new "${RUN_LOG}" "${PORTAL_DIR}/portal.log"
+  copy_new "${TMP_BOOT_LOG}" "${BOOT_LOG}"
+}
+LOG_COPY_PID=""
+# Waits for PortalRetro's first frame (at most 20 s) on the first start.
+start_log_copy() {
+  ( close_inherited_fds
+    i=0
+    while [ ! -f /tmp/portal_first_frame ] && [ "${i}" -lt 40 ]; do
+      sleep 0.5 2>/dev/null || sleep 1
+      i=$((i + 1))
+    done
+    while true; do flush_logs; sleep 2; done ) </dev/null &
+  LOG_COPY_PID=$!
+}
+stop_log_copy() {
+  [ -n "${LOG_COPY_PID}" ] && kill "${LOG_COPY_PID}" 2>/dev/null
+  LOG_COPY_PID=""
+  flush_logs
+}
+
+# Boot timeline: seconds since power-on per step, in PortalOS/logs/boot.log
+# (portal-xmb adds its own steps). A boot that hangs ends at the step that
+# did not finish.
+boot_mark() {
+  echo "$(cut -d' ' -f1 /proc/uptime) runportal: $*" >> "${TMP_BOOT_LOG}"
+}
+echo "=== boot $(date '+%Y-%m-%d %H:%M:%S' 2>/dev/null)" >> "${TMP_BOOT_LOG}"
+boot_mark "start ($(grep ' /mnt/SDCARD ' /proc/mounts | cut -d' ' -f4 | cut -c1-40))"
 
 # Full clock while booting; back to ondemand once PortalRetro runs (not
 # while a game or app runs: portal-xmb is then unloaded and the launch
@@ -585,14 +621,14 @@ start_autostart_services() {
 # 20 s), then also writes the boot log out. udhcpc and the clock sync wait
 # for the network by themselves.
 rm -f /tmp/portal_first_frame
+start_log_copy
 ( i=0
   while [ ! -f /tmp/portal_first_frame ] && [ "${i}" -lt 40 ]; do
     sleep 0.5 2>/dev/null || usleep 500000 2>/dev/null || sleep 1
     i=$((i + 1))
   done
   [ -w /sys/class/speaker/mute ] && echo 0 > /sys/class/speaker/mute 2>/dev/null
-  setup_wifi; boot_mark "wifi started"
-  sync ) &
+  setup_wifi; boot_mark "wifi started" ) &
 cd /tmp  # setup_wifi used to leave the script here
 setup_time
 boot_mark "time set"
@@ -600,27 +636,7 @@ probe_boot_partition || true
 apply_pending_ota || true
 # After an OTA restart the services from the first pass are still running.
 [ -z "${PORTAL_OTA_RESTART:-}" ] && { start_autostart_services || true; }
-rm -f "${PORTAL_DIR}/logs/diag/xmb_wait.txt"
 boot_mark "starting portal-xmb"
-# Diagnosis (PortalOS/logs/diag): the stock boot scripts, processes, kernel
-# log and where portal-xmb waits in the kernel while SDL starts.
-DIAG="${PORTAL_DIR}/logs/diag"
-( mkdir -p "${DIAG}"
-  cp /usr/trimui/bin/runtrimui.sh "${DIAG}/runtrimui.sh.txt" 2>/dev/null
-  ls -la /etc/init.d /etc/rc.d /usr/trimui/bin > "${DIAG}/initd.txt" 2>&1
-  for n in 1 2 3 4; do
-    sleep 1
-    pid="$(pidof portal-xmb | awk '{print $1}')"
-    {
-      echo "== $(cut -d' ' -f1 /proc/uptime) portal-xmb ${pid}"
-      [ -n "${pid}" ] && { echo "state: $(grep State /proc/${pid}/status)"; echo "wchan: $(cat /proc/${pid}/wchan 2>/dev/null)"; cat /proc/${pid}/stack 2>/dev/null
-        for t in /proc/${pid}/task/*; do echo "  task ${t##*/} $(cat ${t}/comm 2>/dev/null) $(grep State ${t}/status) wchan=$(cat ${t}/wchan 2>/dev/null)"; done; }
-      [ "${n}" = 1 ] && { echo "-- ps"; ps -w 2>/dev/null || ps; }
-    } >> "${DIAG}/xmb_wait.txt" 2>&1
-  done
-  dmesg > "${DIAG}/dmesg.txt" 2>&1
-  lsmod > "${DIAG}/lsmod.txt" 2>&1
-  cat /proc/cmdline > "${DIAG}/cmdline.txt" 2>&1 ) </dev/null >/dev/null 2>&1 &
 
 EXTRA_ARGS=""
 # TG3040 optional Boot-UI switch: if boot_ui=jukahub is set in portal.conf and
@@ -661,9 +677,11 @@ while true; do
           # PSP: only with the PPSSPP app from the Store (the Brick image
           # has no PPSSPP of its own).
           if [ -f "${PORTAL_DIR}/apps/ppsspp-powervr/launch.sh" ]; then
-            echo "=== $(date '+%Y-%m-%d %H:%M:%S') ${GAME_PATH}" >> "${PORTAL_DIR}/logs/ppsspp.log"
+            # Logged to RAM first (the card is mounted "sync"), then appended.
+            echo "=== $(date '+%Y-%m-%d %H:%M:%S') ${GAME_PATH}" > /tmp/portal_ppsspp.log
             PORTAL_SDCARD="${SDCARD}" sh "${PORTAL_DIR}/apps/ppsspp-powervr/launch.sh" "${GAME_PATH}" \
-              </dev/null >> "${PORTAL_DIR}/logs/ppsspp.log" 2>&1
+              </dev/null >> /tmp/portal_ppsspp.log 2>&1
+            tail -c 65536 /tmp/portal_ppsspp.log >> "${PORTAL_DIR}/logs/ppsspp.log"
           else
             printf '%s\n' "PPSSPP is not installed." "Install it in the App Store." > /tmp/portal_app_message
           fi
@@ -749,6 +767,7 @@ while true; do
       UI_PID=$!
       sleep 1
 
+      stop_log_copy  # nothing may hold the card during the resize
       if [ -f /tmp/portal_expand_sdcard.sh ]; then
         PORTAL_EXPAND_IN_TMP=1 sh /tmp/portal_expand_sdcard.sh || true
       fi
@@ -767,7 +786,7 @@ while true; do
         sync
         reboot -f
       fi
-      exec >> "${PORTAL_DIR}/portal.log" 2>&1
+      start_log_copy
       EXTRA_ARGS="--skip-coldboot"
       continue
     fi
@@ -781,6 +800,7 @@ while true; do
         ;;
     esac
     stop_running_services
+    stop_log_copy
     exec >/dev/null 2>&1
     cd /tmp
     if [ -f /tmp/portal_mtp_active ] && [ -f "${PORTAL_DIR}/usb_mtp.sh" ]; then
