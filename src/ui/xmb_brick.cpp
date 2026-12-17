@@ -1,4 +1,5 @@
-// PortalRetro: the home screen of the TrimUI Brick (TG3040), which has no XMB.
+// PortalRetro: the home screen of the TrimUI Brick (TG3040), which has no XMB,
+// and an optional second interface on the Smart Pro (TG5040/TG5050).
 // A light, tabbed launcher in the spirit of JukaHub, styled after retro
 // consoles, with 15 themes (src/ui/brick_theme.cpp).
 //
@@ -9,7 +10,9 @@
 //
 // Everything it shows comes from what portal-xmb already loads (games_,
 // game_stats_, installed_apps_): no extra scan, no network, no background
-// work. It draws in the panel's native 1024x768.
+// work. It draws 768 units high and as wide as the panel's aspect needs:
+// 1024x768 on the Brick, about 1365x768 on the 16:9 Smart Pro, where
+// PortalRetro is an optional second interface (boot_ui=brick).
 
 #include <algorithm>
 #include <cmath>
@@ -26,7 +29,10 @@
 namespace portal {
 namespace {
 
-constexpr float kW = 1024.0f;
+// Width of the drawing space and console tiles per row; set by begin_brick()
+// each frame (update_brick_home() runs between frames and uses g_cols).
+float g_w = 1024.0f;
+int g_cols = 4;
 constexpr float kH = 768.0f;
 constexpr float kMargin = 48.0f;
 constexpr float kHeaderH = 64.0f;
@@ -97,12 +103,21 @@ constexpr SystemEntryInfo kSystemEntries[] = {
     {SettingsEntry::Bluetooth, "set.bt", "set.bt_sub", "sub_bluetooth.png"},
     {SettingsEntry::Display, "brick.display", "brick.display_sub", "sub_clock.png"},
     {SettingsEntry::Controls, "set.controls", "set.controls_sub", "cat_game.png"},
+#ifdef PORTAL_TARGET_TG3040
     {SettingsEntry::Performance, "brick.perf", "brick.perf_sub", "sub_cfw.png"},
+#else
+    // Smart Pro: PPSSPP is built in, the page keeps its PSP and fan options.
+    {SettingsEntry::Performance, "set.perf", "set.perf_sub", "sub_cfw.png"},
+#endif
     {SettingsEntry::Lighting, "set.rgb", "set.rgb_sub", "cat_settings.png"},
     {SettingsEntry::Update, "set.update", "set.update_sub", "sub_refresh.png"},
     {SettingsEntry::Storage, "set.storage", "set.storage_sub", "sub_app.png"},
     {SettingsEntry::System, "set.system", "set.system_sub", "sub_info.png"},
+#ifdef PORTAL_TARGET_TG3040
     {SettingsEntry::Restart, "set.reboot", "brick.reboot_sub", "sub_refresh.png"},
+#else
+    {SettingsEntry::Restart, "set.reboot", "set.reboot_sub", "sub_refresh.png"},
+#endif
     {SettingsEntry::Shutdown, "set.shutdown", "set.shutdown_sub", ""},
 };
 constexpr int kSystemEntryCount = static_cast<int>(sizeof(kSystemEntries) / sizeof(kSystemEntries[0]));
@@ -122,7 +137,7 @@ void draw_header(Renderer& r, const BrickTheme& th, bool clock_12h, bool show_pc
     bat_ticks = now;
   }
   const Color4 good{0.40f, 0.85f, 0.50f, 1.0f};
-  float rx = kW - kMargin;
+  float rx = g_w - kMargin;
   if (show_pct) {
     const std::string bat_str = std::to_string(bat) + "%";
     r.draw_text(bat_str, rx, 22.0f, 20, charging ? good : th.text, false, true);
@@ -135,7 +150,7 @@ void draw_header(Renderer& r, const BrickTheme& th, bool clock_12h, bool show_pc
   r.draw_rect(rx - bw + 4.0f, by + 4.0f, (bw - 8.0f) * std::clamp(bat, 0, 100) / 100.0f, bh - 8.0f, fill);
   rx -= bw + 22.0f;
   r.draw_text(ui_clock_string(clock_12h), rx, 20.0f, 22, th.text, false, true);
-  for (int i = 0; i < 4; ++i) r.draw_rect(0.0f, kHeaderH + i * 3.0f, kW, 2.0f, with_alpha(th.accent[i], 0.85f));
+  for (int i = 0; i < 4; ++i) r.draw_rect(0.0f, kHeaderH + i * 3.0f, g_w, 2.0f, with_alpha(th.accent[i], 0.85f));
 }
 
 // Button hints along the bottom edge.
@@ -144,7 +159,7 @@ struct Hint {
   std::string label;
 };
 void draw_footer(Renderer& r, const BrickTheme& th, const std::vector<Hint>& hints, const std::string& right) {
-  r.draw_rect(0.0f, kFooterY - 1.0f, kW, 1.0f, with_alpha(th.dim, 0.35f));
+  r.draw_rect(0.0f, kFooterY - 1.0f, g_w, 1.0f, with_alpha(th.dim, 0.35f));
   float fx = kMargin;
   for (const auto& h : hints) {
     if (h.label.empty()) continue;
@@ -153,13 +168,22 @@ void draw_footer(Renderer& r, const BrickTheme& th, const std::vector<Hint>& hin
     r.draw_text(h.label, fx + 34.0f, kFooterY + 13.0f, 17, th.sub);
     fx += 34.0f + static_cast<float>(r.measure_text_width(h.label, 17)) + 28.0f;
   }
-  r.draw_text(right, kW - kMargin, kFooterY + 13.0f, 16, th.dim, false, true);
+  r.draw_text(right, g_w - kMargin, kFooterY + 13.0f, 16, th.dim, false, true);
 }
 
 // A tile: rounded card, or a square one with a hard drop shadow for pixel themes.
 void draw_card(Renderer& r, const BrickTheme& th, float x, float y, float w, float h, bool focused, float a) {
   if (th.pixel) r.draw_rect(x + 4.0f, y + 4.0f, w, h, {0.0f, 0.0f, 0.0f, 0.45f * a});
   r.draw_rounded_rect(x, y, w, h, th.radius, with_alpha(focused ? th.card_hi : th.card, a));
+}
+
+// Starts a PortalRetro frame: 768 units high, width from the panel aspect.
+void begin_brick(Renderer& r) {
+  const int vw = r.viewport_width(), vh = r.viewport_height();
+  g_w = (vw > 0 && vh > 0) ? std::round(kH * static_cast<float>(vw) / static_cast<float>(vh)) : 1024.0f;
+  g_w = std::clamp(g_w, 1024.0f, 1440.0f);
+  g_cols = g_w >= 1200.0f ? 5 : 4;
+  r.set_logical_size(static_cast<int>(g_w), static_cast<int>(kH));
 }
 
 void draw_focus(Renderer& r, const BrickTheme& th, float x, float y, float w, float h, Color4 col) {
@@ -394,7 +418,7 @@ XmbUpdateResult XmbApp::update_brick_home(const InputState& input) {
     if (input.is_pressed(Action::Down) && cursor + cols < count) move(cols);
   };
   if (system_grid) {
-    grid(4);
+    grid(g_cols);
   } else if (settings_grid) {
     grid(2);
   } else if (carousel) {
@@ -466,13 +490,13 @@ XmbUpdateResult XmbApp::update_brick_home(const InputState& input) {
 }
 
 void XmbApp::render_brick_home(Renderer& r) {
-  r.set_logical_size(static_cast<int>(kW), static_cast<int>(kH));
+  begin_brick(r);
   const BrickTheme& th = brick_theme(cfg_.brick_theme);
   const Language lang = cfg_.language;
   const int tab = static_cast<int>(brick_tab_);
   const Color4 accent = th.accent[tab];
 
-  draw_brick_background(r, th, kW, kH);
+  draw_brick_background(r, th, g_w, kH);
   draw_header(r, th, cfg_.clock_12h, cfg_.show_battery_percent);
 
   // Tabs: each in its stripe colour; the active one gets a pill.
@@ -491,8 +515,8 @@ void XmbApp::render_brick_home(Renderer& r) {
     }
     tx += w + 14.0f;
   }
-  r.draw_text("L1", kW - kMargin - 64.0f, kTabsY + 12.0f, 18, th.dim, false, true);
-  r.draw_text("R1", kW - kMargin, kTabsY + 12.0f, 18, th.dim, false, true);
+  r.draw_text("L1", g_w - kMargin - 64.0f, kTabsY + 12.0f, 18, th.dim, false, true);
+  r.draw_text("R1", g_w - kMargin, kTabsY + 12.0f, 18, th.dim, false, true);
 
   const float slide = (1.0f - brick_tab_anim_) * (1.0f - brick_tab_anim_) * 40.0f;
   const float alpha = 0.35f + 0.65f * brick_tab_anim_;
@@ -542,7 +566,7 @@ void XmbApp::render_brick_home(Renderer& r) {
       for (int k = 0; k < 4; ++k) r.draw_rect(kMargin + 16.0f + k * 9.0f, y + 8.0f, 7.0f, 14.0f, all[i].accent[k]);
       r.draw_text(brick_theme_name(all[i], german), kMargin + 66.0f, y + 4.0f, 19, sel ? th.text : th.sub);
     }
-    const float px = kMargin + 400.0f, pw = kW - kMargin - px;
+    const float px = kMargin + 400.0f, pw = g_w - kMargin - px;
     draw_card(r, th, px, list_y, pw, 180.0f, true, 1.0f);
     draw_cover("", "GBA", th.accent[1], px + 20.0f, list_y + 20.0f, 110.0f, 140.0f, 1.0f);
     r.draw_text(fit(r, brick_theme_name(th, german), 28, pw - 170.0f), px + 150.0f, list_y + 30.0f, 28, th.text);
@@ -557,17 +581,17 @@ void XmbApp::render_brick_home(Renderer& r) {
   }
 
   if (system_grid) {
-    // Console tiles, four per row.
-    constexpr int kCols = 4;
+    // Console tiles, four per row (five on 16:9).
+    const int kCols = g_cols;
     const float gap = 18.0f;
-    const float tw = (kW - 2.0f * kMargin - gap * (kCols - 1)) / kCols;
+    const float tw = (g_w - 2.0f * kMargin - gap * (kCols - 1)) / kCols;
     const float tile_h = 150.0f;
     const int n = static_cast<int>(brick_systems_.size());
     const int cur = brick_cursor_[tab];
     const int first_row = std::max(0, cur / kCols - 2);
     if (n == 0) {
-      r.draw_text(tr(lang, "brick.no_games"), kW * 0.5f, 360.0f, 24, th.sub, true);
-      r.draw_text(tr(lang, "brick.no_games_sub"), kW * 0.5f, 400.0f, 18, th.dim, true);
+      r.draw_text(tr(lang, "brick.no_games"), g_w * 0.5f, 360.0f, 24, th.sub, true);
+      r.draw_text(tr(lang, "brick.no_games_sub"), g_w * 0.5f, 400.0f, 18, th.dim, true);
     }
     for (int i = first_row * kCols; i < n && i < (first_row + 3) * kCols; ++i) {
       const auto& sys = brick_systems_[i];
@@ -592,11 +616,13 @@ void XmbApp::render_brick_home(Renderer& r) {
     r.draw_text(upper(sys.name), kMargin + 18.0f, kContentY + 2.0f + slide, 24, with_alpha(th.text, alpha));
     char buf[48];
     std::snprintf(buf, sizeof(buf), tr(lang, "brick.n_games"), static_cast<int>(items.size()));
-    r.draw_text(buf, kW - kMargin, kContentY + 6.0f + slide, 18, th.dim, false, true);
+    r.draw_text(buf, g_w - kMargin, kContentY + 6.0f + slide, 18, th.dim, false, true);
     constexpr float kRowH = 46.0f;
     constexpr int kRows = 11;
     const float list_y = kContentY + 50.0f;
-    const float list_w = 560.0f;
+    // The cover keeps the Brick's size; a wider panel gives the list the room.
+    const float cover_w = 368.0f;
+    const float list_w = g_w - 2.0f * kMargin - 30.0f - cover_w;
     const int n = static_cast<int>(items.size());
     const float top =
         std::clamp(brick_smooth_ - kRows / 2 + 0.5f, 0.0f, std::max(0.0f, static_cast<float>(n - kRows)));
@@ -615,7 +641,7 @@ void XmbApp::render_brick_home(Renderer& r) {
     }
     if (brick_game_cursor_ < n) {
       const auto& it = items[brick_game_cursor_];
-      const float cx = kMargin + list_w + 30.0f, cw = kW - kMargin - cx;
+      const float cx = kMargin + list_w + 30.0f, cw = cover_w;
       draw_cover(it.icon, sys.short_name, col, cx, list_y, cw, cw * 1.05f, 1.0f);
       r.draw_text(fit(r, it.title, 20, cw), cx, list_y + cw * 1.05f + 16.0f, 20, th.text);
       const auto st = game_stats_.find(game_stats_key(games_[it.index]));
@@ -630,7 +656,7 @@ void XmbApp::render_brick_home(Renderer& r) {
     const int n = static_cast<int>(items.size());
     const int cur = brick_cursor_[tab];
     const float gap = 14.0f;
-    const float cw = (kW - 2.0f * kMargin - gap) * 0.5f;
+    const float cw = (g_w - 2.0f * kMargin - gap) * 0.5f;
     const float ch = 74.0f;
     const int first_row = std::max(0, cur / 2 - 4);
     for (int i = first_row * 2; i < n && i < (first_row + 6) * 2; ++i) {
@@ -648,10 +674,10 @@ void XmbApp::render_brick_home(Renderer& r) {
     // Recent and Apps: a cover carousel with the details below.
     const int n = static_cast<int>(items.size());
     if (n == 0) {
-      r.draw_text(tr(lang, brick_tab_ == BrickTab::Recent ? "brick.no_recent" : "brick.no_apps"), kW * 0.5f, 360.0f,
+      r.draw_text(tr(lang, brick_tab_ == BrickTab::Recent ? "brick.no_recent" : "brick.no_apps"), g_w * 0.5f, 360.0f,
                   24, th.sub, true);
       if (brick_tab_ == BrickTab::Recent) {
-        r.draw_text(tr(lang, "brick.no_recent_sub"), kW * 0.5f, 400.0f, 18, th.dim, true);
+        r.draw_text(tr(lang, "brick.no_recent_sub"), g_w * 0.5f, 400.0f, 18, th.dim, true);
       }
     }
     const bool apps = brick_tab_ == BrickTab::Apps;
@@ -663,7 +689,7 @@ void XmbApp::render_brick_home(Renderer& r) {
     for (int i = 0; i < n; ++i) {
       const float d = static_cast<float>(i) - brick_smooth_;
       const float x = base_x + d * step;
-      if (x > kW || x + card_w < 0.0f) continue;
+      if (x > g_w || x + card_w < 0.0f) continue;
       const float focus = std::max(0.0f, 1.0f - std::fabs(d));
       const float s = 0.84f + 0.16f * focus;
       const float w = card_w * s, h = card_h * s;
@@ -683,11 +709,11 @@ void XmbApp::render_brick_home(Renderer& r) {
       const auto& it = items[cur];
       const float iy = y0 + card_h + 44.0f;
       r.draw_rect(kMargin, iy + 4.0f, 6.0f, 34.0f, accent);
-      r.draw_text(fit(r, it.title, 32, kW - 2.0f * kMargin - 30.0f), kMargin + 22.0f, iy, 32, th.text);
-      r.draw_text(fit(r, it.sub, 18, kW - 2.0f * kMargin - 30.0f), kMargin + 22.0f, iy + 48.0f, 18, th.sub);
+      r.draw_text(fit(r, it.title, 32, g_w - 2.0f * kMargin - 30.0f), kMargin + 22.0f, iy, 32, th.text);
+      r.draw_text(fit(r, it.sub, 18, g_w - 2.0f * kMargin - 30.0f), kMargin + 22.0f, iy + 48.0f, 18, th.sub);
       char pos[32];
       std::snprintf(pos, sizeof(pos), "%d / %d", cur + 1, n);
-      r.draw_text(pos, kW - kMargin, iy + 10.0f, 18, th.dim, false, true);
+      r.draw_text(pos, g_w - kMargin, iy + 10.0f, 18, th.dim, false, true);
       if (it.kind == BrickItem::Kind::Game) hints[0].label = tr(lang, "brick.play");
     }
   }
@@ -700,11 +726,11 @@ void XmbApp::render_brick_home(Renderer& r) {
 // label and value; Left/Right change a value, A runs an action row. Input is
 // handled by XmbApp::update_settings_page.
 void XmbApp::render_brick_settings_page(Renderer& r) {
-  r.set_logical_size(static_cast<int>(kW), static_cast<int>(kH));
+  begin_brick(r);
   const BrickTheme& th = brick_theme(cfg_.brick_theme);
   const Language lang = cfg_.language;
   const Color4 accent = th.accent[3];
-  draw_brick_background(r, th, kW, kH);
+  draw_brick_background(r, th, g_w, kH);
   draw_header(r, th, cfg_.clock_12h, cfg_.show_battery_percent);
 
   std::string title;
@@ -721,7 +747,7 @@ void XmbApp::render_brick_settings_page(Renderer& r) {
   const float list_y = kContentY;
   const float top =
       std::clamp(settings_smooth_ - kRows / 2 + 0.5f, 0.0f, std::max(0.0f, static_cast<float>(n - kRows)));
-  const float w = kW - 2.0f * kMargin;
+  const float w = g_w - 2.0f * kMargin;
   for (int i = 0; i < n; ++i) {
     const float y = list_y + (i - top) * kRowH;
     if (y < list_y - 1.0f || y > list_y + (kRows - 1) * kRowH + 1.0f) continue;

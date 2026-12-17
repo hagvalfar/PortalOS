@@ -66,6 +66,8 @@ class Renderer {
   }
   int logical_width() const { return logical_w_; }
   int logical_height() const { return logical_h_; }
+  int viewport_width() const { return vp_w_; }
+  int viewport_height() const { return vp_h_; }
   void set_viewport_size(int w, int h) {
     if (w > 0) vp_w_ = w;
     if (h > 0) vp_h_ = h;

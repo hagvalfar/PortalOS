@@ -2981,6 +2981,18 @@ std::vector<SettingRow> XmbApp::build_settings_rows(SettingsEntry page) {
   std::vector<SettingRow> rows;
   switch (page) {
     case SettingsEntry::Display:
+#ifndef PORTAL_TARGET_TG3040
+      // Smart Pro: the XMB, or PortalRetro as a second interface. It is the
+      // first row because the rows below change with it. Applies at once; B
+      // leads to the chosen home screen.
+      rows.push_back({t("cfw.boot_ui"), brick_mode() ? t("brick.ui_name") : std::string("XMB"),
+                      [this](int) {
+                        cfg_.boot_ui = brick_mode() ? "portalos" : "brick";
+                        if (brick_mode()) rebuild_brick_systems();
+                        config_dirty_ = true;
+                      },
+                      {}});
+#endif
       // XMB-only options (month colours, PIC1 backgrounds, the PSP gameboot)
       // mean nothing on the Brick's PortalRetro.
       if (!brick_mode()) {
@@ -3075,7 +3087,12 @@ std::vector<SettingRow> XmbApp::build_settings_rows(SettingsEntry page) {
     }
 
     case SettingsEntry::Performance:
+#ifdef PORTAL_TARGET_TG3040
       if (brick_mode()) {
+#else
+      // On the Smart Pro PortalRetro keeps the full page (PPSSPP, fan).
+      if (false) {
+#endif
         // PortalRetro: options for RetroArch (launch_retro.sh). PPSSPP is a
         // Store app on the Brick and keeps its own settings.
         static constexpr const char* kCpuKeys[4] = {"brick.cpu_save", "brick.cpu_auto",
