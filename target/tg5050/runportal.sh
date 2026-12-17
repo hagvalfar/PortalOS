@@ -400,7 +400,9 @@ run_port() {
   PM_TOOLS="${SDCARD}/Apps/PortMaster"
   mkdir -p "${PORTAL_DIR}/logs" "${SDCARD}/Data/home"
   echo "=== $(date '+%Y-%m-%d %H:%M:%S') ${port_script}" >> "${PORTAL_DIR}/logs/ports.log"
-  if [ ! -f "${PM_TOOLS}/PortMaster/control.txt" ]; then
+  # Only PortMaster ports need PortMaster (they source its control.txt);
+  # stand-alone ports such as OldBits Hub run without it.
+  if grep -q "control.txt" "${port_script}" 2>/dev/null && [ ! -f "${PM_TOOLS}/PortMaster/control.txt" ]; then
     echo "PortMaster is not installed (${PM_TOOLS})" >> "${PORTAL_DIR}/logs/ports.log"
     printf '%s\n' "PortMaster is not installed." "Install it in the App Store and start it once." > /tmp/portal_app_message
     return 1
