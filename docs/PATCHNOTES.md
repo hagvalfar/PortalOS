@@ -1,5 +1,9 @@
 # PortalOS Patch Notes
 
+## v0.51.3 (Native C++/zlib App Store ZIP Extractor — Fixes TG3040 App Installs)
+
+- **Native ZIP reader & streaming `zlib` extractor in App Store ([apps.cpp](src/apps/apps.cpp)):** Replaced the external `unzip` shell dependency with a built-in C++/zlib ZIP Central Directory parser and streaming Deflate/Store extractor. Fixes App Store installations failing with `not a valid zip package` on Trimui Brick (`TG3040`) and speeds up installs across all devices.
+
 ## v0.51.2 (TG3040 JukaHub Boot-UI Switch & App Store Expansion — 23 Apps)
 
 - **Trimui Brick (`TG3040`) Boot-UI Switch:** New setting under **Settings → Display → Boot Interface** (`Start-Oberfläche`) lets Brick users boot directly into **JukaHub** (if installed from the App Store) or **PortalOS XMB**. Pressing **Select + Start** in JukaHub returns cleanly to PortalOS XMB; if JukaHub is not installed, PortalOS safely falls back to XMB.

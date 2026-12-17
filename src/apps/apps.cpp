@@ -2,11 +2,15 @@
 
 #include <algorithm>
 #include <cctype>
+#include <cstdint>
 #include <cstdlib>
 #include <ctime>
 #include <filesystem>
 #include <fstream>
 #include <sstream>
+#include <vector>
+
+#include <zlib.h>
 
 #include "core/hardware.hpp"
 #include "core/network.hpp"
@@ -32,16 +36,6 @@ std::string shell_quote(const std::string& s) {
     else out.push_back(c);
   }
   out.push_back('\'');
-  return out;
-}
-
-std::string run_capture(const std::string& cmd) {
-  std::string out;
-  FILE* p = popen(cmd.c_str(), "r");
-  if (!p) return out;
-  char buf[512];
-  while (fgets(buf, sizeof(buf), p)) out += buf;
-  pclose(p);
   return out;
 }
 
@@ -95,30 +89,201 @@ const std::map<std::string, std::string>& legacy_replacements() {
   return kMap;
 }
 
-// Entries of `unzip -l` (Info-ZIP and busybox print the same table:
-// length, date, time, name).
+struct ZipEntry {
+  std::string name;
+  uint16_t method = 0;
+  uint32_t comp_size = 0;
+  uint32_t uncomp_size = 0;
+  uint32_t local_offset = 0;
+};
+
+uint16_t read_u16_le(const uint8_t* p) {
+  return static_cast<uint16_t>(p[0] | (static_cast<uint16_t>(p[1]) << 8));
+}
+
+uint32_t read_u32_le(const uint8_t* p) {
+  return static_cast<uint32_t>(p[0]) | (static_cast<uint32_t>(p[1]) << 8) |
+         (static_cast<uint32_t>(p[2]) << 16) | (static_cast<uint32_t>(p[3]) << 24);
+}
+
+// Native ZIP Central Directory parser (no external `unzip` binary required).
+bool parse_zip_directory(const std::string& zip_path, std::vector<ZipEntry>& entries) {
+  entries.clear();
+  std::ifstream in(zip_path, std::ios::binary | std::ios::ate);
+  if (!in.is_open()) return false;
+  const std::streamoff file_size = in.tellg();
+  if (file_size < 22) return false;
+
+  const std::streamoff tail_len = std::min<std::streamoff>(file_size, 65557);
+  std::vector<uint8_t> tail(static_cast<size_t>(tail_len));
+  in.seekg(file_size - tail_len, std::ios::beg);
+  in.read(reinterpret_cast<char*>(tail.data()), tail_len);
+  if (!in) return false;
+
+  // Locate End of Central Directory (0x06054b50) from the back.
+  std::streamoff eocd_pos = -1;
+  for (std::streamoff i = tail_len - 22; i >= 0; --i) {
+    if (read_u32_le(&tail[static_cast<size_t>(i)]) == 0x06054b50u) {
+      eocd_pos = i;
+      break;
+    }
+  }
+  if (eocd_pos < 0) return false;
+
+  const uint8_t* eocd = &tail[static_cast<size_t>(eocd_pos)];
+  const uint16_t total_entries = read_u16_le(eocd + 10);
+  const uint32_t cd_size = read_u32_le(eocd + 12);
+  const uint32_t cd_offset = read_u32_le(eocd + 16);
+  if (static_cast<std::streamoff>(cd_offset) + static_cast<std::streamoff>(cd_size) > file_size) {
+    return false;
+  }
+
+  std::vector<uint8_t> cd(cd_size);
+  in.seekg(cd_offset, std::ios::beg);
+  in.read(reinterpret_cast<char*>(cd.data()), cd_size);
+  if (!in) return false;
+
+  size_t pos = 0;
+  entries.reserve(total_entries);
+  while (pos + 46 <= cd.size()) {
+    if (read_u32_le(&cd[pos]) != 0x02014b50u) return false;
+    ZipEntry e;
+    e.method = read_u16_le(&cd[pos + 10]);
+    e.comp_size = read_u32_le(&cd[pos + 20]);
+    e.uncomp_size = read_u32_le(&cd[pos + 24]);
+    const uint16_t name_len = read_u16_le(&cd[pos + 28]);
+    const uint16_t extra_len = read_u16_le(&cd[pos + 30]);
+    const uint16_t comment_len = read_u16_le(&cd[pos + 32]);
+    e.local_offset = read_u32_le(&cd[pos + 42]);
+    if (pos + 46 + name_len + extra_len + comment_len > cd.size()) return false;
+    e.name.assign(reinterpret_cast<const char*>(&cd[pos + 46]), name_len);
+    entries.push_back(std::move(e));
+    pos += 46 + name_len + extra_len + comment_len;
+  }
+  return !entries.empty();
+}
+
 bool list_zip_entries(const std::string& zip_path, std::vector<std::string>& names) {
-  const std::string out = run_capture("unzip -l " + shell_quote(zip_path) + " 2>/dev/null");
-  std::istringstream ss(out);
-  std::string line;
-  int separators = 0;
-  while (std::getline(ss, line)) {
-    if (line.rfind("---", 0) == 0 || line.find(" ---") != std::string::npos) {
-      ++separators;
-      if (separators == 2) break;
+  names.clear();
+  std::vector<ZipEntry> entries;
+  if (!parse_zip_directory(zip_path, entries)) return false;
+  names.reserve(entries.size());
+  for (const auto& e : entries) names.push_back(e.name);
+  return !names.empty();
+}
+
+bool extract_zip_native(const std::string& zip_path, const fs::path& dst_dir, std::string& err) {
+  std::vector<ZipEntry> entries;
+  if (!parse_zip_directory(zip_path, entries)) {
+    err = "not a valid zip package";
+    return false;
+  }
+  std::ifstream in(zip_path, std::ios::binary);
+  if (!in.is_open()) {
+    err = "cannot open zip package";
+    return false;
+  }
+
+  std::error_code ec;
+  std::vector<uint8_t> in_buf(65536);
+  std::vector<uint8_t> out_buf(65536);
+
+  for (const auto& e : entries) {
+    if (!is_safe_rel_path(e.name)) {
+      err = "package contains an unsafe path: " + e.name;
+      return false;
+    }
+    const fs::path out_path = dst_dir / e.name;
+    if (!e.name.empty() && e.name.back() == '/') {
+      fs::create_directories(out_path, ec);
       continue;
     }
-    if (separators != 1) continue;
-    std::istringstream ls(line);
-    std::string len, date, time;
-    if (!(ls >> len >> date >> time)) continue;
-    std::string name;
-    std::getline(ls, name);
-    const auto first = name.find_first_not_of(' ');
-    if (first == std::string::npos) continue;
-    names.push_back(name.substr(first));
+    if (out_path.has_parent_path()) fs::create_directories(out_path.parent_path(), ec);
+
+    // Read Local File Header (30 bytes + name_len + extra_len) to find data start.
+    uint8_t lfh[30];
+    in.seekg(e.local_offset, std::ios::beg);
+    in.read(reinterpret_cast<char*>(lfh), sizeof(lfh));
+    if (!in || read_u32_le(lfh) != 0x04034b50u) {
+      err = "corrupt zip entry header: " + e.name;
+      return false;
+    }
+    const uint16_t l_name = read_u16_le(lfh + 26);
+    const uint16_t l_extra = read_u16_le(lfh + 28);
+    in.seekg(static_cast<std::streamoff>(e.local_offset) + 30 + l_name + l_extra, std::ios::beg);
+
+    std::ofstream out(out_path, std::ios::binary | std::ios::trunc);
+    if (!out.is_open()) {
+      err = "cannot write file (SD card full?): " + e.name;
+      return false;
+    }
+
+    if (e.method == 0) {
+      uint32_t rem = e.comp_size;
+      while (rem > 0) {
+        const size_t chunk = std::min<size_t>(rem, in_buf.size());
+        in.read(reinterpret_cast<char*>(in_buf.data()), static_cast<std::streamsize>(chunk));
+        if (!in) {
+          err = "unexpected EOF in zip: " + e.name;
+          return false;
+        }
+        out.write(reinterpret_cast<const char*>(in_buf.data()), static_cast<std::streamsize>(chunk));
+        if (!out) {
+          err = "write failed (SD card full?)";
+          return false;
+        }
+        rem -= static_cast<uint32_t>(chunk);
+      }
+    } else if (e.method == 8) {
+      z_stream zs{};
+      if (inflateInit2(&zs, -MAX_WBITS) != Z_OK) {
+        err = "zlib init failed";
+        return false;
+      }
+      uint32_t rem = e.comp_size;
+      int zrc = Z_OK;
+      while (rem > 0 && zrc != Z_STREAM_END) {
+        const size_t chunk = std::min<size_t>(rem, in_buf.size());
+        in.read(reinterpret_cast<char*>(in_buf.data()), static_cast<std::streamsize>(chunk));
+        if (!in) {
+          inflateEnd(&zs);
+          err = "unexpected EOF in zip: " + e.name;
+          return false;
+        }
+        rem -= static_cast<uint32_t>(chunk);
+        zs.next_in = in_buf.data();
+        zs.avail_in = static_cast<uInt>(chunk);
+        do {
+          zs.next_out = out_buf.data();
+          zs.avail_out = static_cast<uInt>(out_buf.size());
+          zrc = inflate(&zs, Z_NO_FLUSH);
+          if (zrc != Z_OK && zrc != Z_STREAM_END && zrc != Z_BUF_ERROR) {
+            inflateEnd(&zs);
+            err = "zip decompression failed: " + e.name;
+            return false;
+          }
+          const size_t have = out_buf.size() - zs.avail_out;
+          if (have > 0) {
+            out.write(reinterpret_cast<const char*>(out_buf.data()), static_cast<std::streamsize>(have));
+            if (!out) {
+              inflateEnd(&zs);
+              err = "write failed (SD card full?)";
+              return false;
+            }
+          }
+        } while (zs.avail_out == 0);
+      }
+      inflateEnd(&zs);
+      if (zrc != Z_STREAM_END && e.uncomp_size > 0) {
+        err = "incomplete zip stream: " + e.name;
+        return false;
+      }
+    } else {
+      err = "unsupported zip compression method";
+      return false;
+    }
   }
-  return separators >= 2;
+  return true;
 }
 
 }  // namespace
@@ -488,11 +653,8 @@ bool install_app_zip(const std::string& zip_path, const std::string& data_root,
   const fs::path staging = fs::path(paths.apps_dir) / (".staging-" + tag);
   fs::remove_all(staging, ec);
   fs::create_directories(staging, ec);
-  const std::string uz = "unzip -oq " + shell_quote(zip_path) + " -d " +
-                         shell_quote(staging.string()) + " >/dev/null 2>&1";
-  if (std::system(uz.c_str()) != 0) {
+  if (!extract_zip_native(zip_path, staging, err)) {
     fs::remove_all(staging, ec);
-    err = "unzip failed (SD card full?)";
     return false;
   }
 
