@@ -3,6 +3,7 @@
 #include "core/hardware.hpp"
 #include "core/i18n.hpp"
 #include "media/retro_scanner.hpp"
+#include "ui/brick_draw.hpp"
 #include "ui/brick_theme.hpp"
 #include "ui/style.hpp"
 
@@ -3140,10 +3141,20 @@ std::vector<SettingRow> XmbApp::build_settings_rows(SettingsEntry page) {
                       {}});
       break;
 
-    case SettingsEntry::Lighting:
-      rows.push_back({t("rgb.mode"), to_string(cfg_.rgb_mode), cycle(cfg_.rgb_mode, 4, apply_leds), {}});
-      rows.push_back({t("rgb.color"), to_string(cfg_.rgb_color), cycle(cfg_.rgb_color, 6, apply_leds), {}});
-      rows.push_back({t("rgb.brightness"), std::to_string(cfg_.rgb_brightness) + "%",
+    case SettingsEntry::Lighting: {
+#ifdef PORTAL_TARGET_TG3040
+      // The Brick has no joystick rings: F1/F2, top and back LEDs.
+      const char* kModeKey = "brick.led_mode";
+      const char* kColorKey = "brick.led_color";
+      const char* kBrightKey = "brick.led_bright";
+#else
+      const char* kModeKey = "rgb.mode";
+      const char* kColorKey = "rgb.color";
+      const char* kBrightKey = "rgb.brightness";
+#endif
+      rows.push_back({t(kModeKey), to_string(cfg_.rgb_mode), cycle(cfg_.rgb_mode, 4, apply_leds), {}});
+      rows.push_back({t(kColorKey), to_string(cfg_.rgb_color), cycle(cfg_.rgb_color, 6, apply_leds), {}});
+      rows.push_back({t(kBrightKey), std::to_string(cfg_.rgb_brightness) + "%",
                       [this, apply_leds](int dir) {
                         static constexpr int kLevels[4] = {20, 50, 80, 100};
                         int cur = 2;
@@ -3156,6 +3167,7 @@ std::vector<SettingRow> XmbApp::build_settings_rows(SettingsEntry page) {
                       },
                       {}});
       break;
+    }
 
     case SettingsEntry::System:
       rows.push_back({t("set.lang"), language_native_name(cfg_.language),
@@ -3742,6 +3754,229 @@ void XmbApp::update_idle_sleep(float dt, const InputState& input) {
   }
 }
 
+// Sub-pages of the System tab in PortalRetro look (brick mode). Input stays
+// with the XMB handlers; only the drawing differs. False: not a sub-page.
+bool XmbApp::render_brick_subpage(Renderer& r) {
+  const Language lang = cfg_.language;
+  auto t = [lang](const char* key) { return std::string(tr(lang, key)); };
+  const BrickTheme& th = brick_theme(cfg_.brick_theme);
+  const float W = brick::width();
+  const std::string help = t("brick.help_menu");
+
+  switch (screen_) {
+    case AppScreen::WifiSettingsView: {
+      brick::page_begin(r, th, cfg_.clock_12h, cfg_.show_battery_percent, t("wifi.title"),
+                        wifi_scanning_ ? t("wifi.scanning") : wifi_status_);
+      const float Wn = brick::width();
+      if (wifi_entering_pass_) {
+        static const char* kLower[4] = {"1234567890-", "qwertyuiop_", "asdfghjkl.@", "zxcvbnm"};
+        static const char* kUpper[4] = {"!@#$%^&*()_", "QWERTYUIOP+", "ASDFGHJKL:,", "ZXCVBNM"};
+        const float x0 = brick::kMargin, w = Wn - 2.0f * brick::kMargin;
+        float y = brick::kContentY;
+        r.draw_text(brick::fit(r, t("wifi.password") + wifi_target_ssid_, 19, w), x0, y, 19, th.sub);
+        brick::card(r, th, x0, y + 32.0f, w, 50.0f, true);
+        const std::string shown = osk_show_pass_ ? wifi_password_ : std::string(wifi_password_.size(), '*');
+        r.draw_text(brick::fit(r, shown + "_", 22, w - 40.0f), x0 + 20.0f, y + 44.0f, 22, th.text);
+        const float gap = 8.0f;
+        const float key_w = (w - gap * 10.0f) / 11.0f, key_h = 58.0f;
+        const float gy = y + 104.0f;
+        for (int row = 0; row < 4; ++row) {
+          const char* keys = osk_shift_ ? kUpper[row] : kLower[row];
+          for (int col = 0; col < 11; ++col) {
+            std::string label;
+            if (row == 3 && col == 7) label = osk_shift_ ? "ABC" : "abc";
+            else if (row == 3 && col == 8) label = "SPC";
+            else if (row == 3 && col == 9) label = "DEL";
+            else if (row == 3 && col == 10) label = "OK";
+            else if (col < static_cast<int>(std::strlen(keys))) label = std::string(1, keys[col]);
+            const float kx = x0 + col * (key_w + gap), ky = gy + row * (key_h + gap);
+            const bool sel = row == osk_row_ && col == osk_col_;
+            brick::card(r, th, kx, ky, key_w, key_h, sel);
+            r.draw_text(label, kx + key_w * 0.5f, ky + 17.0f, label.size() > 1 ? 16 : 21,
+                        sel ? th.text : th.sub, true);
+            if (sel) brick::focus(r, th, kx, ky, key_w, key_h, th.accent[3]);
+          }
+        }
+        r.draw_text(brick::fit(r, t("wifi.osk_hint"), 16, w), x0, gy + 4 * (key_h + gap) + 8.0f, 16, th.dim);
+        brick::page_end(r, th, {{ok_button(), t("help.select")}, {back_button(), t("help.back")}}, "");
+        return true;
+      }
+      std::vector<brick::Row> rows;
+      for (const auto& net : wifi_list_) {
+        brick::Row row;
+        row.title = net.ssid;
+        if (net.connected) {
+          row.sub = t("wifi.connected");
+        }
+        row.tag = std::to_string(net.signal) + "%";
+        row.tone = net.connected ? brick::Tone::Good : brick::Tone::Dim;
+        rows.push_back(std::move(row));
+      }
+      rows.push_back({cfg_.assets_root + "/icons/sub_refresh.png", t("wifi.rescan"), "", "", "", brick::Tone::Dim, true});
+      brick::list(r, th, rows, wifi_cursor_, brick::kContentY, 72.0f);
+      brick::page_end(r, th, {{ok_button(), t("help.confirm")}, {back_button(), t("help.back")}}, help);
+      return true;
+    }
+
+    case AppScreen::BluetoothSettingsView: {
+      brick::page_begin(r, th, cfg_.clock_12h, cfg_.show_battery_percent, t("bt.title"));
+      std::vector<brick::Row> rows;
+      rows.push_back({"", t("bt.power"), "", "", t(bt_power_ ? "common.on" : "common.off"),
+                      bt_power_ ? brick::Tone::Good : brick::Tone::Dim, true});
+      rows.push_back({"", t("bt.scan"), "", "", "", brick::Tone::Dim, true});
+      for (const auto& dev : bt_list_) {
+        rows.push_back({"", dev.name, dev.connected ? t("wifi.connected") : "", "", "",
+                        brick::Tone::Dim, true});
+      }
+      brick::list(r, th, rows, bt_cursor_, brick::kContentY, 72.0f);
+      brick::page_end(r, th, {{ok_button(), t("help.confirm")}, {back_button(), t("help.back")}}, help);
+      return true;
+    }
+
+    case AppScreen::SystemInfoView: {
+      brick::page_begin(r, th, cfg_.clock_12h, cfg_.show_battery_percent, t("set.sysinfo"));
+      const std::string hw =
+#ifdef PORTAL_TARGET_TG3040
+          "Trimui Brick (TG3040) • A133P / PowerVR GE8300";
+#elif defined(PORTAL_TARGET_TG5040)
+          "Trimui Smart Pro (TG5040) • A133P / PowerVR GE8300";
+#else
+          "Trimui Smart Pro S (TG5050) • A523 / Mali-G57";
+#endif
+      const std::pair<std::string, std::string> info[] = {
+          {t("sys.software"), std::string("PortalOS v") + kPortalOsVersion},
+          {t("sys.hardware"), hw},
+          {t("sys.mac"), sysinfo_mac_},
+          {t("sys.ip"), sysinfo_ip_},
+          {t("sys.wifi"), wifi_status_},
+          {t("sys.storage"), sysinfo_storage_},
+      };
+      std::vector<brick::Row> rows;
+      for (const auto& [k, v] : info) rows.push_back({"", k, "", "", v, brick::Tone::Text, false});
+      brick::list(r, th, rows, -1, brick::kContentY, 72.0f);
+      brick::page_end(r, th, {{back_button(), t("help.back")}}, help);
+      return true;
+    }
+
+    case AppScreen::UpdateSettingsView: {
+      brick::page_begin(r, th, cfg_.clock_12h, cfg_.show_battery_percent, t("upd.title"),
+                        "v" + std::string(kPortalOsVersion));
+      const float x0 = brick::kMargin, w = W - 2.0f * brick::kMargin;
+      float y = brick::kContentY;
+      const std::string st =
+          update_info_.checked
+              ? (update_info_.available ? t("upd.available") + update_info_.latest_version : t("upd.uptodate"))
+              : (update_info_.error.empty() ? t("upd.ready") : update_info_.error);
+      brick::card(r, th, x0, y, w, 96.0f, false);
+      r.draw_text(brick::fit(r, st, 21, w - 40.0f), x0 + 22.0f, y + 16.0f, 21, th.text);
+      r.draw_text(brick::fit(r, update_info_.checked && !update_info_.error.empty() ? update_info_.error
+                                                                                    : "Repo: " + cfg_.update_repo,
+                             16, w - 40.0f),
+                  x0 + 22.0f, y + 56.0f, 16, update_info_.error.empty() ? th.dim : th.accent[0]);
+      y += 120.0f;
+      if (update_busy()) {
+        brick::card(r, th, x0, y, w, 130.0f, false);
+        draw_update_task(r, x0 + 22.0f, y + 18.0f, w - 44.0f);
+        if (update_task_.load() == kUpdateDownloading) {
+          brick::page_end(r, th, {}, "");
+        } else {
+          brick::page_end(r, th, {{back_button(), t("help.back")}}, "");
+        }
+        return true;
+      }
+      std::vector<brick::Row> rows;
+      rows.push_back({cfg_.assets_root + "/icons/sub_refresh.png", t("upd.check"), "", "", "", brick::Tone::Dim, true});
+      if (update_info_.available && !update_info_.download_url.empty()) {
+        rows.push_back({cfg_.assets_root + "/icons/sub_app.png", t("upd.download"), update_info_.asset_name, "", "",
+                        brick::Tone::Accent, true});
+      }
+      brick::list(r, th, rows, update_cursor_, y, 80.0f);
+      brick::page_end(r, th, {{ok_button(), t("help.confirm")}, {back_button(), t("help.back")}}, help);
+      return true;
+    }
+
+    case AppScreen::StorageView: {
+      StorageBreakdown sb;
+      {
+        std::lock_guard<std::mutex> lock(storage_mutex_);
+        sb = storage_stats_;
+      }
+      std::string status;
+      if (storage_scanning_.load()) {
+        status = t("stor.scanning");
+      } else if (sb.total_bytes > 0) {
+        const int pct = static_cast<int>((static_cast<double>(sb.used_bytes) * 100.0) / sb.total_bytes + 0.5);
+        status = format_bytes_human(sb.used_bytes) + " " + t("stor.used_of") + " " +
+                 format_bytes_human(sb.total_bytes) + " (" + std::to_string(pct) + "%)";
+      }
+      brick::page_begin(r, th, cfg_.clock_12h, cfg_.show_battery_percent, t("stor.title"), status);
+      struct Seg {
+        const char* key;
+        uint64_t bytes;
+        int files;
+        Color4 color;
+      };
+      const Seg segs[8] = {
+          {"stor.games", sb.games.bytes, sb.games.file_count, th.accent[1]},
+          {"stor.music", sb.music.bytes, sb.music.file_count, th.accent[2]},
+          {"stor.videos", sb.videos.bytes, sb.videos.file_count, th.accent[0]},
+          {"stor.photos", sb.photos.bytes, sb.photos.file_count, th.accent[3]},
+          {"stor.apps", sb.apps.bytes, sb.apps.file_count, {0.58f, 0.40f, 1.00f, 0.96f}},
+          {"stor.system", sb.system.bytes, sb.system.file_count, {1.00f, 0.82f, 0.28f, 0.96f}},
+          {"stor.cache", sb.cache.bytes, sb.cache.file_count, {0.98f, 0.36f, 0.44f, 0.96f}},
+          {"stor.other", sb.other.bytes, 0, th.dim},
+      };
+      const float x0 = brick::kMargin, w = W - 2.0f * brick::kMargin;
+      const float bar_y = brick::kContentY + 4.0f, bar_h = 30.0f;
+      brick::card(r, th, x0, bar_y, w, bar_h, false);
+      if (sb.total_bytes > 0) {
+        float cx = x0 + 3.0f;
+        const float inner = w - 6.0f, max_x = x0 + w - 3.0f;
+        for (const auto& sg : segs) {
+          if (sg.bytes == 0 || cx >= max_x) continue;
+          float sw = std::max(4.0f, static_cast<float>(static_cast<double>(sg.bytes) / sb.total_bytes * inner));
+          sw = std::min(sw, max_x - cx);
+          r.draw_rect(cx, bar_y + 3.0f, sw, bar_h - 6.0f, sg.color);
+          cx += sw + 2.0f;
+        }
+        r.draw_text(t("stor.free") + ": " + format_bytes_human(sb.free_bytes), x0 + w, bar_y + 38.0f, 16, th.dim,
+                    false, true);
+      }
+      const float grid_y = bar_y + 70.0f, gap = 14.0f, col_w = (w - gap) * 0.5f, ch = 58.0f;
+      for (int i = 0; i < 8; ++i) {
+        const float cx = x0 + (i / 4) * (col_w + gap), cy = grid_y + (i % 4) * (ch + 10.0f);
+        brick::card(r, th, cx, cy, col_w, ch, false);
+        r.draw_rect(cx + 14.0f, cy + 14.0f, 8.0f, ch - 28.0f, segs[i].color);
+        r.draw_text(t(segs[i].key), cx + 36.0f, cy + 8.0f, 19, th.text);
+        if (segs[i].files > 0) {
+          r.draw_text(std::to_string(segs[i].files) + " " + t("stor.files"), cx + 36.0f, cy + 33.0f, 14, th.dim);
+        }
+        r.draw_text(format_bytes_human(segs[i].bytes), cx + col_w - 16.0f, cy + 8.0f, 19, th.text, false, true);
+        if (sb.total_bytes > 0) {
+          char pbuf[16];
+          std::snprintf(pbuf, sizeof(pbuf), "%.1f%%", static_cast<double>(segs[i].bytes) * 100.0 / sb.total_bytes);
+          r.draw_text(pbuf, cx + col_w - 16.0f, cy + 33.0f, 14, th.dim, false, true);
+        }
+      }
+      const char* actions[3] = {"stor.rescan", "stor.clear_cache", "stor.clear_ota"};
+      const float bw = (w - 2.0f * gap) / 3.0f, by = grid_y + 4 * (ch + 10.0f) + 14.0f;
+      for (int i = 0; i < 3; ++i) {
+        const float bx = x0 + i * (bw + gap);
+        const bool sel = storage_cursor_ == i;
+        brick::card(r, th, bx, by, bw, 50.0f, sel);
+        r.draw_text(brick::fit(r, t(actions[i]), 18, bw - 20.0f), bx + bw * 0.5f, by + 14.0f, 18,
+                    sel ? th.text : th.sub, true);
+        if (sel) brick::focus(r, th, bx, by, bw, 50.0f, th.accent[3]);
+      }
+      brick::page_end(r, th, {{ok_button(), t("help.confirm")}, {back_button(), t("help.back")}}, help);
+      return true;
+    }
+
+    default:
+      return false;
+  }
+}
+
 void XmbApp::render_active_screen(Renderer& r) {
 
   if (screen_ == AppScreen::Coldboot) {
@@ -3790,6 +4025,7 @@ void XmbApp::render_active_screen(Renderer& r) {
     render_brick_settings_page(r);
     return;
   }
+  if (brick_mode() && render_brick_subpage(r)) return;
   if (brick_mode()) {
     draw_brick_backdrop(r);  // the Brick has no XMB waves
   } else {

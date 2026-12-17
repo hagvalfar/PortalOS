@@ -22,6 +22,7 @@
 
 #include "core/i18n.hpp"
 #include "media/retro_scanner.hpp"
+#include "ui/brick_draw.hpp"
 #include "ui/brick_theme.hpp"
 #include "ui/style.hpp"
 #include "ui/xmb.hpp"
@@ -109,7 +110,11 @@ constexpr SystemEntryInfo kSystemEntries[] = {
     // Smart Pro: PPSSPP is built in, the page keeps its PSP and fan options.
     {SettingsEntry::Performance, "set.perf", "set.perf_sub", "sub_cfw.png"},
 #endif
+#ifdef PORTAL_TARGET_TG3040
+    {SettingsEntry::Lighting, "brick.rgb", "brick.rgb_sub", "cat_settings.png"},
+#else
     {SettingsEntry::Lighting, "set.rgb", "set.rgb_sub", "cat_settings.png"},
+#endif
     {SettingsEntry::Update, "set.update", "set.update_sub", "sub_refresh.png"},
     {SettingsEntry::Storage, "set.storage", "set.storage_sub", "sub_app.png"},
     {SettingsEntry::System, "set.system", "set.system_sub", "sub_info.png"},
@@ -192,6 +197,121 @@ void draw_focus(Renderer& r, const BrickTheme& th, float x, float y, float w, fl
 }
 
 }  // namespace
+
+namespace brick {
+
+float width() { return g_w; }
+
+void page_begin(Renderer& r, const BrickTheme& th, bool clock_12h, bool show_pct, const std::string& title,
+                const std::string& status, int accent) {
+  begin_brick(r);
+  draw_brick_background(r, th, g_w, kH);
+  draw_header(r, th, clock_12h, show_pct);
+  r.draw_rect(kMargin, kTabsY + 8.0f, 6.0f, 30.0f, th.accent[accent & 3]);
+  r.draw_text(::portal::fit(r, upper(title), 24, g_w * 0.6f), kMargin + 18.0f, kTabsY + 10.0f, 24, th.text);
+  if (!status.empty()) {
+    r.draw_text(::portal::fit(r, status, 17, g_w * 0.35f), g_w - kMargin, kTabsY + 14.0f, 17, th.dim, false, true);
+  }
+}
+
+void page_end(Renderer& r, const BrickTheme& th, const std::vector<Hint>& hints, const std::string& right) {
+  std::vector<::portal::Hint> h;
+  for (const auto& x : hints) h.push_back({x.button, x.label});
+  draw_footer(r, th, h, right);
+  r.set_logical_size(Renderer::kWidth, Renderer::kHeight);
+}
+
+Color4 tone_color(const BrickTheme& th, Tone t, int accent) {
+  switch (t) {
+    case Tone::Good: return {0.40f, 0.85f, 0.50f, 1.0f};
+    case Tone::Accent: return th.accent[accent & 3];
+    case Tone::Warn: return th.accent[0];
+    case Tone::Text: return th.text;
+    case Tone::Dim: break;
+  }
+  return th.dim;
+}
+
+void card(Renderer& r, const BrickTheme& th, float x, float y, float w, float h, bool focused, float a) {
+  draw_card(r, th, x, y, w, h, focused, a);
+}
+
+void focus(Renderer& r, const BrickTheme& th, float x, float y, float w, float h, Color4 col) {
+  draw_focus(r, th, x, y, w, h, col);
+}
+
+std::string fit(Renderer& r, const std::string& text, int size_px, float max_w) {
+  return ::portal::fit(r, text, size_px, max_w);
+}
+
+void list(Renderer& r, const BrickTheme& th, const std::vector<Row>& rows, int cursor, float y, float row_h,
+          int accent) {
+  const int n = static_cast<int>(rows.size());
+  const int visible = std::max(1, static_cast<int>((kFooterY - 8.0f - y) / row_h));
+  const int first = std::clamp(cursor - visible / 2, 0, std::max(0, n - visible));
+  const float w = g_w - 2.0f * kMargin;
+  const float ch = row_h - 12.0f;
+  const Color4 acc = th.accent[accent & 3];
+  for (int i = first; i < n && i < first + visible; ++i) {
+    const Row& row = rows[i];
+    const float ry = y + static_cast<float>(i - first) * row_h;
+    const bool sel = i == cursor && row.selectable;
+    draw_card(r, th, kMargin, ry, w, ch, sel, row.selectable ? 1.0f : 0.6f);
+    float tx = kMargin + 22.0f;
+    if (!row.icon.empty()) {
+      const float box = std::min(ch - 16.0f, 56.0f);
+      int iw = 0, ih = 0;
+      if (GLuint tex = r.load_image_texture(row.icon, &iw, &ih)) {
+        if (iw > 0 && ih > 0) {
+          const float sc = std::min(box / iw, box / ih);
+          r.draw_texture(tex, tx + (box - iw * sc) * 0.5f, ry + (ch - ih * sc) * 0.5f, iw * sc, ih * sc,
+                         sel ? 1.0f : 0.85f);
+        }
+      }
+      tx += box + 18.0f;
+    }
+    float tag_w = 0.0f;
+    if (!row.tag.empty()) {
+      tag_w = static_cast<float>(r.measure_text_width(row.tag, 17));
+      r.draw_text(row.tag, kMargin + w - 22.0f, ry + 14.0f, 17, tone_color(th, row.tone, accent), false, true);
+    }
+    const float text_w = kMargin + w - 22.0f - tx;
+    const bool lines2 = !row.sub.empty(), lines3 = !row.meta.empty();
+    const float title_y = lines3 ? ry + 8.0f : (lines2 ? ry + (ch - 46.0f) * 0.5f : ry + (ch - 24.0f) * 0.5f);
+    r.draw_text(::portal::fit(r, row.title, 21, text_w - tag_w - 20.0f), tx, title_y, 21, sel ? th.text : th.sub);
+    if (lines2) r.draw_text(::portal::fit(r, row.sub, 16, text_w), tx, title_y + 28.0f, 16, th.dim);
+    if (lines3) r.draw_text(::portal::fit(r, row.meta, 14, text_w), tx, title_y + 50.0f, 14, with_alpha(th.dim, 0.8f));
+    if (sel) draw_focus(r, th, kMargin, ry, w, ch, acc);
+  }
+  if (n > visible) {
+    // Scroll position along the right edge.
+    const float track_y = y, track_h = visible * row_h - 12.0f;
+    const float knob_h = std::max(24.0f, track_h * visible / n);
+    const float knob_y = track_y + (track_h - knob_h) * first / std::max(1, n - visible);
+    r.draw_rect(g_w - kMargin + 14.0f, track_y, 3.0f, track_h, with_alpha(th.dim, 0.25f));
+    r.draw_rect(g_w - kMargin + 14.0f, knob_y, 3.0f, knob_h, acc);
+  }
+}
+
+void dialog(Renderer& r, const BrickTheme& th, const std::string& title, const std::vector<std::string>& items,
+            int cursor, int accent) {
+  const float w = 520.0f;
+  const float h = 92.0f + static_cast<float>(items.size()) * 54.0f;
+  const float x = (g_w - w) * 0.5f, y = (kH - h) * 0.5f;
+  r.draw_rect(0.0f, 0.0f, g_w, kH, {0.0f, 0.0f, 0.0f, 0.55f});
+  draw_card(r, th, x, y, w, h, false, 1.0f);
+  r.draw_rect(x, y, w, 4.0f, th.accent[accent & 3]);
+  r.draw_text(::portal::fit(r, title, 22, w - 60.0f), x + 28.0f, y + 26.0f, 22, th.text);
+  for (int i = 0; i < static_cast<int>(items.size()); ++i) {
+    const float ry = y + 74.0f + static_cast<float>(i) * 54.0f;
+    const bool sel = i == cursor;
+    draw_card(r, th, x + 18.0f, ry, w - 36.0f, 44.0f, sel, 1.0f);
+    r.draw_text(::portal::fit(r, items[i], 19, w - 80.0f), x + 38.0f, ry + 11.0f, 19, sel ? th.text : th.sub);
+    if (sel) draw_focus(r, th, x + 18.0f, ry, w - 36.0f, 44.0f, th.accent[accent & 3]);
+  }
+}
+
+}  // namespace brick
 
 void XmbApp::draw_brick_backdrop(Renderer& r) {
   draw_brick_background(r, brick_theme(cfg_.brick_theme), Renderer::kWidth, Renderer::kHeight);

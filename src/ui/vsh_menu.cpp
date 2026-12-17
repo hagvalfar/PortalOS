@@ -1,4 +1,6 @@
 #include "ui/vsh_menu.hpp"
+
+#include "ui/brick_draw.hpp"
 #include "core/hardware.hpp"
 
 #include <array>
@@ -123,17 +125,18 @@ VshAction VshMenu::update(const InputState& input, PortalConfig& cfg, bool& conf
 }
 
 void VshMenu::render(Renderer& r, const PortalConfig& cfg) const {
-  r.draw_rect(0, 0, Renderer::kWidth, Renderer::kHeight, {0.0f, 0.0f, 0.0f, 0.45f});
-
   const float box_w = 560.0f;
   const float box_h = 64.0f + static_cast<float>(kItemCount) * 34.0f + 32.0f;
   const float bx = (Renderer::kWidth - box_w) * 0.5f;
   const float by = (Renderer::kHeight - box_h) * 0.5f;
 
-  r.draw_rounded_rect(bx, by, box_w, box_h, style::kRadius, style::kSurface);
-  r.draw_rounded_rect(bx + 8.0f, by + 8.0f, box_w - 16.0f, 40.0f, style::kRadius, style::kSurface);
-  r.draw_text(tr(cfg.language, "vsh.title"), Renderer::kWidth * 0.5f, by + 16.0f, 21,
-              {1.0f, 1.0f, 1.0f, 1.0f}, true);
+  auto draw_xmb_box = [&] {
+    r.draw_rect(0, 0, Renderer::kWidth, Renderer::kHeight, {0.0f, 0.0f, 0.0f, 0.45f});
+    r.draw_rounded_rect(bx, by, box_w, box_h, style::kRadius, style::kSurface);
+    r.draw_rounded_rect(bx + 8.0f, by + 8.0f, box_w - 16.0f, 40.0f, style::kRadius, style::kSurface);
+    r.draw_text(tr(cfg.language, "vsh.title"), Renderer::kWidth * 0.5f, by + 16.0f, 21,
+                {1.0f, 1.0f, 1.0f, 1.0f}, true);
+  };
 
   const std::string swap_val = cfg.ps_button_icons
                                    ? (cfg.swap_xo ? tr(cfg.language, "cfw.swap_xo_o")
@@ -166,6 +169,43 @@ void VshMenu::render(Renderer& r, const PortalConfig& cfg) const {
       {tr(cfg.language, "vsh.exit"), ""},
   }};
 
+#ifdef PORTAL_TARGET_TG3040
+  const bool retro = true;
+#else
+  const bool retro = cfg.boot_ui == "brick";
+#endif
+  if (retro) {
+    // PortalRetro: a card in the theme over the home screen (which set the
+    // drawing width this frame).
+    const BrickTheme& th = brick_theme(cfg.brick_theme);
+    const float W = brick::width();
+    r.set_logical_size(static_cast<int>(W), static_cast<int>(brick::kHeight));
+    const float w = 600.0f, row_h = 46.0f;
+    const float h = 84.0f + kItemCount * row_h + 16.0f;
+    const float x = (W - w) * 0.5f, y = (brick::kHeight - h) * 0.5f;
+    r.draw_rect(0.0f, 0.0f, W, brick::kHeight, {0.0f, 0.0f, 0.0f, 0.35f});
+    brick::card(r, th, x, y, w, h, false);
+    for (int k = 0; k < 4; ++k) r.draw_rect(x + k * w / 4.0f, y, w / 4.0f, 4.0f, th.accent[k]);
+    r.draw_text(tr(cfg.language, "vsh.title"), x + 28.0f, y + 24.0f, 22, th.text);
+    for (int i = 0; i < kItemCount; ++i) {
+      const float ry = y + 72.0f + i * row_h;
+      const bool sel = i == selected_;
+      if (sel) {
+        r.draw_rounded_rect(x + 14.0f, ry, w - 28.0f, row_h - 6.0f, th.pixel ? 0.0f : 8.0f,
+                            {th.accent[3].r, th.accent[3].g, th.accent[3].b, 0.30f});
+        r.draw_rect(x + 14.0f, ry + 8.0f, 4.0f, row_h - 22.0f, th.accent[3]);
+      }
+      r.draw_text(brick::fit(r, rows[i].first, 19, w * 0.55f), x + 32.0f, ry + 9.0f, 19, sel ? th.text : th.sub);
+      if (!rows[i].second.empty()) {
+        r.draw_text(brick::fit(r, rows[i].second, 17, w * 0.38f), x + w - 30.0f, ry + 11.0f, 17,
+                    sel ? th.accent[3] : th.dim, false, true);
+      }
+    }
+    r.set_logical_size(Renderer::kWidth, Renderer::kHeight);
+    return;
+  }
+
+  draw_xmb_box();
   for (int i = 0; i < kItemCount; ++i) {
     const float ry = by + 64.0f + i * 34.0f;
     const bool sel = (i == selected_);

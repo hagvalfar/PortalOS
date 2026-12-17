@@ -400,6 +400,8 @@ struct LedBackup {
   std::string effect_enable;
   std::string rgb_lr;
   std::string rgb_m;
+  std::string scale_lr;    // Brick: back LEDs
+  std::string scale_f1f2;  // Brick: F1/F2 key LEDs
 };
 
 LedBackup blank_led_rings() {
@@ -412,7 +414,11 @@ LedBackup blank_led_rings() {
   b.effect_enable = read_trimmed(dir / "effect_enable");
   b.rgb_lr = read_trimmed(dir / "effect_rgb_hex_lr");
   b.rgb_m = read_trimmed(dir / "effect_rgb_hex_m");
+  b.scale_lr = read_trimmed(dir / "max_scale_lr");
+  b.scale_f1f2 = read_trimmed(dir / "max_scale_f1f2");
   write_str(dir / "max_scale", "0");
+  if (!b.scale_lr.empty()) write_str(dir / "max_scale_lr", "0");
+  if (!b.scale_f1f2.empty()) write_str(dir / "max_scale_f1f2", "0");
   write_str(dir / "effect_enable", "0");
   return b;
 }
@@ -423,6 +429,8 @@ void restore_led_rings(const LedBackup& b) {
   if (!b.rgb_lr.empty()) write_str(dir / "effect_rgb_hex_lr", b.rgb_lr);
   if (!b.rgb_m.empty()) write_str(dir / "effect_rgb_hex_m", b.rgb_m);
   if (!b.max_scale.empty()) write_str(dir / "max_scale", b.max_scale);
+  if (!b.scale_lr.empty()) write_str(dir / "max_scale_lr", b.scale_lr);
+  if (!b.scale_f1f2.empty()) write_str(dir / "max_scale_f1f2", b.scale_f1f2);
   if (!b.effect_enable.empty()) write_str(dir / "effect_enable", b.effect_enable);
   if (b.effect_enable == "1") write_str(dir / "effect_lr", "1");
 }
@@ -508,6 +516,8 @@ long enter_standby(const std::vector<int>& fds) {
 void turn_off_all_leds() {
   namespace fs = std::filesystem;
   write_str("/sys/class/led_anim/max_scale", "0");
+  write_str("/sys/class/led_anim/max_scale_lr", "0");
+  write_str("/sys/class/led_anim/max_scale_f1f2", "0");
   write_str("/sys/class/led_anim/effect_enable", "0");
   write_str("/sys/class/led_anim/effect_rgb_hex_lr", "000000");
   write_str("/sys/class/led_anim/effect_rgb_hex_m", "000000");

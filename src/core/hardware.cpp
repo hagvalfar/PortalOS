@@ -50,6 +50,10 @@ void apply_rgb_leds(const PortalConfig& cfg, const ThemeSpec& active_theme) {
 
   if (cfg.rgb_mode == RgbMode::Off) {
     write_sysfs("/sys/class/led_anim/max_scale", "0");
+#ifdef PORTAL_TARGET_TG3040
+    write_sysfs("/sys/class/led_anim/max_scale_lr", "0");
+    write_sysfs("/sys/class/led_anim/max_scale_f1f2", "0");
+#endif
     write_sysfs("/sys/class/led_anim/effect_enable", "0");
     return;
   }
@@ -61,12 +65,25 @@ void apply_rgb_leds(const PortalConfig& cfg, const ThemeSpec& active_theme) {
   const std::string hex = (cfg.rgb_mode == RgbMode::ThemeSync)
                               ? rgb_hex_from_theme(active_theme)
                               : rgb_hex_for_preset(cfg.rgb_color);
-  write_sysfs("/sys/class/led_anim/effect_rgb_hex_lr", hex);
-  write_sysfs("/sys/class/led_anim/effect_rgb_hex_m", hex);
-  write_sysfs("/sys/class/led_anim/effect_cycles_lr", "1");
-  write_sysfs("/sys/class/led_anim/effect_duration_lr",
-              (cfg.rgb_mode == RgbMode::Pulse) ? "1200" : "10");
-  write_sysfs("/sys/class/led_anim/effect_lr", "1");
+#ifdef PORTAL_TARGET_TG3040
+  // The Brick has no joystick rings: its LEDs are the F1/F2 keys (f1, f2,
+  // brightness max_scale_f1f2), the top bar (m, max_scale) and the back
+  // (lr, max_scale_lr). Zones the firmware lacks are skipped.
+  static constexpr const char* kZones[] = {"lr", "m", "f1", "f2"};
+  const std::string s = std::to_string(scale);
+  write_sysfs("/sys/class/led_anim/max_scale_lr", s);
+  write_sysfs("/sys/class/led_anim/max_scale_f1f2", s);
+#else
+  static constexpr const char* kZones[] = {"lr", "m"};
+#endif
+  const char* duration = (cfg.rgb_mode == RgbMode::Pulse) ? "1200" : "10";
+  for (const char* z : kZones) {
+    const std::string base = std::string("/sys/class/led_anim/effect_");
+    write_sysfs((base + "rgb_hex_" + z).c_str(), hex);
+    write_sysfs((base + "cycles_" + z).c_str(), "1");
+    write_sysfs((base + "duration_" + z).c_str(), duration);
+    write_sysfs((base + z).c_str(), "1");
+  }
 }
 
 bool apply_system_datetime(int year, int month, int day, int hour, int minute) {

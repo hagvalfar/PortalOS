@@ -13,6 +13,7 @@
 
 #include "core/i18n.hpp"
 #include "ui/brick_theme.hpp"
+#include "ui/brick_draw.hpp"
 #include "ui/style.hpp"
 #include "ui/xmb.hpp"
 
@@ -387,6 +388,31 @@ void XmbApp::open_preview_screen(const std::string& name) {
     }
     if (name == "brick-settings") open_settings_page(SettingsEntry::Display);
     if (name == "brick-perf") open_settings_page(SettingsEntry::Performance);
+    if (name == "brick-lights") open_settings_page(SettingsEntry::Lighting);
+    // Sub-pages: brick-store, brick-myapps(-menu), brick-wifi, brick-osk,
+    // brick-bt, brick-storage, brick-info, brick-update, brick-vsh.
+    if (name == "brick-store") open_app_store();
+    if (name == "brick-myapps" || name == "brick-myapps-menu") {
+      open_my_apps();
+      const auto rows = my_app_rows();
+      if (name == "brick-myapps-menu" && !rows.empty()) open_app_menu(rows[0]);
+    }
+    if (name == "brick-wifi" || name == "brick-osk") {
+      screen_ = AppScreen::WifiSettingsView;
+      wifi_list_ = {{"PortalNet", 82, true, true}, {"Retro-Cafe", 64, true, false},
+                    {"Guest", 41, false, false}};
+      wifi_status_ = "PortalNet";
+      wifi_entering_pass_ = name == "brick-osk";
+      wifi_target_ssid_ = "Retro-Cafe";
+      wifi_password_ = "pixel";
+    }
+    if (name == "brick-bt") screen_ = AppScreen::BluetoothSettingsView;
+    if (name == "brick-storage") screen_ = AppScreen::StorageView;
+    if (name == "brick-info") screen_ = AppScreen::SystemInfoView;
+    if (name == "brick-update") screen_ = AppScreen::UpdateSettingsView;
+    if (name == "brick-vsh") {
+      screen_ = AppScreen::VshOverlay;
+    }
   } else if (name == "update-dl") {
     // Download screen without a download: progress is the size of an
     // existing PortalOS/updates/pending_ota.tar.gz.tmp.
@@ -698,7 +724,164 @@ XmbUpdateResult XmbApp::update_my_apps(const InputState& input) {
 // Rendering
 // ---------------------------------------------------------------------------
 
+// Tag of a catalogue app (installed, update, ...): 0 dim, 1 good, 2 accent.
+int XmbApp::store_tag(const CatalogApp& a, std::string& tag) {
+  const InstalledApp* inst = installed_package(a.manifest.id);
+  if (app_job_pending(a.manifest.id)) {
+    tag = app_download_progress(a);
+    if (tag.empty()) tag = tr(cfg_.language, "astore.working");
+    return 2;
+  }
+  if (!app_is_compatible(a.manifest)) {
+    tag = std::string(tr(cfg_.language, "astore.needs")) + a.manifest.min_portalos;
+    return 0;
+  }
+  if (inst && update_available(*inst)) {
+    tag = std::string(tr(cfg_.language, "astore.update")) + a.manifest.version;
+    return 2;
+  }
+  if (inst) {
+    tag = tr(cfg_.language, "common.installed");
+    return 1;
+  }
+  tag = tr(cfg_.language, a.downloadable() ? "common.available" : "astore.soon");
+  return 0;
+}
+
+std::string XmbApp::store_meta(const CatalogApp& a) const {
+  std::string meta = category_label(a.manifest.category);
+  if (a.downloadable()) meta += "  •  v" + a.manifest.version;
+  if (!a.manifest.author.empty()) meta += "  •  " + a.manifest.author;
+  const std::string size = format_size(a.size);
+  if (!size.empty()) meta += "  •  " + size;
+  return meta;
+}
+
+std::string XmbApp::store_icon(const CatalogApp& a) const {
+  const InstalledApp* inst = installed_package(a.manifest.id);
+  std::string icon = inst && !inst->icon_path.empty() ? inst->icon_path : cached_icon_path(a, cfg_.data_root);
+  return icon.empty() ? cfg_.assets_root + "/icons/sub_app.png" : icon;
+}
+
+// Name, description, tag and icon of a My Apps row: 0 dim, 1 good, 2 accent.
+int XmbApp::my_app_text(const MyAppRow& row, std::string& name, std::string& sub, std::string& tag,
+                        std::string& icon) {
+  const std::string lang = app_lang();
+  const bool online = !sysinfo_ip_.empty() && sysinfo_ip_ != "Not connected";
+  icon = cfg_.assets_root + "/icons/sub_app.png";
+  int tone = 0;
+  if (row.kind == MyAppRow::Kind::InputTester) {
+    name = tr(cfg_.language, "apps.input_tester");
+    sub = tr(cfg_.language, "apps.input_tester_sub");
+    tag = tr(cfg_.language, "apps.builtin");
+  } else if (row.kind == MyAppRow::Kind::KeyMapper) {
+    name = tr(cfg_.language, "apps.keymapper");
+    sub = tr(cfg_.language, "apps.keymapper_sub");
+    tag = tr(cfg_.language, "apps.builtin");
+  } else {
+    const InstalledApp& a = installed_apps_[row.index];
+    name = a.display_name(lang);
+    if (!a.icon_path.empty()) icon = a.icon_path;
+    if (a.kind == InstalledKind::Package) {
+      sub = a.manifest.description.get(lang);
+      if (a.is_service()) {
+        const bool running = service_running_[a.id];
+        tag = tr(cfg_.language, running ? "apps.running" : "apps.stopped");
+        tone = running ? 1 : 0;
+        const auto info = service_info_.find(a.id);
+        if (running && info != service_info_.end() && !info->second.empty()) {
+          std::string text = info->second;
+          for (auto p = text.find("{ip}"); p != std::string::npos; p = text.find("{ip}", p)) {
+            text.replace(p, 4, sysinfo_ip_);
+          }
+          sub = online ? text : tr(cfg_.language, "apps.no_network");
+        }
+      }
+      if (update_available(a)) {
+        tag = std::string(tr(cfg_.language, "astore.update")) + catalog_entry(a.id)->manifest.version;
+        tone = 2;
+      }
+    } else if (!a.replaced_by.empty()) {
+      sub = tr(cfg_.language, "apps.legacy_hint");
+      tag = tr(cfg_.language, "apps.legacy");
+      tone = 2;
+    } else {
+      sub = "/Apps/" + a.id;
+      tag = tr(cfg_.language, "apps.external");
+    }
+    if (app_job_pending(a.id)) {
+      tag = tr(cfg_.language, "astore.working");
+      tone = 2;
+    }
+  }
+  return tone;
+}
+
+void XmbApp::render_brick_app_store(Renderer& r) {
+  const std::string lang = app_lang();
+  const BrickTheme& th = brick_theme(cfg_.brick_theme);
+  std::string status;
+  if (catalog_fetching_) status = tr(cfg_.language, "astore.loading");
+  else if (catalog_offline_) status = tr(cfg_.language, "astore.offline");
+  else status = std::to_string(app_catalog_.size()) + " " + tr(cfg_.language, "astore.count");
+  brick::page_begin(r, th, cfg_.clock_12h, cfg_.show_battery_percent, tr(cfg_.language, "astore.title"), status, 2);
+  std::vector<brick::Row> rows;
+  for (const CatalogApp& a : app_catalog_) {
+    brick::Row row;
+    row.icon = store_icon(a);
+    row.title = a.manifest.name.get(lang);
+    row.sub = a.manifest.description.get(lang);
+    row.meta = store_meta(a);
+    row.tone = static_cast<brick::Tone>(store_tag(a, row.tag));
+    rows.push_back(std::move(row));
+  }
+  if (rows.empty()) {
+    r.draw_text(tr(cfg_.language, "astore.empty"), brick::width() * 0.5f, 360.0f, 22, th.sub, true);
+  }
+  brick::list(r, th, rows, app_store_cursor_, brick::kContentY, 96.0f, 2);
+  brick::page_end(r, th,
+                  {{ok_button(), tr(cfg_.language, "help.install")},
+                   {back_button(), tr(cfg_.language, "help.back")},
+                   {"X", tr(cfg_.language, "help.refresh")}},
+                  tr(cfg_.language, "brick.help_menu"));
+}
+
+void XmbApp::render_brick_my_apps(Renderer& r) {
+  const BrickTheme& th = brick_theme(cfg_.brick_theme);
+  brick::page_begin(r, th, cfg_.clock_12h, cfg_.show_battery_percent, tr(cfg_.language, "apps.title"), "", 2);
+  std::vector<brick::Row> rows;
+  for (const MyAppRow& mr : my_app_rows()) {
+    brick::Row row;
+    row.tone = static_cast<brick::Tone>(my_app_text(mr, row.title, row.sub, row.tag, row.icon));
+    rows.push_back(std::move(row));
+  }
+  brick::list(r, th, rows, my_apps_cursor_, brick::kContentY, 84.0f, 2);
+  if (app_menu_open_) {
+    std::vector<std::string> items;
+    for (int i = 0; i < static_cast<int>(app_menu_items_.size()); ++i) {
+      items.push_back(i == app_menu_confirm_ ? std::string(tr(cfg_.language, "apps.menu_confirm"))
+                                             : app_menu_items_[i].label);
+    }
+    brick::dialog(r, th, app_menu_title_, items, app_menu_cursor_, 2);
+    brick::page_end(r, th,
+                    {{ok_button(), tr(cfg_.language, "help.confirm")},
+                     {back_button(), tr(cfg_.language, "help.back")},
+                     {"X", tr(cfg_.language, "help.close")}},
+                    "");
+    return;
+  }
+  brick::page_end(r, th,
+                  {{ok_button(), tr(cfg_.language, "help.open")},
+                   {back_button(), tr(cfg_.language, "help.back")},
+                   {"X", tr(cfg_.language, "help.app_options")}},
+                  tr(cfg_.language, "brick.help_menu"));
+}
+
 void XmbApp::render_app_store(Renderer& r) {
+  if (brick_mode()) {
+    render_brick_app_store(r);
+    return;
+  }
   const std::string lang = app_lang();
   r.draw_rounded_rect(110.0f, 86.0f, 1060.0f, 560.0f, style::kRadius, style::kSurface);
   r.draw_text(tr(cfg_.language, "astore.title"), 150.0f, 114.0f, 28, kWhite);
@@ -718,47 +901,24 @@ void XmbApp::render_app_store(Renderer& r) {
     r.draw_text(std::to_string(app_store_cursor_ + 1) + " / " + std::to_string(total), 1130.0f, 114.0f,
                 17, kDimText, false, true);
   }
-  const std::string default_icon = cfg_.assets_root + "/icons/sub_app.png";
   for (int i = first; i < last; ++i) {
     const CatalogApp& a = app_catalog_[i];
     const float ry = kRowTop + static_cast<float>(i - first) * kRowStep;
     if (i == app_store_cursor_) {
       r.draw_rounded_rect(142.0f, ry + kFocusTop, 996.0f, kFocusHeight, style::kRadius, style::kFocus);
     }
-    const InstalledApp* inst = installed_package(a.manifest.id);
-    std::string icon = inst && !inst->icon_path.empty() ? inst->icon_path : cached_icon_path(a, cfg_.data_root);
-    if (icon.empty()) icon = default_icon;
+    const std::string icon = store_icon(a);
     if (GLuint tex = r.load_image_texture(icon)) r.draw_texture(tex, 164.0f, ry + kIconY, 56.0f, 56.0f);
 
     std::string tag;
-    Color4 tag_color = kDimText;
-    if (app_job_pending(a.manifest.id)) {
-      tag = app_download_progress(a);
-      if (tag.empty()) tag = tr(cfg_.language, "astore.working");
-      tag_color = kAccentText;
-    } else if (!app_is_compatible(a.manifest)) {
-      tag = std::string(tr(cfg_.language, "astore.needs")) + a.manifest.min_portalos;
-    } else if (inst && update_available(*inst)) {
-      tag = std::string(tr(cfg_.language, "astore.update")) + a.manifest.version;
-      tag_color = kAccentText;
-    } else if (inst) {
-      tag = tr(cfg_.language, "common.installed");
-      tag_color = kGoodText;
-    } else if (!a.downloadable()) {
-      tag = tr(cfg_.language, "astore.soon");
-    } else {
-      tag = tr(cfg_.language, "common.available");
-    }
+    const int tone = store_tag(a, tag);
+    const Color4 tag_color = tone == 1 ? kGoodText : (tone == 2 ? kAccentText : kDimText);
     const float tag_w = static_cast<float>(r.measure_text_width(tag, 17));
     r.draw_text(tag, 1116.0f, ry + 6.0f, 17, tag_color, false, true);
     r.draw_text(fit_text(r, a.manifest.name.get(lang), 22, 1116.0f - 238.0f - tag_w - 24.0f), 238.0f,
                 ry + 1.0f, 22, kWhite);
 
-    std::string meta = category_label(a.manifest.category);
-    if (a.downloadable()) meta += "  •  v" + a.manifest.version;
-    if (!a.manifest.author.empty()) meta += "  •  " + a.manifest.author;
-    const std::string size = format_size(a.size);
-    if (!size.empty()) meta += "  •  " + size;
+    const std::string meta = store_meta(a);
     r.draw_text(fit_text(r, a.manifest.description.get(lang), 17, 860.0f), 238.0f, ry + 30.0f, 17, kSubText);
     r.draw_text(fit_text(r, meta, 15, 860.0f), 238.0f, ry + 52.0f, 15, kDimText);
   }
@@ -767,6 +927,10 @@ void XmbApp::render_app_store(Renderer& r) {
 }
 
 void XmbApp::render_my_apps(Renderer& r) {
+  if (brick_mode()) {
+    render_brick_my_apps(r);
+    return;
+  }
   const std::string lang = app_lang();
   r.draw_rounded_rect(110.0f, 86.0f, 1060.0f, 560.0f, style::kRadius, style::kSurface);
   r.draw_text(tr(cfg_.language, "apps.title"), 150.0f, 114.0f, 28, kWhite);
@@ -780,60 +944,15 @@ void XmbApp::render_my_apps(Renderer& r) {
     r.draw_text(std::to_string(my_apps_cursor_ + 1) + " / " + std::to_string(total), 1130.0f, 114.0f, 17,
                 kDimText, false, true);
   }
-  const std::string icons = cfg_.assets_root + "/icons/";
-  const bool online = !sysinfo_ip_.empty() && sysinfo_ip_ != "Not connected";
   for (int i = first; i < last; ++i) {
     const MyAppRow& row = rows[i];
     const float ry = kRowTop + static_cast<float>(i - first) * kRowStep;
     if (i == my_apps_cursor_) {
       r.draw_rounded_rect(142.0f, ry + kFocusTop, 996.0f, kFocusHeight, style::kRadius, style::kFocus);
     }
-    std::string name, sub, tag, icon = icons + "sub_app.png";
-    Color4 tag_color = kDimText;
-    if (row.kind == MyAppRow::Kind::InputTester) {
-      name = tr(cfg_.language, "apps.input_tester");
-      sub = tr(cfg_.language, "apps.input_tester_sub");
-      tag = tr(cfg_.language, "apps.builtin");
-    } else if (row.kind == MyAppRow::Kind::KeyMapper) {
-      name = tr(cfg_.language, "apps.keymapper");
-      sub = tr(cfg_.language, "apps.keymapper_sub");
-      tag = tr(cfg_.language, "apps.builtin");
-    } else {
-      const InstalledApp& a = installed_apps_[row.index];
-      name = a.display_name(lang);
-      if (!a.icon_path.empty()) icon = a.icon_path;
-      if (a.kind == InstalledKind::Package) {
-        sub = a.manifest.description.get(lang);
-        if (a.is_service()) {
-          const bool running = service_running_[a.id];
-          tag = tr(cfg_.language, running ? "apps.running" : "apps.stopped");
-          tag_color = running ? kGoodText : kDimText;
-          const auto info = service_info_.find(a.id);
-          if (running && info != service_info_.end() && !info->second.empty()) {
-            std::string text = info->second;
-            for (auto p = text.find("{ip}"); p != std::string::npos; p = text.find("{ip}", p)) {
-              text.replace(p, 4, sysinfo_ip_);
-            }
-            sub = online ? text : tr(cfg_.language, "apps.no_network");
-          }
-        }
-        if (update_available(a)) {
-          tag = std::string(tr(cfg_.language, "astore.update")) + catalog_entry(a.id)->manifest.version;
-          tag_color = kAccentText;
-        }
-      } else if (!a.replaced_by.empty()) {
-        sub = tr(cfg_.language, "apps.legacy_hint");
-        tag = tr(cfg_.language, "apps.legacy");
-        tag_color = kAccentText;
-      } else {
-        sub = "/Apps/" + a.id;
-        tag = tr(cfg_.language, "apps.external");
-      }
-      if (app_job_pending(a.id)) {
-        tag = tr(cfg_.language, "astore.working");
-        tag_color = kAccentText;
-      }
-    }
+    std::string name, sub, tag, icon;
+    const int tone = my_app_text(row, name, sub, tag, icon);
+    const Color4 tag_color = tone == 1 ? kGoodText : (tone == 2 ? kAccentText : kDimText);
     if (GLuint tex = r.load_image_texture(icon)) r.draw_texture(tex, 164.0f, ry + kIconY, 56.0f, 56.0f);
     const float tag_w = tag.empty() ? 0.0f : static_cast<float>(r.measure_text_width(tag, 17));
     if (!tag.empty()) r.draw_text(tag, 1116.0f, ry + 12.0f, 17, tag_color, false, true);

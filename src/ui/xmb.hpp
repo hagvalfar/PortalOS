@@ -221,6 +221,17 @@ class XmbApp {
   void open_app_menu(const MyAppRow& row);
   std::string app_lang() const;
   std::string category_label(const std::string& category) const;
+  int store_tag(const CatalogApp& a, std::string& tag);
+  std::string store_meta(const CatalogApp& a) const;
+  std::string store_icon(const CatalogApp& a) const;
+  int my_app_text(const MyAppRow& row, std::string& name, std::string& sub, std::string& tag, std::string& icon);
+  // PortalRetro look of the sub-pages (brick mode): src/ui/xmb_apps.cpp and
+  // render_brick_subpage() in src/ui/xmb.cpp.
+  void render_brick_app_store(Renderer& r);
+  void render_brick_my_apps(Renderer& r);
+  bool render_brick_subpage(Renderer& r);
+  const char* ok_button() const { return cfg_.swap_xo ? "B" : "A"; }
+  const char* back_button() const { return cfg_.swap_xo ? "A" : "B"; }
 
   // Brick home screen (src/ui/xmb_brick.cpp): tabs Recent / Games / Apps /
   // System, drawn in the panel's native 1024x768. Used instead of the XMB
