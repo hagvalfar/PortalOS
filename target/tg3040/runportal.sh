@@ -80,6 +80,9 @@ boot_mark() {
 echo "=== boot $(date '+%Y-%m-%d %H:%M:%S' 2>/dev/null)" >> "${BOOT_LOG}"
 CPU0=/sys/devices/system/cpu/cpu0/cpufreq
 boot_mark "start (gov $(cat ${CPU0}/scaling_governor 2>/dev/null), $(cat ${CPU0}/scaling_cur_freq 2>/dev/null) kHz)"
+# A card that was not cleanly unmounted (e.g. after USB/MTP) can slow the
+# boot: note the kernel's FAT messages.
+dmesg 2>/dev/null | grep -iE 'FAT-fs|fsck' | tail -n 3 | sed 's/^/  dmesg: /' >> "${BOOT_LOG}"
 
 # Full clock while booting; back to ondemand once PortalRetro runs (not
 # while a game or app runs: portal-xmb is then unloaded and the launch

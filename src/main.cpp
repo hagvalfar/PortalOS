@@ -53,12 +53,24 @@ int main(int argc, char* argv[]) {
 
   const std::string config_path = cfg.data_root + "/PortalOS/portal.conf";
   portal::load_config(config_path, cfg);
+  if (mark_boot) portal::boot_mark(cfg.data_root, "config loaded");
   if (!cli_data_root.empty()) cfg.data_root = cli_data_root;
   if (!cli_assets_root.empty()) cfg.assets_root = cli_assets_root;
 
   const Uint32 sdl_flags =
       (resize_ui || ota_ui) ? SDL_INIT_VIDEO : (SDL_INIT_VIDEO | SDL_INIT_AUDIO | SDL_INIT_GAMECONTROLLER);
-  if (SDL_Init(sdl_flags) != 0) {
+  // One subsystem at a time, each with its own boot step: the SDL start
+  // varies from 1.5 to 10 s on the Brick and the steps show which part.
+  bool sdl_ok = SDL_Init(0) == 0;
+  struct { Uint32 flag; const char* name; } subsystems[] = {
+      {SDL_INIT_VIDEO, "SDL video"}, {SDL_INIT_AUDIO, "SDL audio"},
+      {SDL_INIT_GAMECONTROLLER, "SDL controller"}};
+  for (const auto& sub : subsystems) {
+    if (!sdl_ok || !(sdl_flags & sub.flag)) continue;
+    sdl_ok = SDL_InitSubSystem(sub.flag) == 0;
+    if (mark_boot && sdl_ok) portal::boot_mark(cfg.data_root, sub.name);
+  }
+  if (!sdl_ok) {
     std::cerr << "[PortalOS] SDL_Init failed: " << SDL_GetError() << "\n";
     return 1;
   }
