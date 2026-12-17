@@ -102,7 +102,7 @@ start_log_copy() {
       sleep 0.5 2>/dev/null || sleep 1
       i=$((i + 1))
     done
-    while true; do flush_logs; sleep 2; done ) </dev/null &
+    while true; do flush_logs; sleep 5; done ) </dev/null &
   LOG_COPY_PID=$!
 }
 stop_log_copy() {
@@ -679,7 +679,21 @@ if [ -z "${PORTAL_OTA_RESTART:-}" ] && [ -f "${PORTAL_DIR}/portal.conf" ]; then
   fi
 fi
 
+# Back from a game or an app: their launch scripts may have left the CPU at
+# full clock (performance, raised min_freq), which kept the Brick hot in the
+# menu. PortalRetro needs no more than ondemand.
+menu_clock() {
+  for c in /sys/devices/system/cpu/cpu[0-9]*/cpufreq; do
+    [ -w "${c}/scaling_governor" ] && echo ondemand > "${c}/scaling_governor" 2>/dev/null
+    [ -w "${c}/scaling_min_freq" ] && cat "${c}/cpuinfo_min_freq" > "${c}/scaling_min_freq" 2>/dev/null
+    [ -w "${c}/scaling_max_freq" ] && cat "${c}/cpuinfo_max_freq" > "${c}/scaling_max_freq" 2>/dev/null
+  done
+  return 0
+}
+FIRST_RUN=1
 while true; do
+  [ "${FIRST_RUN}" = 1 ] || [ -f /tmp/stay_awake ] || menu_clock
+  FIRST_RUN=0
   speaker_hold_until_first_frame
   "${BIN}" --data-root "${SDCARD}" --assets "${ASSETS}" --fullscreen ${EXTRA_ARGS}
   rc=$?  # first: every later command would overwrite $?

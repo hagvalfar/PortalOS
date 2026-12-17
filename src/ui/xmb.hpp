@@ -117,6 +117,10 @@ class XmbApp {
   void open_preview_screen(const std::string& name);
   XmbUpdateResult update(float dt, const InputState& input);
   void render(Renderer& r);
+  // PortalRetro has no idle animations: main.cpp may then draw fewer frames
+  // (less GPU load and heat on the Brick). Not during coldboot or the
+  // resize/OTA progress screen.
+  bool can_idle() const { return brick_mode() && screen_ != AppScreen::Coldboot && !resize_ui_mode_; }
 
  private:
   XmbUpdateResult update_frame(float dt, const InputState& input);

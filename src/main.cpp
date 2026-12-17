@@ -164,6 +164,12 @@ int main(int argc, char* argv[]) {
     Uint64 prev_ticks = SDL_GetPerformanceCounter();
     const double freq = static_cast<double>(SDL_GetPerformanceFrequency());
 
+    // Idle: no input for 2 s in PortalRetro (no animations there) -> draw
+    // ~12 frames per second instead of 60. Input is still read every 16 ms,
+    // and the first input draws at full rate again.
+    Uint32 last_activity = SDL_GetTicks();
+    int idle_skip = 0;
+
     while (true) {
       const Uint64 now = SDL_GetPerformanceCounter();
       float dt = static_cast<float>((now - prev_ticks) / freq);
@@ -175,6 +181,24 @@ int main(int argc, char* argv[]) {
       if (res.should_quit) {
         exit_code = res.exit_code;
         break;
+      }
+
+      bool active = !input.text_input.empty() || input.backspace_pressed;
+      for (std::size_t i = 0; i < input.held.size() && !active; ++i) active = input.held[i] || input.pressed[i];
+      for (bool b : input.raw_btn_held) active = active || b;
+      constexpr int kDead = 8000;
+      active = active || std::abs(input.analog_x) > kDead || std::abs(input.analog_y) > kDead ||
+               std::abs(input.right_x) > kDead || std::abs(input.right_y) > kDead;
+      const Uint32 ticks = SDL_GetTicks();
+      if (active) last_activity = ticks;
+      if (!first_frame && app.can_idle() && ticks - last_activity > 2000) {
+        if (++idle_skip < 5) {
+          SDL_Delay(16);
+          continue;
+        }
+        idle_skip = 0;
+      } else {
+        idle_skip = 0;
       }
 
       app.render(renderer);
