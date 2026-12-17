@@ -5,7 +5,7 @@
 //
 //   Recent  - last played games as a cover carousel
 //   Games   - one tile per console, then that console's game list
-//   Apps    - installed PortalOS apps, PortMaster ports, App Store, My Apps
+//   Apps    - installed PortalOS apps, App Store, My Apps (ports are games)
 //   System  - Wi-Fi, Bluetooth, themes, settings pages, update, power
 //
 // Everything it shows comes from what portal-xmb already loads (games_,
@@ -310,6 +310,26 @@ void XmbApp::draw_brick_backdrop(Renderer& r) {
   draw_brick_background(r, brick_theme(cfg_.brick_theme), Renderer::kWidth, Renderer::kHeight);
 }
 
+namespace {
+struct PortKind {
+  const char* id;
+  const char* name;
+  const char* short_name;
+};
+constexpr PortKind kPortKinds[] = {
+    {"RPGMaker", "RPG Maker", "RPG"},
+    {"DC", "Dreamcast", "DC"},
+    {"NDS", "Nintendo DS", "NDS"},
+    {"Ports", "Ports", "PORTS"},
+};
+const char* port_kind_name(const std::string& id) {
+  for (const auto& k : kPortKinds) {
+    if (id == k.id) return k.name;
+  }
+  return "Ports";
+}
+}  // namespace
+
 void XmbApp::rebuild_brick_systems() {
   std::string open_id;
   if (brick_system_ >= 0 && brick_system_ < static_cast<int>(brick_systems_.size())) {
@@ -332,6 +352,15 @@ void XmbApp::rebuild_brick_systems() {
     if (games_[i].retro_core.empty() && is_psp_format(games_[i].format)) psp.games.push_back(i);
   }
   if (!psp.games.empty()) brick_systems_.push_back(std::move(psp));
+  // Ports (/Data/ports): games of the PortalOS players get a tile of their
+  // own, everything else (PortMaster, OldBits, ...) shares "Ports".
+  for (const auto& kind : kPortKinds) {
+    BrickSystem sys{std::string("PORT_") + kind.id, kind.name, kind.short_name, {}};
+    for (int i = 0; i < static_cast<int>(games_.size()); ++i) {
+      if (games_[i].format == "Port" && games_[i].port_kind == kind.id) sys.games.push_back(i);
+    }
+    if (!sys.games.empty()) brick_systems_.push_back(std::move(sys));
+  }
   for (auto& sys : brick_systems_) {
     std::sort(sys.games.begin(), sys.games.end(), [this](int a, int b) { return games_[a].title < games_[b].title; });
   }
@@ -350,7 +379,7 @@ std::vector<XmbApp::BrickItem> XmbApp::brick_items(BrickTab tab) const {
   const Language lang = cfg_.language;
   std::vector<BrickItem> items;
   auto system_name = [](const PspGameEntry& g) -> std::string {
-    if (g.format == "Port") return "PortMaster";
+    if (g.format == "Port") return port_kind_name(g.port_kind);
     for (const auto& spec : retro_system_specs()) {
       if (!g.retro_core.empty() && g.disc_id == spec.id) return spec.name;
     }
@@ -397,11 +426,6 @@ std::vector<XmbApp::BrickItem> XmbApp::brick_items(BrickTab tab) const {
         if (a.is_service() || a.id == "jukahub") continue;
         std::string desc = a.kind == InstalledKind::Package ? a.manifest.description.get(app_lang()) : "";
         items.push_back({BrickItem::Kind::App, i, a.display_name(app_lang()), desc, a.icon_path});
-      }
-      for (int i = 0; i < static_cast<int>(games_.size()); ++i) {
-        if (games_[i].format == "Port") {
-          items.push_back({BrickItem::Kind::Game, i, games_[i].title, "PortMaster", games_[i].icon_path});
-        }
       }
       items.push_back({BrickItem::Kind::Store, -1, tr(lang, "store.apps"), tr(lang, "store.apps_sub"),
                        cfg_.assets_root + "/icons/sub_app_store.png"});

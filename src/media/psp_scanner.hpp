@@ -27,6 +27,10 @@ struct PspGameEntry {
   uint64_t size_bytes = 0;
   std::string retro_core;       // Non-empty for classic Libretro ROMs (TG3040 Brick)
   bool retro_high_perf = false; // True for PSX / Amiga / Sega CD
+  // Ports only: what the script in /Data/ports starts, from the marker line
+  // the PortalOS apps write into their stubs: "RPGMaker" (mkxp-z, EasyRPG),
+  // "DC" (Flycast), "NDS" (DraStic), otherwise "Ports".
+  std::string port_kind;
 };
 
 // Parses a binary PARAM.SFO buffer (\0PSF magic).

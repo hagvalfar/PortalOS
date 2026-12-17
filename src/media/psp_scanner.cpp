@@ -535,6 +535,21 @@ std::vector<PspGameEntry> scan_ports(const std::string& data_root) {
     e.path = script.string();
     e.format = "Port";
     e.title = script.stem().string();
+    e.port_kind = "Ports";
+    {
+      std::ifstream in(script, std::ios::binary);
+      char buf[512] = {};
+      in.read(buf, sizeof(buf) - 1);
+      const std::string head(buf, static_cast<std::size_t>(in.gcount()));
+      if (head.find("# portalos-mkxp-z") != std::string::npos ||
+          head.find("# portalos-easyrpg") != std::string::npos) {
+        e.port_kind = "RPGMaker";
+      } else if (head.find("# portalos-flycast") != std::string::npos) {
+        e.port_kind = "DC";
+      } else if (head.find("# portalos-drastic") != std::string::npos) {
+        e.port_kind = "NDS";
+      }
+    }
     if (auto it = info.find(script.filename().string()); it != info.end()) {
       if (!it->second.first.empty()) e.title = it->second.first;
       e.icon_path = it->second.second;
