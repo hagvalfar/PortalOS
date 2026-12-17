@@ -97,7 +97,7 @@ constexpr SystemEntryInfo kSystemEntries[] = {
     {SettingsEntry::Bluetooth, "set.bt", "set.bt_sub", "sub_bluetooth.png"},
     {SettingsEntry::Display, "brick.display", "brick.display_sub", "sub_clock.png"},
     {SettingsEntry::Controls, "set.controls", "set.controls_sub", "cat_game.png"},
-    {SettingsEntry::Performance, "set.perf", "set.perf_sub", "sub_cfw.png"},
+    {SettingsEntry::Performance, "brick.perf", "brick.perf_sub", "sub_cfw.png"},
     {SettingsEntry::Lighting, "set.rgb", "set.rgb_sub", "cat_settings.png"},
     {SettingsEntry::Update, "set.update", "set.update_sub", "sub_refresh.png"},
     {SettingsEntry::Storage, "set.storage", "set.storage_sub", "sub_app.png"},

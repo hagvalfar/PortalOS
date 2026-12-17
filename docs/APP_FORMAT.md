@@ -79,6 +79,7 @@ my-app-1.0.0.zip
 | `author`, `license`, `homepage` | no | Shown in the store. Use an SPDX id for `license`. |
 | `category` | no | One of `Games`, `Emulation`, `Media`, `Streaming`, `ROM Management`, `File Transfer`, `Sync`, `Tools`, `Developer Tools` (these are translated). Other values are shown as written. |
 | `min_portalos` | no | Oldest PortalOS version the app works with, e.g. `0.45`. Older systems show *Needs PortalOS …* and do not install it. |
+| `devices` | no | Devices the app is made for: a list of `tg5040` (Smart Pro), `tg5050` (Smart Pro S), `tg3040` (Brick). The store of other devices hides it. Honoured from PortalOS 0.52, so set `min_portalos` to `0.52` as well. Without it the app is offered on every device. |
 | `needs` | no | Informational list, currently `network`. |
 | `launch` | `app` | Entry script, default `launch.sh`. |
 | `service.start` | `service` | Starts the service and **returns** (see 5). |

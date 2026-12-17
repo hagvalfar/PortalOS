@@ -328,6 +328,19 @@ void test_app_manifest() {
   m.min_portalos = "0.1";
   assert(portal::app_is_compatible(m));
 
+  // "devices": catalog entries for another device are left out.
+  {
+    const std::string other = std::string(portal::portal_device_id()) == "tg3040" ? "tg5040" : "tg3040";
+    const std::string cat = std::string(R"({"schema": 1, "apps": [)") +
+        R"({"schema": 1, "id": "mine", "version": "1.0", "name": "M", "devices": [")" +
+        portal::portal_device_id() + R"("]},)" +
+        R"({"schema": 1, "id": "other", "version": "1.0", "name": "O", "devices": [")" + other + R"("]},)" +
+        R"({"schema": 1, "id": "all", "version": "1.0", "name": "A"}]})";
+    std::vector<portal::CatalogApp> list;
+    assert(portal::parse_app_catalog(cat, list, err, nullptr));
+    assert(list.size() == 2 && list[0].manifest.id == "mine" && list[1].manifest.id == "all");
+  }
+
   // The bundled catalog parses and has every app of the old store.
   std::ifstream in(std::string(SOURCE_DIR_ASSETS) + "/app_store/catalog.json");
   std::stringstream ss;

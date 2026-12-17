@@ -350,6 +350,9 @@ bool parse_app_manifest(const JsonValue& v, AppManifest& out, std::string& err) 
   for (const auto& n : v["needs"].items()) {
     if (n.is_string()) m.needs.push_back(n.as_string());
   }
+  for (const auto& d : v["devices"].items()) {
+    if (d.is_string()) m.devices.push_back(d.as_string());
+  }
 
   const std::string type = v["type"].string_or("app");
   if (type == "app") {
@@ -402,6 +405,21 @@ bool app_is_compatible(const AppManifest& m) {
   return m.min_portalos.empty() || !is_newer_version(m.min_portalos, kPortalOsVersion);
 }
 
+const char* portal_device_id() {
+#ifdef PORTAL_TARGET_TG3040
+  return "tg3040";
+#elif defined(PORTAL_TARGET_TG5040)
+  return "tg5040";
+#else
+  return "tg5050";
+#endif
+}
+
+bool app_is_for_this_device(const AppManifest& m) {
+  if (m.devices.empty()) return true;
+  return std::find(m.devices.begin(), m.devices.end(), portal_device_id()) != m.devices.end();
+}
+
 bool parse_app_catalog(const std::string& json_text, std::vector<CatalogApp>& out,
                        std::string& err, std::vector<std::string>* warnings) {
   JsonValue root;
@@ -424,6 +442,7 @@ bool parse_app_catalog(const std::string& json_text, std::vector<CatalogApp>& ou
       if (warnings) warnings->push_back(entry["id"].as_string() + ": " + merr);
       continue;
     }
+    if (!app_is_for_this_device(app.manifest)) continue;  // made for another device
     if (!seen.insert(app.manifest.id).second) {
       if (warnings) warnings->push_back(app.manifest.id + ": duplicate id");
       continue;

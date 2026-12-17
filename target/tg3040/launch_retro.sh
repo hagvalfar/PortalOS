@@ -39,27 +39,74 @@ if [ -z "${CORE_PATH}" ]; then
   exit 1
 fi
 
-# Power profile: performance for PSX/Amiga/Sega CD, ondemand for 8/16-bit
-GOV="ondemand"
-[ "${HIGH_PERF}" = "1" ] && GOV="performance"
-for g in /sys/devices/system/cpu/cpu*/cpufreq/scaling_governor; do
-  [ -w "$g" ] && echo "${GOV}" >"$g" 2>/dev/null || true
-done
+CFG_FILE="${SD}/PortalOS/portal.conf"
+read_conf() {
+  val=""
+  [ -f "${CFG_FILE}" ] && val="$(sed -n "s/^$1=//p" "${CFG_FILE}" | tr -d '\r' | tail -n 1)"
+  [ -n "${val}" ] && printf '%s' "${val}" || printf '%s' "$2"
+}
+
+# CPU (Settings > Performance & RetroArch): Balanced is "Auto": full clock
+# only for the systems that need it (PS1, Amiga, Sega CD, ...).
+set_cpu() {
+  for c in /sys/devices/system/cpu/cpu[0-9]*; do
+    [ -w "${c}/online" ] && echo 1 >"${c}/online" 2>/dev/null
+    [ -w "${c}/cpufreq/scaling_governor" ] && echo "$1" >"${c}/cpufreq/scaling_governor" 2>/dev/null
+    [ -n "${2:-}" ] && [ -w "${c}/cpufreq/scaling_max_freq" ] && \
+      cat "${c}/cpufreq/$2" >"${c}/cpufreq/scaling_max_freq" 2>/dev/null
+    [ -n "${3:-}" ] && [ -w "${c}/cpufreq/scaling_min_freq" ] && \
+      cat "${c}/cpufreq/$3" >"${c}/cpufreq/scaling_min_freq" 2>/dev/null
+  done
+  return 0
+}
+CPU_PROFILE="$(read_conf cpu_profile Balanced)"
+case "${CPU_PROFILE}" in
+  Powersave)   GOV="ondemand" ;;
+  Performance) GOV="performance" ;;
+  Max)         GOV="performance" ;;
+  *)           GOV="ondemand"; [ "${HIGH_PERF}" = "1" ] && GOV="performance" ;;
+esac
+if [ "${CPU_PROFILE}" = "Max" ]; then
+  set_cpu "${GOV}" cpuinfo_max_freq cpuinfo_max_freq
+else
+  set_cpu "${GOV}" cpuinfo_max_freq cpuinfo_min_freq
+fi
+
+# Picture and game options: appended to RetroArch's own config for this
+# start only (--appendconfig), so retroarch.cfg itself stays untouched.
+on_off() { [ "$(read_conf "$1" false)" = "true" ] && echo true || echo false; }
+APPEND_CFG="/tmp/portal_retro_append.cfg"
+{
+  echo "fps_show = \"$(on_off ra_show_fps)\""
+  echo "video_smooth = \"$(on_off ra_smooth)\""
+  echo "rewind_enable = \"$(on_off ra_rewind)\""
+  echo "savestate_auto_save = \"$(on_off ra_autosave)\""
+  echo "savestate_auto_load = \"$(on_off ra_autosave)\""
+  case "$(read_conf ra_scaling core)" in
+    integer)
+      echo 'video_scale_integer = "true"'
+      echo 'aspect_ratio_index = "22"' ;;   # core provided
+    full)
+      echo 'video_scale_integer = "false"'
+      echo 'aspect_ratio_index = "24"' ;;   # full
+    *)
+      echo 'video_scale_integer = "false"'
+      echo 'aspect_ratio_index = "22"' ;;   # core provided
+  esac
+} >"${APPEND_CFG}"
 
 export LD_LIBRARY_PATH="/usr/trimui/lib:/usr/lib:${RA_DIR}/lib${LD_LIBRARY_PATH:+:${LD_LIBRARY_PATH}}"
 export HOME="${RA_DIR}"
 
-echo "[launch_retro] Launching ${ROM_PATH} with ${CORE_PATH} (gov=${GOV})" >>"${LOG}"
+echo "[launch_retro] Launching ${ROM_PATH} with ${CORE_PATH} (cpu=${CPU_PROFILE}, gov=${GOV})" >>"${LOG}"
 echo 1 >/tmp/stay_awake
 cd "${RA_DIR}" || exit 1
-"${RA_BIN}" -v -L "${CORE_PATH}" "${ROM_PATH}" >>"${LOG}" 2>&1
+"${RA_BIN}" -v -L "${CORE_PATH}" --appendconfig "${APPEND_CFG}" "${ROM_PATH}" >>"${LOG}" 2>&1
 rc=$?
 rm -f /tmp/stay_awake
 
-# Restore ondemand governor after exit
-for g in /sys/devices/system/cpu/cpu*/cpufreq/scaling_governor; do
-  [ -w "$g" ] && echo "ondemand" >"$g" 2>/dev/null || true
-done
+# Back to normal clocks for PortalRetro.
+set_cpu ondemand cpuinfo_max_freq cpuinfo_min_freq
 
 echo "[launch_retro] Exited with rc=${rc}" >>"${LOG}"
 exit "${rc}"

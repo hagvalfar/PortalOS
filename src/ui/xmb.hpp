@@ -250,6 +250,7 @@ class XmbApp {
   AppScreen home_screen() const { return brick_mode() ? AppScreen::BrickHome : AppScreen::MainXmb; }
   // Theme picker (System > Themes): every move applies the theme at once;
   // Cancel goes back to brick_picker_orig_.
+  bool brick_psp_app_ = false;  // PPSSPP app installed (at the last library scan)
   bool brick_picker_open_ = false;
   int brick_picker_cursor_ = 0;
   std::string brick_picker_orig_;

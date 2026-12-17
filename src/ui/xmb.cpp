@@ -392,9 +392,10 @@ void XmbApp::init() {
       std::filesystem::remove("/tmp/portal_app_message", ec);
       if (!msg.empty()) show_toast(msg, 8.0f);
     }
-  } else if (cfg_.skip_coldboot && cfg_.setup_completed) {
-    // "Skip Coldboot": no animation, but the bootscreen is still shown
-    // briefly (fully visible, then the coldboot's own fade-out).
+  } else if ((cfg_.skip_coldboot || brick_mode()) && cfg_.setup_completed) {
+    // "Skip Coldboot" (and always on the Brick, whose PortalRetro has no
+    // wave animation): the bootscreen is only shown briefly (fully visible,
+    // then the coldboot's own fade-out).
     screen_ = AppScreen::Coldboot;
     state_timer_ = kColdbootSkipStart;
   } else {
@@ -532,6 +533,7 @@ void XmbApp::reload_libraries() {
     return;
   }
   if (library_thread_.joinable()) library_thread_.join();
+  brick_psp_app_ = path_exists(cfg_.data_root + "/PortalOS/apps/ppsspp-powervr");
   library_loading_ = true;
   library_done_.store(false);
   const std::string root = cfg_.data_root;
@@ -2984,8 +2986,9 @@ std::vector<SettingRow> XmbApp::build_settings_rows(SettingsEntry page) {
       if (!brick_mode()) {
         rows.push_back({t("cfw.monthly"), on_off(cfg_.monthly_colors), toggle(cfg_.monthly_colors), {}});
         rows.push_back({t("cfw.pic1"), on_off(cfg_.show_pic1), toggle(cfg_.show_pic1), {}});
+        // PortalRetro always shows the bootscreen only briefly.
+        rows.push_back({t("cfw.skip_cold"), yes_no(cfg_.skip_coldboot), toggle(cfg_.skip_coldboot), {}});
       }
-      rows.push_back({t("cfw.skip_cold"), yes_no(cfg_.skip_coldboot), toggle(cfg_.skip_coldboot), {}});
       if (!brick_mode()) {
         rows.push_back({t("cfw.skip_game"), yes_no(cfg_.skip_gameboot), toggle(cfg_.skip_gameboot), {}});
       }
@@ -3072,13 +3075,33 @@ std::vector<SettingRow> XmbApp::build_settings_rows(SettingsEntry page) {
     }
 
     case SettingsEntry::Performance:
+      if (brick_mode()) {
+        // PortalRetro: options for RetroArch (launch_retro.sh). PPSSPP is a
+        // Store app on the Brick and keeps its own settings.
+        static constexpr const char* kCpuKeys[4] = {"brick.cpu_save", "brick.cpu_auto",
+                                                    "brick.cpu_perf", "brick.cpu_max"};
+        rows.push_back({t("brick.cpu"), t(kCpuKeys[static_cast<int>(cfg_.cpu_profile) & 3]),
+                        cycle(cfg_.cpu_profile, 4), {}});
+        rows.push_back({t("brick.ra_fps"), on_off(cfg_.ra_show_fps), toggle(cfg_.ra_show_fps), {}});
+        static constexpr const char* kScales[3] = {"core", "integer", "full"};
+        int scale = 0;
+        for (int k = 0; k < 3; ++k) {
+          if (cfg_.ra_scaling == kScales[k]) scale = k;
+        }
+        rows.push_back({t("brick.ra_scaling"), t((std::string("brick.scale_") + kScales[scale]).c_str()),
+                        [this, scale](int dir) {
+                          cfg_.ra_scaling = kScales[(scale + (dir < 0 ? 2 : 1)) % 3];
+                          config_dirty_ = true;
+                        },
+                        {}});
+        rows.push_back({t("brick.ra_smooth"), t(cfg_.ra_smooth ? "brick.smooth_on" : "brick.smooth_off"),
+                        toggle(cfg_.ra_smooth), {}});
+        rows.push_back({t("brick.ra_rewind"), on_off(cfg_.ra_rewind), toggle(cfg_.ra_rewind), {}});
+        rows.push_back({t("brick.ra_autosave"), on_off(cfg_.ra_autosave), toggle(cfg_.ra_autosave), {}});
+      } else {
       rows.push_back({t("cfw.cpu"), to_string(cfg_.cpu_profile), cycle(cfg_.cpu_profile, 4), {}});
 #ifndef PORTAL_TARGET_A133P
       rows.push_back({t("cfw.fan"), to_string(cfg_.fan_mode), cycle(cfg_.fan_mode, 3), {}});
-#endif
-#ifdef PORTAL_TARGET_TG3040
-      if (path_exists(fs::path(cfg_.data_root) / "PortalOS/apps/ppsspp-powervr") ||
-          path_exists(fs::path(cfg_.data_root) / "Emus/PPSSPP/PPSSPPSDL"))
 #endif
       {
         rows.push_back({t("cfw.backend"), to_string(cfg_.ppsspp_backend), cycle(cfg_.ppsspp_backend, 2), {}});
@@ -3089,6 +3112,7 @@ std::vector<SettingRow> XmbApp::build_settings_rows(SettingsEntry page) {
                         },
                         {}});
         rows.push_back({t("cfw.preset"), to_string(cfg_.ppsspp_preset), cycle(cfg_.ppsspp_preset, 3), {}});
+      }
       }
       rows.push_back({t("cfw.scraper"), on_off(cfg_.auto_scrape_boxart),
                       [this](int) {

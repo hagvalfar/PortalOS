@@ -29,7 +29,10 @@ if [ -f "${PORTAL_DIR}/certs/cacert.pem" ]; then
   export CURL_CA_BUNDLE="${PORTAL_DIR}/certs/cacert.pem"
   export SSL_CERT_FILE="${PORTAL_DIR}/certs/cacert.pem"
 fi
-export SDL_GAMECONTROLLERCONFIG_FILE="${SDCARD}/Emus/PPSSPP/assets/gamecontrollerdb.txt"
+# The Brick image has no PPSSPP: use its controller database only if present.
+if [ -f "${SDCARD}/Emus/PPSSPP/assets/gamecontrollerdb.txt" ]; then
+  export SDL_GAMECONTROLLERCONFIG_FILE="${SDCARD}/Emus/PPSSPP/assets/gamecontrollerdb.txt"
+fi
 
 setup_zram() {
   if grep -q zram0 /proc/swaps 2>/dev/null; then
@@ -63,7 +66,8 @@ echo "[PortalOS] Starting portal-xmb at $(date 2>/dev/null || echo boot)"
 
 # Boot timeline: seconds since power-on per step, in PortalOS/logs/boot.log
 # (portal-xmb adds its own steps). A boot that hangs ends at the step that
-# did not finish. Synced, so the lines survive switching the device off.
+# did not finish. Only the last step before the UI is synced: a full sync
+# after every step cost the boot several seconds on slow cards.
 BOOT_LOG="${PORTAL_DIR}/logs/boot.log"
 mkdir -p "${PORTAL_DIR}/logs"
 if [ -f "${BOOT_LOG}" ] && [ "$(wc -c < "${BOOT_LOG}")" -gt 65536 ]; then
@@ -71,7 +75,6 @@ if [ -f "${BOOT_LOG}" ] && [ "$(wc -c < "${BOOT_LOG}")" -gt 65536 ]; then
 fi
 boot_mark() {
   echo "$(cut -d' ' -f1 /proc/uptime) runportal: $*" >> "${BOOT_LOG}"
-  sync "${BOOT_LOG}" 2>/dev/null || sync
 }
 echo "=== boot $(date '+%Y-%m-%d %H:%M:%S' 2>/dev/null)" >> "${BOOT_LOG}"
 boot_mark "start"
@@ -133,14 +136,15 @@ start_system_daemons() {
   # When booting directly via .tmp_update/updater, Stock OS has not started trimui_inputd yet.
   if [ -x /usr/trimui/bin/trimui_inputd ] && ! pidof trimui_inputd >/dev/null 2>&1; then
     echo "[PortalOS] Starting /usr/trimui/bin/trimui_inputd..."
+    # No wait here: portal-xmb opens its input devices seconds later.
     (close_inherited_fds; cd /tmp && LD_LIBRARY_PATH="${SYS_LD_PATH}" /usr/trimui/bin/trimui_inputd </dev/null >/dev/null 2>&1 &)
-    sleep 1
   fi
   if [ -f "${PORTAL_DIR}/bin/portal-powerd" ] && ! pidof portal-powerd >/dev/null 2>&1; then
     echo "[PortalOS] Starting portal-powerd..."
-    cp "${PORTAL_DIR}/bin/portal-powerd" /tmp/portal-powerd
-    chmod +x /tmp/portal-powerd
-    (close_inherited_fds; cd /tmp && LD_LIBRARY_PATH="${SYS_LD_PATH}" /tmp/portal-powerd </dev/null >/dev/null 2>&1 &)
+    # Copied and started in the background: the boot does not wait for it.
+    (close_inherited_fds; cd /tmp && cp "${PORTAL_DIR}/bin/portal-powerd" /tmp/portal-powerd.tmp && \
+      chmod +x /tmp/portal-powerd.tmp && mv -f /tmp/portal-powerd.tmp /tmp/portal-powerd && \
+      LD_LIBRARY_PATH="${SYS_LD_PATH}" exec /tmp/portal-powerd </dev/null >/dev/null 2>&1 &)
   fi
 }
 
@@ -555,11 +559,13 @@ start_autostart_services() {
 ( setup_wifi; boot_mark "wifi started" ) &
 cd /tmp  # setup_wifi used to leave the script here
 setup_time
+boot_mark "time set"
 probe_boot_partition || true
 apply_pending_ota || true
 # After an OTA restart the services from the first pass are still running.
 [ -z "${PORTAL_OTA_RESTART:-}" ] && { start_autostart_services || true; }
 boot_mark "starting portal-xmb"
+sync "${BOOT_LOG}" 2>/dev/null || true
 
 EXTRA_ARGS=""
 # TG3040 optional Boot-UI switch: if boot_ui=jukahub is set in portal.conf and
@@ -597,10 +603,14 @@ while true; do
       case "${GAME_PATH}" in
         *.sh) run_port "${GAME_PATH}" ;;
         *)
+          # PSP: only with the PPSSPP app from the Store (the Brick image
+          # has no PPSSPP of its own).
           if [ -f "${PORTAL_DIR}/apps/ppsspp-powervr/launch.sh" ]; then
-            sh "${PORTAL_DIR}/apps/ppsspp-powervr/launch.sh" "${GAME_PATH}"
-          elif [ -f "${PORTAL_DIR}/launch_ppsspp.sh" ]; then
-            sh "${PORTAL_DIR}/launch_ppsspp.sh" "${GAME_PATH}"
+            echo "=== $(date '+%Y-%m-%d %H:%M:%S') ${GAME_PATH}" >> "${PORTAL_DIR}/logs/ppsspp.log"
+            PORTAL_SDCARD="${SDCARD}" sh "${PORTAL_DIR}/apps/ppsspp-powervr/launch.sh" "${GAME_PATH}" \
+              </dev/null >> "${PORTAL_DIR}/logs/ppsspp.log" 2>&1
+          else
+            printf '%s\n' "PPSSPP is not installed." "Install it in the App Store." > /tmp/portal_app_message
           fi
           ;;
       esac

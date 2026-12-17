@@ -68,7 +68,11 @@ struct PortalConfig {
   Language language = Language::English;
   bool setup_completed = false;
 
-#ifdef PORTAL_TARGET_A133P
+#if defined(PORTAL_TARGET_TG3040)
+  // Brick: "Balanced" is Auto (launch_retro.sh: full clock only for the
+  // systems that need it).
+  CpuProfile cpu_profile = CpuProfile::Balanced;
+#elif defined(PORTAL_TARGET_A133P)
   CpuProfile cpu_profile = CpuProfile::Performance;  // A133P needs performance clocks for PSP
 #else
   CpuProfile cpu_profile = CpuProfile::Balanced;
@@ -116,6 +120,13 @@ struct PortalConfig {
 #endif
   // Theme of the Brick home screen (src/ui/brick_theme.cpp).
   std::string brick_theme = "portal";
+  // RetroArch options of the Brick (Settings > Performance & RetroArch).
+  // launch_retro.sh appends them to RetroArch's config for every game.
+  bool ra_show_fps = false;
+  std::string ra_scaling = "core";  // core (aspect of the core), integer, full
+  bool ra_smooth = false;           // bilinear filter
+  bool ra_rewind = false;
+  bool ra_autosave = false;         // save state on exit, load it on start
   std::string custom_wallpaper;
   std::string data_root = "./portal_data";
   std::string assets_root = "./assets";

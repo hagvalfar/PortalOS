@@ -41,6 +41,9 @@ struct AppManifest {
   std::string min_portalos;
   AppType type = AppType::App;
   std::vector<std::string> needs;  // e.g. "network"
+  // Devices the app is made for (tg5040, tg5050, tg3040); empty = all.
+  // The store hides entries for other devices.
+  std::vector<std::string> devices;
 
   // type "app": script run in fullscreen while the XMB is unloaded.
   std::string launch = "launch.sh";
@@ -66,6 +69,11 @@ bool load_app_manifest_file(const std::string& path, AppManifest& out, std::stri
 
 // True when this PortalOS version satisfies `min_portalos`.
 bool app_is_compatible(const AppManifest& m);
+
+// Device id of this build: "tg5040", "tg5050" or "tg3040".
+const char* portal_device_id();
+// True when `devices` is empty or names this device.
+bool app_is_for_this_device(const AppManifest& m);
 
 struct CatalogApp {
   AppManifest manifest;

@@ -224,6 +224,14 @@ void XmbApp::poll_app_jobs() {
   if (apps_changed) {
     refresh_installed_apps();
     sysinfo_ip_ = get_local_ip_address();
+#ifdef PORTAL_TARGET_TG3040
+    // PSP games are listed only while the PPSSPP app is installed.
+    const bool has_psp = path_exists(cfg_.data_root + "/PortalOS/apps/ppsspp-powervr");
+    if (has_psp != brick_psp_app_) {
+      brick_psp_app_ = has_psp;
+      reload_libraries();
+    }
+#endif
   }
   if (!messages.empty()) show_toast(messages.back());
 }
@@ -364,7 +372,7 @@ void XmbApp::open_preview_screen(const std::string& name) {
     }
   } else if (name.rfind("brick", 0) == 0) {
     // brick, brick-games, brick-list (first console opened), brick-apps, brick-system,
-    // brick-themes (theme picker), brick-settings (Display page)
+    // brick-themes (theme picker), brick-settings (Display page), brick-perf (Performance page)
     cfg_.boot_ui = "brick";
     screen_ = AppScreen::BrickHome;
     if (name == "brick-games" || name == "brick-list") brick_tab_ = BrickTab::Games;
@@ -378,6 +386,7 @@ void XmbApp::open_preview_screen(const std::string& name) {
       brick_picker_cursor_ = brick_theme_index(cfg_.brick_theme);
     }
     if (name == "brick-settings") open_settings_page(SettingsEntry::Display);
+    if (name == "brick-perf") open_settings_page(SettingsEntry::Performance);
   } else if (name == "update-dl") {
     // Download screen without a download: progress is the size of an
     // existing PortalOS/updates/pending_ota.tar.gz.tmp.
