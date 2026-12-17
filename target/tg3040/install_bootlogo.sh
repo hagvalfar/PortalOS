@@ -122,20 +122,49 @@ backup_stock() {
 
 write_logo() {
   src="$1"
+  if same_file "${src}" "${MNT}/bootlogo.bmp"; then
+    log "${src} is already the boot logo; nothing to do"
+    return 0
+  fi
+  rm -f "${MNT}/bootlogo.new"
+  sync
   need=$(( $(wc -c < "${src}") / 1024 + 64 ))
+  old=$(( $(wc -c < "${MNT}/bootlogo.bmp") / 1024 ))
   free="$(df -k "${MNT}" 2>/dev/null | { read -r _; read -r _ _ _ avail _; echo "${avail}"; })"
   case "${free}" in ''|*[!0-9]*) free="${need}"; log "free space unknown, trying anyway" ;; esac
-  [ "${free}" -ge "${need}" ] || fail "not enough space on ${PART_DEV} (${free} KiB free, ${need} KiB needed)"
-  rm -f "${MNT}/bootlogo.new"
-  cp "${src}" "${MNT}/bootlogo.new" || { rm -f "${MNT}/bootlogo.new"; fail "copy failed; nothing changed"; }
-  sync
-  if ! same_file "${src}" "${MNT}/bootlogo.new"; then
-    rm -f "${MNT}/bootlogo.new"
-    fail "verification failed; nothing changed"
+  if [ "${free}" -ge "${need}" ]; then
+    # Room for both: write next to the old logo, verify, rename over it.
+    cp "${src}" "${MNT}/bootlogo.new" || { rm -f "${MNT}/bootlogo.new"; fail "copy failed; nothing changed"; }
+    sync
+    if ! same_file "${src}" "${MNT}/bootlogo.new"; then
+      rm -f "${MNT}/bootlogo.new"
+      fail "verification failed; nothing changed"
+    fi
+    mv -f "${MNT}/bootlogo.new" "${MNT}/bootlogo.bmp" || fail "rename failed; old logo kept"
+  elif [ $(( free + old )) -ge "${need}" ]; then
+    # Small partition (TG5040: 8 MB) holding a large logo: no room for two.
+    # Keep a copy of the current logo on the SD card, replace it in place and
+    # put the copy back if anything goes wrong.
+    keep="${PORTAL_DIR}/backup/bootlogo.previous.bmp"
+    mkdir -p "${PORTAL_DIR}/backup"
+    { cp "${MNT}/bootlogo.bmp" "${keep}" && same_file "${MNT}/bootlogo.bmp" "${keep}"; } ||
+      fail "could not save the current logo to ${keep}; nothing changed"
+    log "not enough room for two logos (${free} KiB free); replacing in place, previous logo saved to ${keep}"
+    rm -f "${MNT}/bootlogo.bmp"
+    sync
+    if ! { cp "${src}" "${MNT}/bootlogo.bmp" && sync && same_file "${src}" "${MNT}/bootlogo.bmp"; }; then
+      rm -f "${MNT}/bootlogo.bmp"
+      sync
+      if cp "${keep}" "${MNT}/bootlogo.bmp" && sync && same_file "${keep}" "${MNT}/bootlogo.bmp"; then
+        fail "writing the new logo failed; previous logo put back"
+      fi
+      fail "writing the new logo failed and the previous one could not be put back; it is at ${keep}"
+    fi
+  else
+    fail "not enough space on ${PART_DEV} (${free} KiB free + ${old} KiB old logo, ${need} KiB needed)"
   fi
-  mv -f "${MNT}/bootlogo.new" "${MNT}/bootlogo.bmp" || fail "rename failed; old logo kept"
   sync
-  same_file "${src}" "${MNT}/bootlogo.bmp" || fail "logo differs after rename"
+  same_file "${src}" "${MNT}/bootlogo.bmp" || fail "logo differs after writing"
 }
 
 case "${1:-}" in
@@ -160,7 +189,9 @@ DEFAULT_LOGO="${PORTAL_DIR}/assets/boot/bootlogo-tg3040.bmp"
     mount_partition ro
     if same_file "${MNT}/bootlogo.bmp" "${PORTAL_DIR}/assets/boot/bootlogo-tg3040.bmp" || same_file "${MNT}/bootlogo.bmp" "${PORTAL_DIR}/assets/boot/bootlogo.bmp"; then echo portalos
     elif [ -f "${BACKUP}" ] && same_file "${MNT}/bootlogo.bmp" "${BACKUP}"; then echo stock
-    else echo unknown
+    else
+      echo unknown
+      echo "$(date '+%Y-%m-%d %H:%M:%S') status unknown: bootlogo.bmp $(wc -c < "${MNT}/bootlogo.bmp" 2>&1) bytes, cmp $(command -v cmp || echo missing)" >> "${LOG}"
     fi
     ;;
   *)
