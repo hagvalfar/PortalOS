@@ -676,8 +676,8 @@ fi
 while true; do
   speaker_hold_until_first_frame
   "${BIN}" --data-root "${SDCARD}" --assets "${ASSETS}" --fullscreen ${EXTRA_ARGS}
+  rc=$?  # first: every later command would overwrite $?
   rm -f "${SPEAKER_HOLD}"
-  rc=$?
   echo "[PortalOS] portal-xmb exited with code ${rc}"
 
   # Exit code 42 signals that portal-xmb unloaded itself to free RAM for a game/emulator.
