@@ -1,5 +1,10 @@
 # PortalOS Patch Notes
 
+## v0.51.1 (DAP Music Player UI Polish & App Store Updates)
+
+- **DAP Music Player layout & button hints:** Enlarged the player card so the progress bar, `MM:SS` timestamp, EQ/Repeat badges and a dedicated key legend (`X`/`△` Repeat/Shuffle, `Y`/`□` Software EQ, `↑/↓` Visualizer, `SELECT` Pocket Hold) fit cleanly inside the dark panel.
+- **Bundled App Store catalog updated:** Includes **PortalOS Sync `v1.1.0`** (with smart RPG Maker Saves sync) and **RPG Maker Game Catalog `v1.2.0`** (SD-card download staging, CA bundle fix, live download/extract progress bar, `SELECT` Direct-DL filter, and 32 verified 1-click direct downloads).
+
 ## v0.51.0 (Trimui Brick TG3040, DAP Music Player, Retro Bootlogos & RPG Maker Ecosystem)
 
 - **Trimui Brick (`TG3040`) Brick Edition:**
