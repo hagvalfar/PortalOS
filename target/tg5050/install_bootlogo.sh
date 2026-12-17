@@ -65,8 +65,9 @@ same_file() {
   return 1
 }
 
-# Accepts what the stock logo uses: Windows BMP, 40-byte header,
-# 24 bpp, uncompressed, bottom-up, at most 1280x768 (TG3040 panel: 1024x768).
+# Accepts what the stock logos use: Windows BMP, 40-byte header, 24 bpp
+# (TG5050, TG3040) or 32 bpp (TG5040 stock logo), uncompressed, bottom-up,
+# at most 1280x768 (TG3040 panel: 1024x768).
 check_bmp() {
   f="$1"
   [ -f "${f}" ] || fail "file not found: ${f}"
@@ -75,11 +76,11 @@ check_bmp() {
   hdr="$(uint_at "${f}" 14 4)"; w="$(uint_at "${f}" 18 4)"; h="$(uint_at "${f}" 22 4)"
   bpp="$(uint_at "${f}" 28 2)"; comp="$(uint_at "${f}" 30 4)"; off="$(uint_at "${f}" 10 4)"
   [ "${hdr}" = "40" ] || fail "unsupported BMP header (${hdr} bytes, need 40)"
-  [ "${bpp}" = "24" ] || fail "need a 24-bit BMP (file has ${bpp} bpp)"
+  { [ "${bpp}" = "24" ] || [ "${bpp}" = "32" ]; } || fail "need a 24- or 32-bit BMP (file has ${bpp} bpp)"
   [ "${comp}" = "0" ] || fail "BMP must be uncompressed"
   { [ "${w}" -ge 1 ] && [ "${w}" -le 1280 ]; } || fail "width ${w} out of range (1..1280)"
   { [ "${h}" -ge 1 ] && [ "${h}" -le 768 ]; } || fail "height ${h} out of range (1..768, bottom-up)"
-  row=$(( (w * 3 + 3) / 4 * 4 ))
+  row=$(( (w * bpp / 8 + 3) / 4 * 4 ))
   [ "${size}" -ge $(( off + row * h )) ] || fail "BMP is truncated (${size} bytes)"
 }
 

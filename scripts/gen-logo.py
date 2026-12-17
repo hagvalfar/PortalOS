@@ -254,6 +254,29 @@ def write_bmp24(img, out_path: Path) -> None:
     out_path.write_bytes(header + info + pixels)
 
 
+def write_bmp32(img, out_path: Path) -> None:
+    """32-bit BGRA, uncompressed (BI_RGB), bottom-up: the format of the TG5040's
+    stock bootlogo.bmp (396x66, 32 bpp, 40-byte header)."""
+    import struct
+    rgb = img.convert("RGB")
+    w, h = rgb.size
+    raw = rgb.tobytes()
+    rows = []
+    for y in range(h - 1, -1, -1):
+        row = bytearray(w * 4)
+        src = raw[y * w * 3:(y + 1) * w * 3]
+        row[0::4] = src[2::3]
+        row[1::4] = src[1::3]
+        row[2::4] = src[0::3]
+        row[3::4] = b"\xff" * w
+        rows.append(bytes(row))
+    pixels = b"".join(rows)
+    header = struct.pack("<2sIHHI", b"BM", 54 + len(pixels), 0, 0, 54)
+    info = struct.pack("<IiiHHIIiiII", 40, w, h, 1, 32, 0, len(pixels), 2834, 2834, 0, 0)
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    out_path.write_bytes(header + info + pixels)
+
+
 def render_retro_artwork(w: int, h: int, subtitle: str, vertical_icon: bool = False):
     """Renders a retro-inspired dark PortalOS bootlogo with CRT scanlines and classic color stripes."""
     from PIL import Image, ImageDraw, ImageFont
@@ -378,7 +401,8 @@ def write_retro_bootlogos() -> None:
     # fills the 1024x768 panel (448x336 looked tiny on the device).
     write_bmp24(render_retro_artwork(1024, 768, "TRIMUI BRICK  •  RETRO EDITION", vertical_icon=True),
                 boot_dir / "bootlogo-tg3040.bmp")
-    write_bmp24(render_retro_artwork(1280, 720, "TRIMUI SMART PRO  •  PORTABLE SYSTEM", vertical_icon=False),
+    # TG5040: 32 bpp like its stock logo (the TG5050 and the Brick use 24 bpp).
+    write_bmp32(render_retro_artwork(1280, 720, "TRIMUI SMART PRO  •  PORTABLE SYSTEM", vertical_icon=False),
                 boot_dir / "bootlogo-tg5040.bmp")
     write_bmp24(render_retro_artwork(1280, 720, "TRIMUI SMART PRO S  •  PORTABLE SYSTEM", vertical_icon=False),
                 boot_dir / "bootlogo-tg5050.bmp")
