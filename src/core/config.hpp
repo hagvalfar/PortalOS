@@ -105,8 +105,14 @@ struct PortalConfig {
   std::string active_theme = "default";
   // Bootscreen shown during the coldboot (assets/boot/bootscreens/<id>.png).
   std::string bootscreen = "emblem";
-  // TG3040 optional boot frontend: "portalos" (default XMB) or "jukahub" (if installed).
+  // Boot frontend: "portalos" (the XMB) or "jukahub" (if installed). The Brick
+  // (TG3040) starts in JukaHub by default once the setup wizard is done;
+  // portal.conf keeps an existing choice, so updated devices stay as they are.
+#ifdef PORTAL_TARGET_TG3040
+  std::string boot_ui = "jukahub";
+#else
   std::string boot_ui = "portalos";
+#endif
   std::string custom_wallpaper;
   std::string data_root = "./portal_data";
   std::string assets_root = "./assets";

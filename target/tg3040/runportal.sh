@@ -565,7 +565,10 @@ EXTRA_ARGS=""
 # Pressing Select+Start in JukaHub exits cleanly into PortalOS XMB.
 if [ -z "${PORTAL_OTA_RESTART:-}" ] && [ -f "${PORTAL_DIR}/portal.conf" ]; then
   BOOT_UI="$(sed -n 's/^boot_ui=//p' "${PORTAL_DIR}/portal.conf" | tr -d '\r' | tail -n 1)"
-  if [ "${BOOT_UI}" = "jukahub" ] && [ -x "${PORTAL_DIR}/apps/jukahub/launch.sh" ] && [ -f "${APP_RUNNER}" ]; then
+  SETUP_DONE="$(sed -n 's/^setup_completed=//p' "${PORTAL_DIR}/portal.conf" | tr -d '\r' | tail -n 1)"
+  # The setup wizard (language, Wi-Fi, time zone, SD resize) runs in the XMB
+  # first; JukaHub only takes over once it is done.
+  if [ "${BOOT_UI}" = "jukahub" ] && [ "${SETUP_DONE}" = "true" ] && [ -f "${PORTAL_DIR}/apps/jukahub/launch.sh" ] && [ -f "${APP_RUNNER}" ]; then
     boot_mark "starting jukahub boot-ui"
     echo "[PortalOS] Launching JukaHub as TG3040 boot interface"
     sh "${APP_RUNNER}" run "${PORTAL_DIR}/apps/jukahub" "launch.sh" || true
@@ -615,7 +618,8 @@ while true; do
       echo "[PortalOS] Launching app ${APP_DIR} (${APP_SCRIPT})"
       PORTAL_LANG="${APP_LANG}" sh "${APP_RUNNER}" run "${APP_DIR}" "${APP_SCRIPT}" || true
     fi
-    touch /tmp/portal_return_myapps
+    # Back from JukaHub (the boot UI) goes to the XMB itself, not My Apps.
+    [ "$(basename "${APP_DIR}")" = "jukahub" ] || touch /tmp/portal_return_myapps
     EXTRA_ARGS="--skip-coldboot"
     continue
   fi

@@ -1894,6 +1894,19 @@ XmbUpdateResult XmbApp::update_frame(float dt, const InputState& input) {
           return res;
         }
 #endif
+#ifdef PORTAL_TARGET_TG3040
+        // Brick: JukaHub is the default boot UI. Go there right after the
+        // wizard; later boots start it from runportal.sh. Not while the apps
+        // picked in the wizard still install: then the next boot does it.
+        if (cfg_.boot_ui == "jukahub" && !app_job_running_.load()) {
+          const std::string juka = cfg_.data_root + "/PortalOS/apps/jukahub";
+          if (path_exists(juka + "/launch.sh") && write_app_launch_request(juka, "launch.sh", app_lang())) {
+            res.should_quit = true;
+            res.exit_code = kAppLaunchExitCode;
+            return res;
+          }
+        }
+#endif
         screen_ = AppScreen::MainXmb;
       }
     }

@@ -62,8 +62,9 @@ rm -rf "${TMP_BASE}"
 
 rm -rf "${SD_STAGE}/Apps/user_guide" "${SD_STAGE}/Apps/BootRetroArch" "${SD_STAGE}/Emus/PPSSPP"
 
-# 2. Pre-install PortMaster (/Apps/PortMaster) AND register PortMaster + RetroArch in /PortalOS/apps/
-echo "[PortalOS TG3040] Pre-installing PortMaster & RetroArch apps..."
+# 2. Pre-install PortMaster (/Apps/PortMaster) AND register PortMaster, RetroArch and JukaHub
+#    (the Brick's default boot UI) in /PortalOS/apps/
+echo "[PortalOS TG3040] Pre-installing PortMaster, RetroArch & JukaHub apps..."
 unzip -o -q "${PORTMASTER_ZIP}" -d "${SD_STAGE}"
 mkdir -p "${SD_STAGE}/Data/ports" "${SD_STAGE}/Data/home" "${SD_STAGE}/Roms/PORTS" \
          "${SD_STAGE}/System/etc" "${SD_STAGE}/System/resources" "${SD_STAGE}/PortalOS/apps"
@@ -72,10 +73,10 @@ mkdir -p "${SD_STAGE}/Data/ports" "${SD_STAGE}/Data/home" "${SD_STAGE}/Roms/PORT
 PRE_CACHE="${ROOT_DIR}/vendor/preinstalled-apps"
 mkdir -p "${PRE_CACHE}"
 python3 - "${ROOT_DIR}/assets/app_store/catalog.json" "${PRE_CACHE}" "${SD_STAGE}/PortalOS/apps" <<'PY'
-import json, pathlib, shutil, subprocess, sys, zipfile
+import hashlib, json, pathlib, shutil, subprocess, sys, zipfile
 cat_path, cache_dir, apps_dir = map(pathlib.Path, sys.argv[1:4])
 catalog = json.loads(cat_path.read_text())
-for app_id in ("portmaster", "retroarch"):
+for app_id in ("portmaster", "retroarch", "jukahub"):
     entry = next((a for a in catalog["apps"] if a["id"] == app_id), None)
     if not entry:
         continue
@@ -85,6 +86,11 @@ for app_id in ("portmaster", "retroarch"):
         print(f"[PortalOS TG3040] Downloading pre-installed app: {app_id} {entry['version']}...")
         subprocess.run(["curl", "-fsSL", "-o", str(zpath) + ".part", url], check=True)
         pathlib.Path(str(zpath) + ".part").rename(zpath)
+    want = entry["download"].get("sha256", "")
+    got = hashlib.sha256(zpath.read_bytes()).hexdigest()
+    if want and got != want:
+        zpath.unlink()
+        sys.exit(f"[PortalOS TG3040] sha256 mismatch for {app_id} {entry['version']}: {got} != {want}")
     dst = apps_dir / app_id
     if dst.exists():
         shutil.rmtree(dst)
