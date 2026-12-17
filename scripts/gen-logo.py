@@ -373,7 +373,9 @@ def write_retro_bootlogos() -> None:
     boot_dir = ROOT / "assets/boot"
     boot_dir.mkdir(parents=True, exist_ok=True)
     # Device-specific 24-bit BMP bootlogos
-    write_bmp24(render_retro_artwork(448, 336, "TRIMUI BRICK  •  RETRO EDITION", vertical_icon=True),
+    # The Brick's bootloader draws the BMP 1:1 without scaling, so the logo
+    # fills the 1024x768 panel (448x336 looked tiny on the device).
+    write_bmp24(render_retro_artwork(1024, 768, "TRIMUI BRICK  •  RETRO EDITION", vertical_icon=True),
                 boot_dir / "bootlogo-tg3040.bmp")
     write_bmp24(render_retro_artwork(448, 252, "TRIMUI SMART PRO  •  PORTABLE SYSTEM", vertical_icon=False),
                 boot_dir / "bootlogo-tg5040.bmp")

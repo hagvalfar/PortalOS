@@ -1,5 +1,5 @@
 #!/bin/sh
-# PortalOS USB file transfer (MTP) for the Trimui Smart Pro S (TG5050).
+# PortalOS USB file transfer (MTP) for the Trimui Smart Pro (TG5040).
 #
 #   usb_mtp.sh start    expose /mnt/SDCARD to a PC/laptop over MTP
 #   usb_mtp.sh stop     disconnect and release the USB port
@@ -55,7 +55,7 @@ write_conf() {
     echo 'loop_on_disconnect 1'
     echo "storage \"${SD_MNT}\" \"SD Card\" \"rw\""
     echo 'manufacturer "PortalOS"'
-    echo 'product "Smart Pro S"'
+    echo 'product "Smart Pro"'
     echo 'serial "PORTALOS0001"'
     echo 'firmware_version "PortalOS"'
     echo 'mtp_extensions "microsoft.com: 1.0; android.com: 1.0;"'
@@ -117,7 +117,7 @@ do_start() {
   echo 0x0100 > "${G}/idProduct"
   echo 0x0200 > "${G}/bcdUSB" 2>/dev/null || true
   echo PortalOS > "${G}/strings/0x409/manufacturer"
-  echo "Smart Pro S" > "${G}/strings/0x409/product"
+  echo "Smart Pro" > "${G}/strings/0x409/product"
   echo PORTALOS0001 > "${G}/strings/0x409/serialnumber"
   echo MTP > "${G}/configs/c.1/strings/0x409/configuration" 2>/dev/null || true
   echo 0xc0 > "${G}/configs/c.1/bmAttributes" 2>/dev/null || true
