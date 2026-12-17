@@ -375,7 +375,7 @@ void XmbApp::rebuild_brick_systems() {
   }
 }
 
-std::vector<XmbApp::BrickItem> XmbApp::brick_items(BrickTab tab) const {
+std::vector<XmbApp::BrickItem> XmbApp::brick_items(BrickTab tab) {
   const Language lang = cfg_.language;
   std::vector<BrickItem> items;
   auto system_name = [](const PspGameEntry& g) -> std::string {
@@ -400,7 +400,7 @@ std::vector<XmbApp::BrickItem> XmbApp::brick_items(BrickTab tab) const {
         std::string sub = system_name(g) + "  •  " + when_played(lang, when);
         const std::string pt = format_playtime(st.playtime_sec);
         if (!pt.empty()) sub += "  •  " + pt;
-        items.push_back({BrickItem::Kind::Game, i, g.title, sub, g.icon_path});
+        items.push_back({BrickItem::Kind::Game, i, g.title, sub, g.icon_path, {}, 0});
       }
       break;
     }
@@ -415,33 +415,36 @@ std::vector<XmbApp::BrickItem> XmbApp::brick_items(BrickTab tab) const {
             const std::string pt = format_playtime(it->second.playtime_sec);
             if (!pt.empty()) sub += (sub.empty() ? "" : "  ") + pt;
           }
-          items.push_back({BrickItem::Kind::Game, gi, g.title, sub, g.icon_path});
+          items.push_back({BrickItem::Kind::Game, gi, g.title, sub, g.icon_path, {}, 0});
         }
       }
       break;
     case BrickTab::Apps:
-      for (int i = 0; i < static_cast<int>(installed_apps_.size()); ++i) {
-        const auto& a = installed_apps_[i];
-        // Services are started and stopped in My Apps; JukaHub is a frontend of its own.
-        if (a.is_service() || a.id == "jukahub") continue;
-        std::string desc = a.kind == InstalledKind::Package ? a.manifest.description.get(app_lang()) : "";
-        items.push_back({BrickItem::Kind::App, i, a.display_name(app_lang()), desc, a.icon_path});
-      }
+    {
+      // Everything of My Apps, which PortalRetro does not have: the App Store,
+      // apps, services (A starts/stops them), input tester and key mapper.
       items.push_back({BrickItem::Kind::Store, -1, tr(lang, "store.apps"), tr(lang, "store.apps_sub"),
-                       cfg_.assets_root + "/icons/sub_app_store.png"});
-      items.push_back({BrickItem::Kind::MyApps, -1, tr(lang, "store.myapps"), tr(lang, "store.myapps_sub"),
-                       cfg_.assets_root + "/icons/sub_app.png"});
+                       cfg_.assets_root + "/icons/sub_app_store.png", {}, 0});
+      const auto rows = my_app_rows();
+      for (int i = 0; i < static_cast<int>(rows.size()); ++i) {
+        BrickItem it;
+        it.kind = BrickItem::Kind::App;
+        it.index = i;
+        it.tone = my_app_text(rows[i], it.title, it.sub, it.tag, it.icon);
+        items.push_back(std::move(it));
+      }
       break;
+    }
     case BrickTab::System:
       for (int i = 0; i < kSystemEntryCount; ++i) {
         const auto& e = kSystemEntries[i];
         if (e.id == SettingsEntry::Display) {
           const std::string name = brick_theme_name(brick_theme(cfg_.brick_theme), lang == Language::German);
           items.push_back({BrickItem::Kind::Themes, -1, tr(lang, "brick.themes"), name,
-                           cfg_.assets_root + "/icons/sub_theme_store.png"});
+                           cfg_.assets_root + "/icons/sub_theme_store.png", {}, 0});
         }
         items.push_back({BrickItem::Kind::Setting, i, tr(lang, e.key), tr(lang, e.sub_key),
-                         e.icon[0] ? cfg_.assets_root + "/icons/" + e.icon : ""});
+                         e.icon[0] ? cfg_.assets_root + "/icons/" + e.icon : "", {}, 0});
       }
       break;
     case BrickTab::Count:
@@ -512,6 +515,12 @@ XmbUpdateResult XmbApp::update_brick_home(const InputState& input) {
     return res;
   }
 
+  // The menu of an app (X in the Apps tab).
+  if (app_menu_open_) {
+    update_app_menu(input);
+    return res;
+  }
+
   auto switch_tab = [&](int dir) {
     const int n = static_cast<int>(BrickTab::Count);
     brick_tab_ = static_cast<BrickTab>((static_cast<int>(brick_tab_) + dir + n) % n);
@@ -519,6 +528,11 @@ XmbUpdateResult XmbApp::update_brick_home(const InputState& input) {
     const bool in_list = brick_tab_ == BrickTab::Games && brick_system_ >= 0;
     brick_smooth_ = static_cast<float>(in_list ? brick_game_cursor_ : brick_cursor_[static_cast<int>(brick_tab_)]);
     play_sfx(sfx_scroll_);
+    if (brick_tab_ == BrickTab::Apps) {
+      // Services and installs change while elsewhere: fresh state on entry.
+      refresh_installed_apps();
+      sysinfo_ip_ = get_local_ip_address();
+    }
   };
   if (input.is_pressed(Action::L1) || input.is_pressed(Action::L2)) {
     switch_tab(-1);
@@ -532,8 +546,8 @@ XmbUpdateResult XmbApp::update_brick_home(const InputState& input) {
   const bool game_list = brick_tab_ == BrickTab::Games && brick_system_ >= 0;
   const bool system_grid = brick_tab_ == BrickTab::Games && brick_system_ < 0;
   const bool settings_grid = brick_tab_ == BrickTab::System;
-  // Recent and Apps are horizontal carousels.
-  const bool carousel = brick_tab_ == BrickTab::Recent || brick_tab_ == BrickTab::Apps;
+  // Recent is a horizontal carousel, Apps too unless it is a list.
+  const bool carousel = brick_tab_ == BrickTab::Recent || (brick_tab_ == BrickTab::Apps && !brick_apps_list());
   int& cursor = game_list ? brick_game_cursor_ : brick_cursor_[static_cast<int>(brick_tab_)];
   const int count = system_grid ? static_cast<int>(brick_systems_.size())
                                 : static_cast<int>(brick_items(brick_tab_).size());
@@ -579,6 +593,15 @@ XmbUpdateResult XmbApp::update_brick_home(const InputState& input) {
     }
     return res;
   }
+  if (brick_tab_ == BrickTab::Apps && input.is_pressed(Action::Options) && count > 0) {
+    const BrickItem item = brick_items(brick_tab_)[cursor];
+    const auto rows = my_app_rows();
+    if (item.kind == BrickItem::Kind::App && item.index < static_cast<int>(rows.size())) {
+      my_apps_cursor_ = item.index;
+      open_app_menu(rows[item.index]);
+    }
+    return res;
+  }
   if (!input.is_pressed(Action::Confirm) || count <= 0) return res;
 
   if (system_grid) {
@@ -597,19 +620,18 @@ XmbUpdateResult XmbApp::update_brick_home(const InputState& input) {
         state_timer_ = 1.55f;  // no PSP gameboot animation here
       }
       break;
-    case BrickItem::Kind::App:
-      if (item.index >= 0 && item.index < static_cast<int>(installed_apps_.size())) {
+    case BrickItem::Kind::App: {
+      const auto rows = my_app_rows();
+      if (item.index >= 0 && item.index < static_cast<int>(rows.size())) {
+        my_apps_cursor_ = item.index;
         save_brick_state();
-        launch_installed_app(installed_apps_[item.index], res);
+        activate_my_app(rows[item.index], res);
       }
       break;
+    }
     case BrickItem::Kind::Store:
       play_sfx(sfx_select_);
       open_app_store();
-      break;
-    case BrickItem::Kind::MyApps:
-      play_sfx(sfx_select_);
-      open_my_apps();
       break;
     case BrickItem::Kind::Themes:
       play_sfx(sfx_select_);
@@ -807,6 +829,19 @@ void XmbApp::render_brick_home(Renderer& r) {
       r.draw_text(fit(r, items[i].sub, 15, cw - 96.0f), x + 76.0f, y + 42.0f, 15, with_alpha(th.dim, alpha));
       if (sel) draw_focus(r, th, x, y, cw, ch, accent);
     }
+  } else if (brick_tab_ == BrickTab::Apps && brick_apps_list()) {
+    // Apps as a list (like My Apps): icon, name, description, state.
+    std::vector<brick::Row> rows;
+    for (const auto& it : items) {
+      brick::Row row;
+      row.icon = it.icon;
+      row.title = it.title;
+      row.sub = it.sub;
+      row.tag = it.tag;
+      row.tone = static_cast<brick::Tone>(it.tone);
+      rows.push_back(std::move(row));
+    }
+    brick::list(r, th, rows, brick_cursor_[tab], kContentY + slide, 84.0f, tab);
   } else {
     // Recent and Apps: a cover carousel with the details below.
     const int n = static_cast<int>(items.size());
@@ -855,6 +890,17 @@ void XmbApp::render_brick_home(Renderer& r) {
     }
   }
 
+  if (brick_tab_ == BrickTab::Apps) {
+    hints.push_back({"X", tr(lang, "help.app_options")});
+    if (app_menu_open_) {
+      std::vector<std::string> menu;
+      for (int i = 0; i < static_cast<int>(app_menu_items_.size()); ++i) {
+        menu.push_back(i == app_menu_confirm_ ? std::string(tr(lang, "apps.menu_confirm")) : app_menu_items_[i].label);
+      }
+      brick::dialog(r, th, app_menu_title_, menu, app_menu_cursor_, tab);
+      hints = {{"A", tr(lang, "help.confirm")}, {"B", tr(lang, "help.back")}};
+    }
+  }
   draw_footer(r, th, hints, tr(lang, "brick.help_right"));
   r.set_logical_size(Renderer::kWidth, Renderer::kHeight);
 }

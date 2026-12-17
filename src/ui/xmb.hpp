@@ -247,11 +247,14 @@ class XmbApp {
   // to home_screen() instead.
   enum class BrickTab : int { Recent = 0, Games = 1, Apps = 2, System = 3, Count = 4 };
   struct BrickItem {
-    enum class Kind { Game, App, Store, MyApps, Setting, Themes } kind = Kind::Game;
-    int index = -1;  // games_ / installed_apps_ / kSettingsEntries
+    // App: index into my_app_rows() (apps, services, input tester, key mapper).
+    enum class Kind { Game, App, Store, Setting, Themes } kind = Kind::Game;
+    int index = -1;  // games_ / my_app_rows() / kSettingsEntries
     std::string title;
     std::string sub;
     std::string icon;
+    std::string tag;  // apps: state (running, update, ...)
+    int tone = 0;     // apps: colour of the tag (see my_app_text)
   };
   struct BrickSystem {
     std::string id;     // retro system id, "PSP", ...
@@ -282,7 +285,10 @@ class XmbApp {
   float brick_tab_anim_ = 1.0f;
   std::vector<BrickSystem> brick_systems_;
   void rebuild_brick_systems();
-  std::vector<BrickItem> brick_items(BrickTab tab) const;
+  std::vector<BrickItem> brick_items(BrickTab tab);
+  bool brick_apps_list() const { return cfg_.brick_apps_view != "carousel"; }
+  // The menu of an app (X in the Apps tab / My Apps): input of the open menu.
+  void update_app_menu(const InputState& input);
   void save_brick_state() const;
   void load_brick_state();
   XmbUpdateResult update_brick_home(const InputState& input);

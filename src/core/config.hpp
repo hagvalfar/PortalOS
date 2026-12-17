@@ -123,6 +123,9 @@ struct PortalConfig {
 #endif
   // Theme of the Brick home screen (src/ui/brick_theme.cpp).
   std::string brick_theme = "portal";
+  // Apps tab of PortalRetro: "list" (like My Apps, with services and their
+  // state) or "carousel" (big icons).
+  std::string brick_apps_view = "list";
   // RetroArch options of the Brick (Settings > Performance & RetroArch).
   // launch_retro.sh appends them to RetroArch's config for every game.
   bool ra_show_fps = false;

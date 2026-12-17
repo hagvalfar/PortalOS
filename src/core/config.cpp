@@ -281,6 +281,7 @@ bool load_config(const std::string& path, PortalConfig& out) {
     else if (key == "active_theme") out.active_theme = val;
     else if (key == "bootscreen") out.bootscreen = val;
     else if (key == "brick_theme" && !val.empty()) out.brick_theme = val;
+    else if (key == "brick_apps_view" && !val.empty()) out.brick_apps_view = val;
     else if (key == "ra_show_fps") out.ra_show_fps = parse_bool(val, out.ra_show_fps);
     else if (key == "ra_scaling" && (val == "core" || val == "integer" || val == "full")) out.ra_scaling = val;
     else if (key == "ra_smooth") out.ra_smooth = parse_bool(val, out.ra_smooth);
@@ -347,6 +348,7 @@ bool save_config(const std::string& path, const PortalConfig& cfg) {
   out << "bootscreen=" << cfg.bootscreen << "\n";
   out << "boot_ui=" << cfg.boot_ui << "\n";
   out << "brick_theme=" << cfg.brick_theme << "\n";
+  out << "brick_apps_view=" << cfg.brick_apps_view << "\n";
   out << "ra_show_fps=" << (cfg.ra_show_fps ? "true" : "false") << "\n";
   out << "ra_scaling=" << cfg.ra_scaling << "\n";
   out << "ra_smooth=" << (cfg.ra_smooth ? "true" : "false") << "\n";

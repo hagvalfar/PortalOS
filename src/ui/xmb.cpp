@@ -3039,6 +3039,15 @@ std::vector<SettingRow> XmbApp::build_settings_rows(SettingsEntry page) {
                         {}});
       }
 #endif
+      if (brick_mode()) {
+        rows.push_back({t("brick.apps_view"),
+                        t(cfg_.brick_apps_view == "carousel" ? "brick.apps_view_carousel" : "brick.apps_view_list"),
+                        [this](int) {
+                          cfg_.brick_apps_view = cfg_.brick_apps_view == "carousel" ? "list" : "carousel";
+                          config_dirty_ = true;
+                        },
+                        {}});
+      }
       rows.push_back({t("status.clock"), t(cfg_.clock_12h ? "status.clock_12" : "status.clock_24"),
                       toggle(cfg_.clock_12h), {}});
       rows.push_back({t("set.timezone"), kTimeZones[timezone_index(cfg_.timezone)].label,

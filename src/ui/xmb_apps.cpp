@@ -343,6 +343,14 @@ void XmbApp::open_my_apps() {
   const int n = static_cast<int>(my_app_rows().size());
   my_apps_cursor_ = std::clamp(my_apps_cursor_, 0, std::max(0, n - 1));
   app_menu_open_ = false;
+  if (brick_mode()) {
+    // PortalRetro has no My Apps: its Apps tab lists the same (App Store first).
+    screen_ = AppScreen::BrickHome;
+    brick_tab_ = BrickTab::Apps;
+    brick_cursor_[static_cast<int>(BrickTab::Apps)] = my_apps_cursor_ + 1;
+    brick_smooth_ = static_cast<float>(my_apps_cursor_ + 1);
+    return;
+  }
   screen_ = AppScreen::MyAppsView;
 }
 
@@ -369,7 +377,16 @@ void XmbApp::open_preview_screen(const std::string& name) {
     cfg_.boot_ui = "brick";
     screen_ = AppScreen::BrickHome;
     if (name == "brick-games" || name == "brick-list") brick_tab_ = BrickTab::Games;
-    if (name == "brick-apps") brick_tab_ = BrickTab::Apps;
+    if (name == "brick-apps" || name == "brick-apps-menu" || name == "brick-apps-carousel") {
+      brick_tab_ = BrickTab::Apps;
+      refresh_installed_apps();
+      if (name == "brick-apps-carousel") cfg_.brick_apps_view = "carousel";
+      if (name == "brick-apps-menu") {
+        const auto rows = my_app_rows();
+        brick_cursor_[static_cast<int>(BrickTab::Apps)] = 1;
+        if (!rows.empty()) open_app_menu(rows[0]);
+      }
+    }
     if (name == "brick-system") brick_tab_ = BrickTab::System;
     brick_preview_list_ = name == "brick-list";
     if (name == "brick-themes") {
@@ -644,6 +661,10 @@ XmbUpdateResult XmbApp::update_app_store(const InputState& input) {
           my_apps_cursor_ = i;
         }
       }
+      if (brick_mode()) {
+        brick_cursor_[static_cast<int>(BrickTab::Apps)] = my_apps_cursor_ + 1;
+        brick_smooth_ = static_cast<float>(my_apps_cursor_ + 1);
+      }
       return res;
     }
     play_sfx(sfx_select_);
@@ -662,40 +683,43 @@ XmbUpdateResult XmbApp::update_app_store(const InputState& input) {
   return res;
 }
 
+void XmbApp::update_app_menu(const InputState& input) {
+  const int n = static_cast<int>(app_menu_items_.size());
+  if (n == 0 || input.is_pressed(Action::Cancel) || input.is_pressed(Action::Options)) {
+    play_sfx(sfx_back_);
+    app_menu_open_ = false;
+    return;
+  }
+  if (input.is_pressed(Action::Up)) {
+    app_menu_cursor_ = (app_menu_cursor_ - 1 + n) % n;
+    app_menu_confirm_ = -1;
+    play_sfx(sfx_scroll_);
+  }
+  if (input.is_pressed(Action::Down)) {
+    app_menu_cursor_ = (app_menu_cursor_ + 1) % n;
+    app_menu_confirm_ = -1;
+    play_sfx(sfx_scroll_);
+  }
+  if (input.is_pressed(Action::Confirm)) {
+    AppMenuItem& item = app_menu_items_[app_menu_cursor_];
+    if (item.needs_confirm && app_menu_confirm_ != app_menu_cursor_) {
+      app_menu_confirm_ = app_menu_cursor_;
+      play_sfx(sfx_select_);
+      return;
+    }
+    play_sfx(sfx_select_);
+    app_menu_open_ = false;
+    const auto action = item.action;  // may rebuild the menu or leave the screen
+    action();
+  }
+}
+
 XmbUpdateResult XmbApp::update_my_apps(const InputState& input) {
   XmbUpdateResult res;
   if (app_menu_open_) {
-    const int n = static_cast<int>(app_menu_items_.size());
-    if (input.is_pressed(Action::Cancel) || input.is_pressed(Action::Options)) {
-      play_sfx(sfx_back_);
-      app_menu_open_ = false;
-      return res;
-    }
-    if (input.is_pressed(Action::Up)) {
-      app_menu_cursor_ = (app_menu_cursor_ - 1 + n) % n;
-      app_menu_confirm_ = -1;
-      play_sfx(sfx_scroll_);
-    }
-    if (input.is_pressed(Action::Down)) {
-      app_menu_cursor_ = (app_menu_cursor_ + 1) % n;
-      app_menu_confirm_ = -1;
-      play_sfx(sfx_scroll_);
-    }
-    if (input.is_pressed(Action::Confirm)) {
-      AppMenuItem& item = app_menu_items_[app_menu_cursor_];
-      if (item.needs_confirm && app_menu_confirm_ != app_menu_cursor_) {
-        app_menu_confirm_ = app_menu_cursor_;
-        play_sfx(sfx_select_);
-        return res;
-      }
-      play_sfx(sfx_select_);
-      app_menu_open_ = false;
-      const auto action = item.action;  // may rebuild the menu or leave the screen
-      action();
-    }
+    update_app_menu(input);
     return res;
   }
-
   if (input.is_pressed(Action::Cancel)) {
     play_sfx(sfx_back_);
     screen_ = home_screen();
