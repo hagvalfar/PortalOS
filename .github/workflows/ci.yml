@@ -60,3 +60,21 @@ jobs:
         run: |
           PORTAL_DEVICE=tg5040 ./scripts/build-ota-package.sh
           ./scripts/test-ota-package.sh dist/PortalOS-TG5040-OTA.tar.gz tg5040
+
+  ota-tg3040:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install busybox
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends busybox binutils
+
+      - name: Cross-compile TG3040
+        run: ./scripts/build-tg3040.sh
+
+      - name: Build & verify TG3040 OTA package with busybox
+        run: |
+          PORTAL_DEVICE=tg3040 ./scripts/build-ota-package.sh
+          ./scripts/test-ota-package.sh dist/PortalOS-TG3040-OTA.tar.gz tg3040
