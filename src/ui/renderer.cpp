@@ -540,8 +540,8 @@ void Renderer::draw_quad_internal(GLuint prog,
                                   GLuint tex) {
   glUseProgram(prog);
   glUniform4f(glGetUniformLocation(prog, "uRect"), x, y, w, h);
-  glUniform2f(glGetUniformLocation(prog, "uScreen"), static_cast<float>(kWidth),
-              static_cast<float>(kHeight));
+  glUniform2f(glGetUniformLocation(prog, "uScreen"), static_cast<float>(logical_w_),
+              static_cast<float>(logical_h_));
   glUniform4f(glGetUniformLocation(prog, "uColor"), color.r, color.g, color.b, color.a);
   if (tex != 0) {
     glActiveTexture(GL_TEXTURE0);

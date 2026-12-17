@@ -56,6 +56,7 @@ enum class AppScreen {
   InputTestView,
   KeyMapperView,
   Gameboot,
+  BrickHome,  // tabbed home screen (boot_ui=brick), src/ui/xmb_brick.cpp
 };
 
 // Entries of the Settings column, top to bottom. Pages are edited in the
@@ -94,6 +95,11 @@ struct XmbUpdateResult {
 // Accent colour of the theme (wave colour, or the month colour), lifted
 // toward white; used for glows and progress bars.
 Color4 theme_glow_color(const ThemeSpec& theme, bool use_monthly, float alpha);
+
+// Status values shared by the XmbApp source files (xmb.cpp).
+int ui_battery_percent();
+bool ui_battery_charging();
+std::string ui_clock_string(bool use_12h);
 
 class XmbApp {
  public:
@@ -215,6 +221,42 @@ class XmbApp {
   void open_app_menu(const MyAppRow& row);
   std::string app_lang() const;
   std::string category_label(const std::string& category) const;
+
+  // Brick home screen (src/ui/xmb_brick.cpp): tabs Recent / Games / Apps /
+  // System, drawn in the panel's native 1024x768. Used instead of the XMB
+  // when boot_ui is "brick"; every screen that would go back to the XMB goes
+  // to home_screen() instead.
+  enum class BrickTab : int { Recent = 0, Games = 1, Apps = 2, System = 3, Count = 4 };
+  struct BrickItem {
+    enum class Kind { Game, App, Store, MyApps, Setting, ClassicXmb } kind = Kind::Game;
+    int index = -1;  // games_ / installed_apps_ / kSettingsEntries
+    std::string title;
+    std::string sub;
+    std::string icon;
+  };
+  struct BrickSystem {
+    std::string id;     // retro system id, "PSP", ...
+    std::string name;   // "Game Boy Advance"
+    std::string short_name;
+    std::vector<int> games;  // into games_, sorted by title
+  };
+  bool brick_mode() const { return cfg_.boot_ui == "brick" && !brick_classic_; }
+  AppScreen home_screen() const { return brick_mode() ? AppScreen::BrickHome : AppScreen::MainXmb; }
+  bool brick_classic_ = false;  // "Classic XMB" picked for this session
+  bool brick_preview_list_ = false;  // PC preview "brick-list": open the first console
+  BrickTab brick_tab_ = BrickTab::Recent;
+  std::array<int, static_cast<int>(BrickTab::Count)> brick_cursor_{};
+  int brick_system_ = -1;      // Games tab: open system (index into brick_systems_), -1 = grid
+  int brick_game_cursor_ = 0;
+  float brick_smooth_ = 0.0f;  // eased cursor for the active list
+  float brick_tab_anim_ = 1.0f;
+  std::vector<BrickSystem> brick_systems_;
+  void rebuild_brick_systems();
+  std::vector<BrickItem> brick_items(BrickTab tab) const;
+  void save_brick_state() const;
+  void load_brick_state();
+  XmbUpdateResult update_brick_home(const InputState& input);
+  void render_brick_home(Renderer& r);
   XmbUpdateResult update_app_store(const InputState& input);
   XmbUpdateResult update_my_apps(const InputState& input);
   void render_app_store(Renderer& r);

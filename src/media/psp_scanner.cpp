@@ -839,6 +839,11 @@ bool delete_psp_game(const PspGameEntry& game, const std::string& data_root) {
 }
 
 std::string game_stats_key(const PspGameEntry& game) {
+  // Retro ROMs carry their console in disc_id ("GBA"): console plus file
+  // name, or every game of a console would share one entry.
+  if (!game.retro_core.empty()) {
+    return sanitize_id(game.disc_id + "_" + std::filesystem::path(game.path).stem().string());
+  }
   if (!game.disc_id.empty()) return sanitize_id(game.disc_id);
   return sanitize_id(std::filesystem::path(game.path).stem().string());
 }

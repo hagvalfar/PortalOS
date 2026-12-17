@@ -257,6 +257,11 @@ const char* fn_action_key(FnAction a) {
 
 }  // namespace
 
+// For the other XmbApp source files (declared in xmb.hpp).
+int ui_battery_percent() { return read_battery_percent(); }
+bool ui_battery_charging() { return battery_charging(); }
+std::string ui_clock_string(bool use_12h) { return current_clock_str(use_12h); }
+
 XmbApp::XmbApp(PortalConfig& cfg, const std::string& config_path)
     : cfg_(cfg), config_path_(config_path) {}
 
@@ -361,7 +366,8 @@ void XmbApp::init() {
   }
   if (fast_start_) {
     // Returning from a game, an app or a resize.
-    screen_ = cfg_.setup_completed ? AppScreen::MainXmb : AppScreen::SetupWizard;
+    screen_ = cfg_.setup_completed ? home_screen() : AppScreen::SetupWizard;
+    if (brick_mode()) load_brick_state();
     state_timer_ = 0.0f;
     std::error_code ec;
     if (cfg_.setup_completed && std::filesystem::remove("/tmp/portal_return_myapps", ec)) {
@@ -537,7 +543,15 @@ void XmbApp::reload_libraries() {
       return static_cast<long long>(
           std::chrono::duration_cast<std::chrono::milliseconds>(clock::now() - t).count());
     };
-#ifdef PORTAL_TARGET_TG3040
+#if defined(PORTAL_TARGET_TG3040)
+    const bool retro_library = true;
+#elif !defined(PORTAL_TARGET_TRIMUI)
+    // PC preview of the Brick library: PORTAL_PREVIEW_RETRO=1.
+    const bool retro_library = std::getenv("PORTAL_PREVIEW_RETRO") != nullptr;
+#else
+    const bool retro_library = false;
+#endif
+    if (retro_library) {
     library_games_.clear();
     {
       auto retro_libs = scan_retro_libraries(root);
@@ -565,14 +579,14 @@ void XmbApp::reload_libraries() {
                               std::make_move_iterator(psp.end()));
       }
     }
-#else
+    } else {
     library_games_ = scan_psp_games(root);
     {
       auto ports = scan_ports(root);  // PortMaster ports follow the PSP games
       library_games_.insert(library_games_.end(), std::make_move_iterator(ports.begin()),
                             std::make_move_iterator(ports.end()));
     }
-#endif
+    }
     const long long games_ms = ms_since(started);
     const std::size_t n_games = library_games_.size();
     library_games_ready_.store(true);
@@ -703,6 +717,7 @@ void XmbApp::apply_scanned_games(std::vector<PspGameEntry>&& games) {
   }
   game_stats_ = load_game_stats(cfg_.data_root);
   rebuild_visible_games();
+  rebuild_brick_systems();
   const int n = static_cast<int>(visible_game_indices_.size());
   int found = -1;
   for (int i = 0; i < n && !old_game.empty(); ++i) {
@@ -744,7 +759,7 @@ void XmbApp::poll_library_scan() {
   service_info_ = std::move(scan.info);
   if (photos_.empty()) {
     photo_cursor_ = 0;
-    if (screen_ == AppScreen::PhotoViewer) screen_ = AppScreen::MainXmb;
+    if (screen_ == AppScreen::PhotoViewer) screen_ = home_screen();
   } else {
     photo_cursor_ = std::clamp(photo_cursor_, 0, static_cast<int>(photos_.size()) - 1);
   }
@@ -1674,7 +1689,7 @@ XmbUpdateResult XmbApp::update_frame(float dt, const InputState& input) {
     state_timer_ += dt;
     if (state_timer_ >= 3.0f || input.is_pressed(Action::Confirm) ||
         input.is_pressed(Action::Start)) {
-      screen_ = cfg_.setup_completed ? AppScreen::MainXmb : AppScreen::SetupWizard;
+      screen_ = cfg_.setup_completed ? home_screen() : AppScreen::SetupWizard;
     }
     return res;
   }
@@ -1907,7 +1922,7 @@ XmbUpdateResult XmbApp::update_frame(float dt, const InputState& input) {
           }
         }
 #endif
-        screen_ = AppScreen::MainXmb;
+        screen_ = home_screen();
       }
     }
     return res;
@@ -2074,7 +2089,7 @@ XmbUpdateResult XmbApp::update_frame(float dt, const InputState& input) {
             (std::system("which PPSSPPSDL ppsspp >/dev/null 2>&1") == 0) ||
             (std::system("flatpak info org.ppsspp.PPSSPP >/dev/null 2>&1") == 0);
         if (!has_ppsspp) {
-          screen_ = AppScreen::MainXmb;
+          screen_ = home_screen();
           show_toast(tr(cfg_.language, "toast.no_ppsspp"));
           return res;
         }
@@ -2129,7 +2144,8 @@ XmbUpdateResult XmbApp::update_frame(float dt, const InputState& input) {
           save_config(config_path_, cfg_);
           config_dirty_ = false;
         }
-        screen_ = AppScreen::MainXmb;
+        brick_classic_ = false;  // Home from the classic XMB: back to the Brick home
+        screen_ = home_screen();
         active_cat_ = static_cast<int>(XmbCategory::Game);
       } else {
         play_sfx(sfx_back_);
@@ -2316,7 +2332,7 @@ XmbUpdateResult XmbApp::update_frame(float dt, const InputState& input) {
         save_config(config_path_, cfg_);
         config_dirty_ = false;
       }
-      screen_ = AppScreen::MainXmb;
+      screen_ = home_screen();
     } else {
       wifi_entering_pass_ = false;
       screen_ = AppScreen::VshOverlay;
@@ -2331,10 +2347,10 @@ XmbUpdateResult XmbApp::update_frame(float dt, const InputState& input) {
         save_config(config_path_, cfg_);
         config_dirty_ = false;
       }
-      screen_ = AppScreen::MainXmb;
+      screen_ = home_screen();
     } else if (act == VshAction::TriggerUsbTransfer) {
       toggle_usb_mtp();
-      screen_ = AppScreen::MainXmb;
+      screen_ = home_screen();
     } else if (act == VshAction::Reboot) {
       std::ofstream f("/tmp/portal_power_action", std::ios::trunc);
       f << "reboot";
@@ -2349,7 +2365,7 @@ XmbUpdateResult XmbApp::update_frame(float dt, const InputState& input) {
 
   if (screen_ == AppScreen::PhotoViewer) {
     if (input.is_pressed(Action::Cancel)) {
-      screen_ = AppScreen::MainXmb;
+      screen_ = home_screen();
       return res;
     }
     if (input.is_pressed(Action::Left) && !photos_.empty()) {
@@ -2389,7 +2405,7 @@ XmbUpdateResult XmbApp::update_frame(float dt, const InputState& input) {
     }
     if (input.is_pressed(Action::Cancel)) {
       set_dap_hold(false);
-      screen_ = AppScreen::MainXmb;
+      screen_ = home_screen();
       return res;
     }
     if (input.is_pressed(Action::Confirm)) {
@@ -2458,7 +2474,7 @@ XmbUpdateResult XmbApp::update_frame(float dt, const InputState& input) {
 
   if (screen_ == AppScreen::ThemeStoreView) {
     if (input.is_pressed(Action::Cancel)) {
-      screen_ = AppScreen::MainXmb;
+      screen_ = home_screen();
       return res;
     }
     if (!store_catalog_.empty()) {
@@ -2514,7 +2530,7 @@ XmbUpdateResult XmbApp::update_frame(float dt, const InputState& input) {
 
   if (screen_ == AppScreen::BootscreenStoreView) {
     if (input.is_pressed(Action::Cancel)) {
-      screen_ = AppScreen::MainXmb;
+      screen_ = home_screen();
       return res;
     }
     const int n = static_cast<int>(bootscreen_ids_.size());
@@ -2532,6 +2548,7 @@ XmbUpdateResult XmbApp::update_frame(float dt, const InputState& input) {
     return res;
   }
 
+  if (screen_ == AppScreen::BrickHome) return update_brick_home(input);
   if (screen_ == AppScreen::AppStoreView) return update_app_store(input);
   if (screen_ == AppScreen::MyAppsView) return update_my_apps(input);
 
@@ -2543,7 +2560,7 @@ XmbUpdateResult XmbApp::update_frame(float dt, const InputState& input) {
 
     if (input.is_pressed(Action::Cancel)) {
       play_sfx(sfx_back_);
-      screen_ = AppScreen::MainXmb;
+      screen_ = home_screen();
       return res;
     }
     const int n = static_cast<int>(wifi_list_.size());
@@ -2576,7 +2593,7 @@ XmbUpdateResult XmbApp::update_frame(float dt, const InputState& input) {
   if (screen_ == AppScreen::BluetoothSettingsView) {
     if (input.is_pressed(Action::Cancel)) {
       play_sfx(sfx_back_);
-      screen_ = AppScreen::MainXmb;
+      screen_ = home_screen();
       return res;
     }
     const int n = static_cast<int>(bt_list_.size());
@@ -2618,7 +2635,7 @@ XmbUpdateResult XmbApp::update_frame(float dt, const InputState& input) {
   if (screen_ == AppScreen::StorageView) {
     if (input.is_pressed(Action::Cancel)) {
       play_sfx(sfx_back_);
-      screen_ = AppScreen::MainXmb;
+      screen_ = home_screen();
       return res;
     }
     if (input.is_pressed(Action::Left) || input.is_pressed(Action::Up)) {
@@ -2659,7 +2676,7 @@ XmbUpdateResult XmbApp::update_frame(float dt, const InputState& input) {
     if (update_task_.load() == kUpdateDownloading) return res;
     if (input.is_pressed(Action::Cancel)) {
       play_sfx(sfx_back_);
-      screen_ = AppScreen::MainXmb;
+      screen_ = home_screen();
       return res;
     }
     const bool can_install = update_info_.available && !update_info_.download_url.empty();
@@ -2891,7 +2908,7 @@ void XmbApp::open_system_info() {
 
 void XmbApp::leave_settings_subscreen() {
   play_sfx(sfx_back_);
-  screen_ = settings_return_to_page_ ? AppScreen::SettingsPageView : AppScreen::MainXmb;
+  screen_ = settings_return_to_page_ ? AppScreen::SettingsPageView : home_screen();
   settings_return_to_page_ = false;
 }
 
@@ -2971,20 +2988,22 @@ std::vector<SettingRow> XmbApp::build_settings_rows(SettingsEntry page) {
         const bool juka_installed =
             path_exists(fs::path(cfg_.data_root) / "PortalOS/apps/jukahub/launch.sh");
         const std::string boot_ui_val =
-            (cfg_.boot_ui == "jukahub")
-                ? (juka_installed ? "JukaHub" : "JukaHub (!)")
-                : "PortalOS XMB";
+            (cfg_.boot_ui == "jukahub") ? (juka_installed ? "JukaHub" : "JukaHub (!)")
+            : (cfg_.boot_ui == "brick") ? t("brick.ui_name")
+                                        : "PortalOS XMB";
+        // PortalOS XMB -> Retro home -> JukaHub (if installed), both directions.
         rows.push_back({t("cfw.boot_ui"), boot_ui_val,
-                        [this, juka_installed](int) {
-                          if (cfg_.boot_ui == "jukahub") {
-                            cfg_.boot_ui = "portalos";
-                            config_dirty_ = true;
-                          } else if (juka_installed) {
-                            cfg_.boot_ui = "jukahub";
-                            config_dirty_ = true;
-                          } else {
-                            show_toast(tr(cfg_.language, "cfw.boot_ui_need_app"));
+                        [this, juka_installed](int dir) {
+                          std::vector<std::string> opts = {"portalos", "brick"};
+                          if (juka_installed || cfg_.boot_ui == "jukahub") opts.push_back("jukahub");
+                          int cur = 0;
+                          for (int i = 0; i < static_cast<int>(opts.size()); ++i) {
+                            if (opts[i] == cfg_.boot_ui) cur = i;
                           }
+                          const int n = static_cast<int>(opts.size());
+                          cfg_.boot_ui = opts[(cur + (dir < 0 ? n - 1 : 1)) % n];
+                          brick_classic_ = false;
+                          config_dirty_ = true;
                         },
                         {}});
       }
@@ -3159,7 +3178,7 @@ XmbUpdateResult XmbApp::update_settings_page(const InputState& input) {
   if (input.is_pressed(Action::Cancel)) {
     play_sfx(sfx_back_);
     save_config_if_dirty();
-    screen_ = AppScreen::MainXmb;
+    screen_ = home_screen();
     return res;
   }
 
@@ -3687,6 +3706,12 @@ void XmbApp::render_active_screen(Renderer& r) {
                 {1.0f, 1.0f, 1.0f, logo_alpha}, true);
     r.draw_text("PORTABLE SYSTEM  •  " PORTAL_DEVICE_NAME_UC, Renderer::kWidth * 0.5f, 388.0f, 17,
                 {0.75f, 0.90f, 1.0f, logo_alpha * 0.85f}, true);
+    return;
+  }
+
+  if (screen_ == AppScreen::BrickHome || (screen_ == AppScreen::VshOverlay && brick_mode())) {
+    render_brick_home(r);
+    if (screen_ == AppScreen::VshOverlay) vsh_menu_.render(r, cfg_);
     return;
   }
 

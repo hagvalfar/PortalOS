@@ -83,8 +83,13 @@ int main(int argc, char* argv[]) {
   constexpr int kInitW = portal::Renderer::kWidth;
   constexpr int kInitH = portal::Renderer::kHeight;
 #endif
+  int win_w = kInitW, win_h = kInitH;
+#ifndef PORTAL_TARGET_TRIMUI
+  // PC preview of another panel, e.g. PORTAL_WINDOW=1024x768 for the Brick.
+  if (const char* ws = std::getenv("PORTAL_WINDOW")) std::sscanf(ws, "%dx%d", &win_w, &win_h);
+#endif
   SDL_Window* window = SDL_CreateWindow("PortalOS", SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED,
-                                        kInitW, kInitH, flags);
+                                        win_w, win_h, flags);
   if (!window) {
     std::cerr << "[PortalOS] SDL_CreateWindow failed: " << SDL_GetError() << "\n";
     SDL_Quit();
@@ -101,8 +106,8 @@ int main(int argc, char* argv[]) {
   SDL_GL_SetSwapInterval(1);
   if (mark_boot) portal::boot_mark(cfg.data_root, "window ready");
 
-  int draw_w = kInitW;
-  int draw_h = kInitH;
+  int draw_w = win_w;
+  int draw_h = win_h;
   SDL_GL_GetDrawableSize(window, &draw_w, &draw_h);
 
   int exit_code = 0;
@@ -163,7 +168,7 @@ int main(int argc, char* argv[]) {
       app.render(renderer);
 #ifndef PORTAL_TARGET_TRIMUI
       if (shot_path && ++frame_no == shot_frame) {
-        const int w = portal::Renderer::kWidth, h = portal::Renderer::kHeight;
+        const int w = draw_w, h = draw_h;
         std::vector<unsigned char> px(static_cast<std::size_t>(w) * h * 4);
         glReadPixels(0, 0, w, h, GL_RGBA, GL_UNSIGNED_BYTE, px.data());
         if (FILE* f = std::fopen(shot_path, "wb")) {

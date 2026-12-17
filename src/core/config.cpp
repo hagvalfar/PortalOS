@@ -278,7 +278,7 @@ bool load_config(const std::string& path, PortalConfig& out) {
     }
     else if (key == "active_theme") out.active_theme = val;
     else if (key == "bootscreen") out.bootscreen = val;
-    else if (key == "boot_ui" && (val == "portalos" || val == "jukahub")) out.boot_ui = val;
+    else if (key == "boot_ui" && (val == "portalos" || val == "jukahub" || val == "brick")) out.boot_ui = val;
     else if (key == "custom_wallpaper") out.custom_wallpaper = val;
     else if (key == "data_root") out.data_root = val;
     else if (key == "assets_root") out.assets_root = val;

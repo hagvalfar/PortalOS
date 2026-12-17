@@ -345,7 +345,7 @@ void XmbApp::open_my_apps() {
 }
 
 void XmbApp::open_preview_screen(const std::string& name) {
-  screen_ = AppScreen::MainXmb;
+  screen_ = home_screen();
   active_cat_ = static_cast<int>(XmbCategory::Store);
   smooth_cat_ = static_cast<float>(active_cat_);
   if (name == "appstore") {
@@ -361,6 +361,14 @@ void XmbApp::open_preview_screen(const std::string& name) {
       const auto rows = my_app_rows();
       if (!rows.empty()) open_app_menu(rows[std::clamp(my_apps_cursor_, 0, static_cast<int>(rows.size()) - 1)]);
     }
+  } else if (name.rfind("brick", 0) == 0) {
+    // brick, brick-games, brick-list (first console opened), brick-apps, brick-system
+    cfg_.boot_ui = "brick";
+    screen_ = AppScreen::BrickHome;
+    if (name == "brick-games" || name == "brick-list") brick_tab_ = BrickTab::Games;
+    if (name == "brick-apps") brick_tab_ = BrickTab::Apps;
+    if (name == "brick-system") brick_tab_ = BrickTab::System;
+    brick_preview_list_ = name == "brick-list";
   } else if (name == "update-dl") {
     // Download screen without a download: progress is the size of an
     // existing PortalOS/updates/pending_ota.tar.gz.tmp.
@@ -543,7 +551,7 @@ XmbUpdateResult XmbApp::update_app_store(const InputState& input) {
   XmbUpdateResult res;
   if (input.is_pressed(Action::Cancel)) {
     play_sfx(sfx_back_);
-    screen_ = AppScreen::MainXmb;
+    screen_ = home_screen();
     return res;
   }
   if (input.is_pressed(Action::Options) && !catalog_fetching_) {
@@ -645,7 +653,7 @@ XmbUpdateResult XmbApp::update_my_apps(const InputState& input) {
 
   if (input.is_pressed(Action::Cancel)) {
     play_sfx(sfx_back_);
-    screen_ = AppScreen::MainXmb;
+    screen_ = home_screen();
     return res;
   }
   const auto rows = my_app_rows();

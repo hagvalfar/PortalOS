@@ -58,6 +58,14 @@ class Renderer {
   bool init(const std::string& assets_root);
   void shutdown();
 
+  // Coordinate space of the draw calls. Default kWidth x kHeight (stretched
+  // to the viewport); the Brick home screen draws in its native 1024x768.
+  void set_logical_size(int w, int h) {
+    logical_w_ = w > 0 ? w : kWidth;
+    logical_h_ = h > 0 ? h : kHeight;
+  }
+  int logical_width() const { return logical_w_; }
+  int logical_height() const { return logical_h_; }
   void set_viewport_size(int w, int h) {
     if (w > 0) vp_w_ = w;
     if (h > 0) vp_h_ = h;
@@ -110,6 +118,8 @@ class Renderer {
   // Exact pixel sizes are opened on first use so draw_text(size_px) renders at
   // the requested size instead of snapping to one of the four presets above.
   std::string font_path_;
+  int logical_w_ = kWidth;
+  int logical_h_ = kHeight;
   int vp_w_ = kWidth;
   int vp_h_ = kHeight;
   std::string font_bold_path_;
