@@ -4,11 +4,11 @@ Community-requested apps and stores tracked for future PortalOS App Store integr
 
 | App | Category / Purpose | Status |
 |---|---|---|
-| **DraStic** | Nintendo DS emulator (high-performance ARM64/ARM emulator) | Requested |
-| **Flycast** | Sega Dreamcast / NAOMI / Atomiswave standalone emulator | Requested |
+| **DraStic** | Nintendo DS emulator (optimized launcher with Threaded 3D, Auto-Frameskip, CPU boost & `/Roms/NDS/` Game-tab integration) | ✅ Available in App Store (`v1.0.0`) |
+| **Flycast** | Sega Dreamcast / NAOMI / Atomiswave standalone emulator (`v2.7`, native `aarch64` GLES3, tuned for A133P/A523 with CPU/GPU boost & `/Roms/DC/` Game-tab integration) | ✅ Available in App Store (`v2.7.0`) |
 | **Jukahub** | Community hub / game & content launcher | Requested |
 | **Oldbits Hub** | Retro gaming hub & app/content browser | Requested |
-| **Keelson Store** | Community app / package store | Requested |
+| **Keelson Store** | Android APK store ([cocaoi.top](https://cocaoi.top)) | ❌ Not compatible (Android APK Store; PortalOS is native Linux) |
 
 ---
 

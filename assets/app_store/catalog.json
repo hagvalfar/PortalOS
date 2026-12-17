@@ -174,6 +174,33 @@
     },
     {
       "schema": 1,
+      "id": "drastic",
+      "version": "1.0.0",
+      "type": "app",
+      "name": {
+        "en": "DraStic (NDS Optimized)",
+        "de": "DraStic (NDS Optimiert)"
+      },
+      "description": {
+        "en": "Optimized Nintendo DS launcher for the stock Trimui DraStic emulator (Threaded 3D, Auto-Frameskip, performance CPU governor, 16:9/4:3 layouts & direct Game-tab integration for /Roms/NDS/).",
+        "de": "Optimierter Nintendo-DS-Launcher für das Trimui-DraStic (Threaded 3D, Auto-Frameskip, Performance-CPU-Governor, 16:9-/4:3-Layouts & direkte Game-Tab-Einbindung für /Roms/NDS/)."
+      },
+      "author": "PortalOS",
+      "category": "Emulation",
+      "homepage": "https://github.com/hagvalfar/PortalOS",
+      "license": "MIT",
+      "app": {
+        "launch": "launch.sh"
+      },
+      "download": {
+        "url": "https://github.com/hagvalfar/PortalOS-Apps/releases/download/drastic-v1.0.0/drastic-1.0.0.zip",
+        "sha256": "6cc267fe40662aeb41d9ba2191d9c149eec8f086221808da1750bdc393cece37",
+        "size": 17383
+      },
+      "icon_url": "https://github.com/hagvalfar/PortalOS-Apps/releases/download/drastic-v1.0.0/icon-drastic.png"
+    },
+    {
+      "schema": 1,
       "id": "easyrpg",
       "version": "0.8.1.1",
       "type": "app",
@@ -229,6 +256,33 @@
         "size": 14580367
       },
       "icon_url": "https://github.com/hagvalfar/PortalOS-Apps/releases/download/filebrowser-v2.63.23/icon-filebrowser.png"
+    },
+    {
+      "schema": 1,
+      "id": "flycast",
+      "version": "2.7.0",
+      "type": "app",
+      "name": {
+        "en": "Flycast Standalone (Dreamcast)",
+        "de": "Flycast Standalone (Dreamcast)"
+      },
+      "description": {
+        "en": "High-performance standalone Dreamcast / NAOMI / Atomiswave emulator (v2.7, native aarch64 GLES3) tuned for Trimui A133P/A523 with CPU/GPU devfreq boost, threaded rendering, DSP-off & Game-tab integration for /Roms/DC/.",
+        "de": "Hochperformanter Standalone-Dreamcast-/NAOMI-/Atomiswave-Emulator (v2.7, nativ aarch64 GLES3), optimiert für Trimui A133P/A523 mit CPU/GPU-Boost, Threaded Rendering, DSP-Off & Game-Tab-Anbindung für /Roms/DC/."
+      },
+      "author": "flyinghead / PortalOS",
+      "category": "Emulation",
+      "homepage": "https://github.com/flyinghead/flycast",
+      "license": "GPL-2.0-or-later",
+      "app": {
+        "launch": "launch.sh"
+      },
+      "download": {
+        "url": "https://github.com/hagvalfar/PortalOS-Apps/releases/download/flycast-v2.7.0/flycast-2.7.0.zip",
+        "sha256": "bfb86e202913e16c2df3f6dd0fc83c4a9b5fdd6c05f8b21372c5e5db81096e31",
+        "size": 6839750
+      },
+      "icon_url": "https://github.com/hagvalfar/PortalOS-Apps/releases/download/flycast-v2.7.0/icon-flycast.png"
     },
     {
       "schema": 1,
