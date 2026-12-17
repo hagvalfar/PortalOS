@@ -120,6 +120,36 @@ backup_stock() {
   log "stock logo backed up to ${BACKUP}"
 }
 
+# Free space the bootloader can actually use, in KiB. On the TG5040 the FAT
+# file system claims 8 MB but mmcblk0p1 has only 4 MB (8192 sectors): data
+# written to clusters past the partition end is lost and reads back as I/O
+# errors (2026-12-17: a 3.6 MB logo came out 70% garbage). Linux allocates
+# FAT12/16 clusters first-fit from the start, so the safe amount is the free
+# space minus the part of the file system that lies past the partition end.
+usable_free() {
+  set -- $(df -k "${MNT}" 2>/dev/null | { read -r _; read -r _ total _ avail _; echo "${total} ${avail}"; })
+  total="${1:-}"; avail="${2:-}"
+  case "${total}${avail}" in ''|*[!0-9]*) echo ""; return ;; esac
+  sectors="$(cat "/sys/class/block/$(basename "$(readlink -f "${PART_DEV}" 2>/dev/null || echo "${PART_DEV}")")/size" 2>/dev/null)"
+  case "${sectors}" in ''|*[!0-9]*) echo ""; return ;; esac
+  part=$(( sectors / 2 ))
+  if [ "${total}" -gt "${part}" ]; then
+    log "file system (${total} KiB) is larger than ${PART_DEV} (${part} KiB); only the first ${part} KiB are usable" >&2
+    avail=$(( avail - (total - part) ))
+  fi
+  echo "${avail}"
+}
+
+# Reads the logo back from the partition itself, not from the page cache.
+verify_on_disk() {
+  sync
+  umount "${MNT}" 2>/dev/null || fail "could not unmount ${PART_DEV} to verify"
+  MOUNTED=0
+  mount -t vfat -o ro "${PART_DEV}" "${MNT}" || fail "could not remount ${PART_DEV} to verify"
+  MOUNTED=1
+  same_file "$1" "${MNT}/bootlogo.bmp"
+}
+
 write_logo() {
   src="$1"
   if same_file "${src}" "${MNT}/bootlogo.bmp"; then
@@ -129,9 +159,12 @@ write_logo() {
   rm -f "${MNT}/bootlogo.new"
   sync
   need=$(( $(wc -c < "${src}") / 1024 + 64 ))
-  old=$(( $(wc -c < "${MNT}/bootlogo.bmp") / 1024 ))
-  free="$(df -k "${MNT}" 2>/dev/null | { read -r _; read -r _ _ _ avail _; echo "${avail}"; })"
-  case "${free}" in ''|*[!0-9]*) free="${need}"; log "free space unknown, trying anyway" ;; esac
+  # ls, not wc: a damaged logo makes wc fail half-way.
+  old="$(ls -ln "${MNT}/bootlogo.bmp" 2>/dev/null | { read -r _ _ _ _ n _; echo "${n}"; })"
+  case "${old}" in ''|*[!0-9]*) old=0 ;; esac
+  old=$(( old / 1024 ))
+  free="$(usable_free)"
+  case "${free}" in ''|*[!0-9-]*) free="${need}"; log "free space unknown, trying anyway" ;; esac
   if [ "${free}" -ge "${need}" ]; then
     # Room for both: write next to the old logo, verify, rename over it.
     cp "${src}" "${MNT}/bootlogo.new" || { rm -f "${MNT}/bootlogo.new"; fail "copy failed; nothing changed"; }
@@ -142,29 +175,33 @@ write_logo() {
     fi
     mv -f "${MNT}/bootlogo.new" "${MNT}/bootlogo.bmp" || fail "rename failed; old logo kept"
   elif [ $(( free + old )) -ge "${need}" ]; then
-    # Small partition (TG5040: 8 MB) holding a large logo: no room for two.
-    # Keep a copy of the current logo on the SD card, replace it in place and
-    # put the copy back if anything goes wrong.
+    # Small partition: no room for two logos. Keep a copy of the current logo
+    # on the SD card, replace it in place and put the copy back on failure.
     keep="${PORTAL_DIR}/backup/bootlogo.previous.bmp"
     mkdir -p "${PORTAL_DIR}/backup"
-    { cp "${MNT}/bootlogo.bmp" "${keep}" && same_file "${MNT}/bootlogo.bmp" "${keep}"; } ||
-      fail "could not save the current logo to ${keep}; nothing changed"
-    log "not enough room for two logos (${free} KiB free); replacing in place, previous logo saved to ${keep}"
+    rm -f "${keep}"
+    if cat "${MNT}/bootlogo.bmp" > /dev/null 2>&1; then
+      { cp "${MNT}/bootlogo.bmp" "${keep}" && same_file "${MNT}/bootlogo.bmp" "${keep}"; } ||
+        fail "could not save the current logo to ${keep}; nothing changed"
+      log "no room for two logos (${free} KiB usable); replacing in place, previous logo saved to ${keep}"
+    else
+      keep=""
+      log "the current logo cannot be read (damaged); replacing it"
+    fi
     rm -f "${MNT}/bootlogo.bmp"
     sync
     if ! { cp "${src}" "${MNT}/bootlogo.bmp" && sync && same_file "${src}" "${MNT}/bootlogo.bmp"; }; then
       rm -f "${MNT}/bootlogo.bmp"
       sync
-      if cp "${keep}" "${MNT}/bootlogo.bmp" && sync && same_file "${keep}" "${MNT}/bootlogo.bmp"; then
+      if [ -n "${keep}" ] && cp "${keep}" "${MNT}/bootlogo.bmp" && sync && same_file "${keep}" "${MNT}/bootlogo.bmp"; then
         fail "writing the new logo failed; previous logo put back"
       fi
-      fail "writing the new logo failed and the previous one could not be put back; it is at ${keep}"
+      fail "writing the new logo failed; run restore to put the stock logo back"
     fi
   else
-    fail "not enough space on ${PART_DEV} (${free} KiB free + ${old} KiB old logo, ${need} KiB needed)"
+    fail "not enough space on ${PART_DEV} (${free} KiB usable + ${old} KiB old logo, ${need} KiB needed)"
   fi
-  sync
-  same_file "${src}" "${MNT}/bootlogo.bmp" || fail "logo differs after writing"
+  verify_on_disk "${src}" || fail "logo reads back wrong from ${PART_DEV}; run restore to put the stock logo back"
 }
 
 case "${1:-}" in
@@ -191,7 +228,7 @@ DEFAULT_LOGO="${PORTAL_DIR}/assets/boot/bootlogo-tg3040.bmp"
     elif [ -f "${BACKUP}" ] && same_file "${MNT}/bootlogo.bmp" "${BACKUP}"; then echo stock
     else
       echo unknown
-      echo "$(date '+%Y-%m-%d %H:%M:%S') status unknown: bootlogo.bmp $(wc -c < "${MNT}/bootlogo.bmp" 2>&1) bytes, cmp $(command -v cmp || echo missing)" >> "${LOG}"
+      echo "$(date '+%Y-%m-%d %H:%M:%S') status unknown: bootlogo.bmp $(ls -ln "${MNT}/bootlogo.bmp" 2>/dev/null | { read -r _ _ _ _ n _; echo "${n}"; }) bytes, readable: $(cat "${MNT}/bootlogo.bmp" >/dev/null 2>&1 && echo yes || echo no), cmp $(command -v cmp || echo missing)" >> "${LOG}"
     fi
     ;;
   *)

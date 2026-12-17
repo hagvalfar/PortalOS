@@ -277,17 +277,20 @@ def write_bmp32(img, out_path: Path) -> None:
     out_path.write_bytes(header + info + pixels)
 
 
-def render_retro_artwork(w: int, h: int, subtitle: str, vertical_icon: bool = False):
-    """Renders a retro-inspired dark PortalOS bootlogo with CRT scanlines and classic color stripes."""
+def render_retro_artwork(w: int, h: int, subtitle: str, vertical_icon: bool = False,
+                         plain: bool = False):
+    """Renders a retro-inspired dark PortalOS bootlogo with CRT scanlines and classic color stripes.
+    plain=True: black background without glow and corner brackets, for logos
+    that are cropped to their content (see crop_to_content)."""
     from PIL import Image, ImageDraw, ImageFont
 
-    img = Image.new("RGB", (w, h), (8, 10, 15))
+    img = Image.new("RGB", (w, h), (0, 0, 0) if plain else (8, 10, 15))
     draw = ImageDraw.Draw(img)
 
     # Subtle radial vignette / phosphor glow behind center
     cx, cy = w // 2, h // 2
     max_r = max(w, h) * 0.65
-    for y in range(h):
+    for y in range(0 if plain else h):
         dy = (y - cy) / max_r
         # CRT scanlines: slightly dim every odd row
         scan = 0.80 if (y % 2 == 1) else 1.0
@@ -306,7 +309,7 @@ def render_retro_artwork(w: int, h: int, subtitle: str, vertical_icon: bool = Fa
     m = int(14 * s)
     bl = int(18 * s)
     bc = (48, 72, 104)
-    for (x0, y0, sx, sy) in ((m, m, 1, 1), (w - 1 - m, m, -1, 1),
+    for (x0, y0, sx, sy) in () if plain else ((m, m, 1, 1), (w - 1 - m, m, -1, 1),
                             (m, h - 1 - m, 1, -1), (w - 1 - m, h - 1 - m, -1, -1)):
         draw.line([(x0, y0), (x0 + sx * bl, y0)], fill=bc, width=max(1, int(2 * s)))
         draw.line([(x0, y0), (x0, y0 + sy * bl)], fill=bc, width=max(1, int(2 * s)))
@@ -391,6 +394,21 @@ def render_retro_artwork(w: int, h: int, subtitle: str, vertical_icon: bool = Fa
     return img
 
 
+def crop_to_content(img, pad: int = 16):
+    """Crops a plain (black) logo to its non-black content plus padding. The
+    bootloader centres the BMP on a black screen, so this looks the same as
+    the full-size image but needs a fraction of the space."""
+    bbox = img.convert("L").point(lambda v: 255 if v > 0 else 0).getbbox()
+    if not bbox:
+        return img
+    x0, y0, x1, y1 = bbox
+    # Keep it centred: equal margins left/right and top/bottom.
+    w, h = img.size
+    mx = max(0, min(x0, w - x1) - pad)
+    my = max(0, min(y0, h - y1) - pad)
+    return img.crop((mx, my, w - mx, h - my))
+
+
 def write_retro_bootlogos() -> None:
     """Generates retro-inspired 24-bit BMP bootlogos for TG3040 (4:3), TG5040 & TG5050 (16:9),
     plus a 1280x720 retro bootscreen PNG & thumbnail."""
@@ -399,10 +417,16 @@ def write_retro_bootlogos() -> None:
     # Device-specific 24-bit BMP bootlogos
     # The Brick's bootloader draws the BMP 1:1 without scaling, so the logo
     # fills the 1024x768 panel (448x336 looked tiny on the device).
-    write_bmp24(render_retro_artwork(1024, 768, "TRIMUI BRICK  •  RETRO EDITION", vertical_icon=True),
+    # TG3040 and TG5040: mmcblk0p1 holds only 4 MB although its FAT claims
+    # 8 MB, and about 2 MB of it are taken. A full-screen logo does not fit
+    # (on the TG5040 it came out 70% garbage), so these two are drawn on black
+    # and cropped to the content; the bootloader centres them on black.
+    write_bmp24(crop_to_content(render_retro_artwork(1024, 768, "TRIMUI BRICK  •  RETRO EDITION",
+                                                     vertical_icon=True, plain=True)),
                 boot_dir / "bootlogo-tg3040.bmp")
     # TG5040: 32 bpp like its stock logo (the TG5050 and the Brick use 24 bpp).
-    write_bmp32(render_retro_artwork(1280, 720, "TRIMUI SMART PRO  •  PORTABLE SYSTEM", vertical_icon=False),
+    write_bmp32(crop_to_content(render_retro_artwork(1280, 720, "TRIMUI SMART PRO  •  PORTABLE SYSTEM",
+                                                     vertical_icon=False, plain=True)),
                 boot_dir / "bootlogo-tg5040.bmp")
     write_bmp24(render_retro_artwork(1280, 720, "TRIMUI SMART PRO S  •  PORTABLE SYSTEM", vertical_icon=False),
                 boot_dir / "bootlogo-tg5050.bmp")
