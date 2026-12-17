@@ -234,6 +234,26 @@ bool XmbApp::app_job_pending(const std::string& id) {
                      [&](const AppJob& j) { return j.id == id; });
 }
 
+// The worker downloads into PortalOS/cache/apps/<id>.zip with curl; its size
+// against the catalog's size is the progress. Once complete, the zip is
+// verified and unpacked, and the row shows "Please wait..." again.
+std::string XmbApp::app_download_progress(const CatalogApp& app) {
+  if (app.size == 0) return {};
+  {
+    std::lock_guard<std::mutex> lock(app_job_mutex_);
+    if (app_job_active_id_ != app.manifest.id) return {};
+  }
+  std::error_code ec;
+  const std::filesystem::path zip =
+      std::filesystem::path(AppPaths::for_root(cfg_.data_root).cache_dir) / (app.manifest.id + ".zip");
+  const auto got = std::filesystem::file_size(zip, ec);
+  if (ec || got >= app.size) return {};
+  char buf[64];
+  std::snprintf(buf, sizeof(buf), "%.1f / %.1f MB  %d%%", static_cast<double>(got) / 1048576.0,
+                static_cast<double>(app.size) / 1048576.0, static_cast<int>(got * 100 / app.size));
+  return buf;
+}
+
 // ---------------------------------------------------------------------------
 // Data
 // ---------------------------------------------------------------------------
@@ -687,7 +707,8 @@ void XmbApp::render_app_store(Renderer& r) {
     std::string tag;
     Color4 tag_color = kDimText;
     if (app_job_pending(a.manifest.id)) {
-      tag = tr(cfg_.language, "astore.working");
+      tag = app_download_progress(a);
+      if (tag.empty()) tag = tr(cfg_.language, "astore.working");
       tag_color = kAccentText;
     } else if (!app_is_compatible(a.manifest)) {
       tag = std::string(tr(cfg_.language, "astore.needs")) + a.manifest.min_portalos;

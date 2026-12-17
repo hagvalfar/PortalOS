@@ -204,6 +204,8 @@ class XmbApp {
   void open_app_store();
   void open_my_apps();
   bool app_job_pending(const std::string& id);
+  // "12.3 / 42.0 MB  29%" while this app's zip downloads, else empty.
+  std::string app_download_progress(const CatalogApp& app);
   const CatalogApp* catalog_entry(const std::string& id) const;
   const InstalledApp* installed_package(const std::string& id) const;
   bool update_available(const InstalledApp& app) const;
