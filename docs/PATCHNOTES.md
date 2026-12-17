@@ -1,5 +1,20 @@
 # PortalOS Patch Notes
 
+## v0.52.0 (draft — not released, waiting for hardware tests)
+
+- **Boot logo fixed on Trimui Brick (`TG3040`) and Smart Pro (`TG5040`):** the logo installer looks the partition up by name (`bootloader` on the Brick, `boot-resource` on the Smart Pro S) and no longer needs `od`, which the Brick firmware lacks. The logos fill the screen (1024×768 on the Brick, 1280×720 on the Smart Pro / Pro S): the bootloader shows them unscaled.
+- **JukaHub on the Brick by default:** a fresh Brick runs the PortalOS setup wizard (language, Wi-Fi, time zone, SD resize) and then switches to JukaHub; it is pre-installed in the Brick SD image. Updated devices keep their current choice. **PortalOS apps appear in JukaHub's Apps screen**, and the *PortalOS* entry there returns to the XMB instead of starting a second PortalOS.
+- **15 new bootscreens** (*Store → Bootscreens*): Brick Minimal, Neon Grid, Dot Matrix, Glass; Smart Pro Wave, Cyber Glow, Matte Carbon, Horizon; CRT Rainbow, 80s Synthwave, Polygon Era, Warp, Quad Stripe, Pocket Olive, Arcade Neon.
+- **App Store:** shows MB and percent while an app downloads.
+- **Ports:** stand-alone ports (such as OldBits Hub) start without PortMaster.
+- **USB (MTP):** the Brick and the Smart Pro report their own names instead of "Smart Pro S".
+- **Releases:** a release is published as *Latest* directly (devices only see the latest release), and the Brick OTA is built and verified in CI.
+- **App Store (PortalOS-Apps):**
+  - **OldBits Hub `1.0.0` (new):** installs the official OldBits Hub from oldbits.net (SHA-256 checked) into `/Data/ports`; it then shows up in the Game tab and in JukaHub.
+  - **RPG Maker Game Catalog `1.2.3`:** ZIP64 archives (Pokémon Infinite Fusion), Japanese and Spanish/Portuguese file names (.flow, Mogeko Castle, Opalo, Realidea, Uranium, Vanguard), files such as `etc..png` no longer skipped, CRC check, progress while unpacking.
+  - **JukaHub `1.0.0.1`:** PortalOS apps in JukaHub's Apps screen.
+  - **itchio `1.1.1.1`, grout `5.4.1.1`, audiobookshelf `0.4.1.1`, pocket-controller `0.3.0.1`:** correct libraries on the Smart Pro and the Brick.
+
 ## v0.51.3 (Native C++/zlib App Store ZIP Extractor — Fixes TG3040 App Installs)
 
 - **Native ZIP reader & streaming `zlib` extractor in App Store ([apps.cpp](src/apps/apps.cpp)):** Replaced the external `unzip` shell dependency with a built-in C++/zlib ZIP Central Directory parser and streaming Deflate/Store extractor. Fixes App Store installations failing with `not a valid zip package` on Trimui Brick (`TG3040`) and speeds up installs across all devices.

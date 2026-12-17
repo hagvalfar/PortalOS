@@ -1,0 +1,173 @@
+# PortalOS AI Handout — Stand `v0.51.3` & Zielplan für `v0.52.0`
+
+**Erstellt:** 2026-12-17  
+**Aktueller Release-Stand:** `v0.51.3` (Latest auf GitHub, OTAs für `TG3040`, `TG5040`, `TG5050`)  
+**App-Store-Katalog (`PortalOS-Apps`):** 23 Apps  
+**Lokaler Projektordner:** `/home/jack/Documents/PortalOS` (alle alten lokalen SD-Images aus `dist/` wurden gelöscht, ~15 GB freigeräumt)
+
+---
+
+## 0. Stand 2026-12-17 nachmittags (Aufgaben 0–7 ohne Hardware abgearbeitet)
+
+**Korrektur:** `v0.51.3` ist auf GitHub nur **Pre-release**, *Latest* ist `v0.51.2`. Geräte fragen `releases/latest` ab und bekommen den ZIP-Fix aus v0.51.3 deshalb nicht per OTA. Bewusst noch nicht geändert (Entscheidung des Nutzers).
+
+Alles unten ist **lokal committet, nicht gepusht, nichts veröffentlicht**.
+
+| Aufgabe | Erledigt | Commits |
+|---|---|---|
+| 0 Apps-Altlast | itchio/grout/audiobookshelf/pocket-controller: Brick als `PLATFORM=tg5040 DEVICE=brick`; Zips neu gebaut | PortalOS-Apps `56a0c5c` |
+| 1 Bootlogo | Partition per `/dev/by-name` (`bootloader` auf dem Brick), BMP-Header ohne `od`/`awk`, Logos in voller Panelgröße (1024×768 / 1280×720). **Auf dem Brick installiert und angezeigt** (nur zu klein, danach vergrößert) | `38201fc`, `0b3f515`, `e2873af` |
+| 2 Apps prüfen (offline) | 32 RPG-Maker-Direktlinks OK; Entpacker: ZIP64, CP932/CP850-Namen, `..`-Fehler, CRC, Fortschritt → rpgmaker-store `1.2.3` (getestet mit Mogeko, .flow, Infinite Fusion) | PortalOS-Apps `7d4f50b` |
+| 3 JukaHub-Brücke | `packaging/jukahub/portalos-bridge.sh` → `Apps/PortalOS-<id>/`; `Apps/PortalOS/launch.sh` beendet JukaHub, wenn PortalOS schon läuft → jukahub `1.0.0.1` | `7d4f50b`, `9336b6f` |
+| 4 Brick → JukaHub | Default `boot_ui=jukahub` (nur TG3040), erst nach `setup_completed`; Wizard springt direkt in JukaHub; SD-Image installiert JukaHub vor (mit sha256-Prüfung) | `9336b6f` |
+| 5 Audit (offline) | Workflows: Tag ohne `-` → *Latest*; TG3040-OTA in CI/Release; alle 4 Builds warnungsfrei; App Store zeigt MB/% beim Download | `2ddd050`, `e967af5`, `bc4519e` |
+| 6 Bootscreens | 15 eigene Designs (`scripts/gen-bootscreens.py`), 8 Sprachen. Keine fremden Marken (eigene LCD-/Farbpaletten statt Game-Boy/SNES) | `c73d52c` |
+| 7 Oldbits Hub | App `oldbits-hub` 1.0.0 = **nur Installer**: Hub ist proprietär (NOTICE.txt: keine Weitergabe/Änderung), wird auf dem Gerät aus dem offiziellen Katalog geladen (sha256) nach `/Data/ports`; `run_port` braucht PortMaster nur noch für Skripte mit `control.txt` | PortalOS-Apps `b5459db`, `994baa9` |
+
+Neue App-Zips liegen in `dist/apps/` (+ `SHA256SUMS`, Katalog-Einträge `<id>.json`): itchio 1.1.1.1, grout 5.4.1.1, audiobookshelf 0.4.1.1, pocket-controller 0.3.0.1, rpgmaker-store 1.2.3, jukahub 1.0.0.1, oldbits-hub 1.0.0. **Noch nicht veröffentlicht, Katalog nicht aktualisiert.**
+
+Erkenntnis: `lbhub` (OldBits) braucht `GLIBC_2.30` und OldBits unterstützt Smart Pro und Brick offiziell → Stock-glibc dort ≥ 2.30; die grout-Frage (`GLIBC_2.29`) ist damit sehr wahrscheinlich erledigt.
+
+**Gerätetests vor dem Release:**
+1. Bootlogo auf TG5040 und TG5050 (Einstellungen → Bootlogo umschalten, Neustart; Log `PortalOS/bootlogo.log`), Brick erneut mit 1024×768.
+2. JukaHub 1.0.0.1: PortalOS-Apps in *Apps*; Eintrag *PortalOS* → zurück zur XMB (`logs/jukahub-bridge.log`).
+3. Frischer Brick (SD-Image): Wizard → JukaHub.
+4. rpgmaker-store 1.2.3: Infinite Fusion (ZIP64, 83k Dateien) und Mogeko Castle auf dem Gerät installieren und starten.
+5. OldBits Hub: Installation über die App, Start aus Game-Tab und JukaHub, MENU-Exit.
+6. App Store: Fortschritt beim JukaHub-Download.
+7. Die vier Apps aus Aufgabe 0 auf TG5040 und Brick.
+
+**Danach (Aufgabe 8):** Apps als `<id>-v<version>` in PortalOS-Apps veröffentlichen (Reihenfolge und Regeln wie im alten `AI_HANDOFF.md`), Katalog bauen und nach `assets/app_store/catalog.json` kopieren, Version `0.52.0` setzen, Patchnotes-Entwurf in `docs/PATCHNOTES.md` finalisieren, README/Wiki/Site, Tag `v0.52.0` pushen (der Workflow macht es zu *Latest*), Brick-SD-Image mit `scripts/build-sd-image-tg3040.sh` (braucht die veröffentlichte jukahub-Version im Katalog).
+
+---
+
+## 1. Was wir seit gestern Mittag (`2026-12-16` → `2026-12-17`) umgesetzt haben
+
+### Neue Hardware-Plattform: Trimui Brick (`TG3040`)
+- **Eigene `TG3040` Brick Retro Edition** (`1024×768` / 4:3, Allwinner A133P / PowerVR GE8300) komplett neu aufgebaut (`target/tg3040/`, `scripts/build-tg3040.sh`, `scripts/build-ota-package-tg3040.sh`, `scripts/build-sd-image-tg3040.sh`).
+- Klassischer Retro-Bibliotheks-Scanner (`src/media/retro_scanner.{hpp,cpp}`) & `launch_retro.sh` für GB, GBC, GBA, NES, SNES, PSX, Mega Drive, Master System, Game Gear, Sega CD, Amiga, PCE, Arcade.
+- **PortMaster** und **RetroArch** im überarbeiteten `v0.51.1`-Brick-Image vorinstalliert; PPSSPP auf dem Brick optional.
+- **TG3040-exklusiver Boot-UI-Schalter** (*Einstellungen → Anzeige → Start-Oberfläche*): umschaltbar zwischen `PortalOS XMB` und `JukaHub` (mit sicherem Fallback auf XMB und Rückkehr per `Select + Start`).
+
+### PortalOS Releases (`v0.51.0` → `v0.51.3`)
+- **`v0.51.0`:**
+  - `TG3040` Brick Edition, DAP Music Player Upgrade (5-Preset-Software-EQ, Seek ±10s, Repeat/Shuffle, Screen-Off Pocket Hold), Retro-Bootlogo-Entwürfe (`assets/boot/bootlogo-tg{3040,5040,5050}.bmp`), PPSSPP GPU-`devfreq`-Boost & Presets (*Quality / Balanced / Max Speed*), automatischer WLAN-Reconnect nach Standby (`TG5040` & `TG5050`), Ko-fi-Support-Widget (`A3T32CK6UE`) auf Website & Repo.
+- **`v0.51.1`:**
+  - DAP Music Player Karten-Layout-Fix + `X`/`Y`-Tastenlegende im Player; neu gebautes `TG3040`-Brick-Image mit vorinstalliertem PortMaster & RetroArch.
+- **`v0.51.2`:**
+  - TG3040-Boot-UI-Schalter (`PortalOS XMB` / `JukaHub`) + Synchronisation des 23-Apps-Katalogs.
+- **`v0.51.3` (aktuelles Latest):**
+  - **Nativer C++/zlib ZIP-Reader & Streaming-Entpacker** in `src/apps/apps.cpp` → ersetzt das externe `unzip`-Binary, das auf dem TG3040 fehlte (`install failed: not a valid zip package`). App-Store-Installationen auf dem Brick funktionieren damit zuverlässig (verifiziert mit `JukaHub 1.0.0`).
+
+### Neue & aktualisierte App-Store-Apps (`hagvalfar/PortalOS-Apps` — 23 Apps)
+- **`mkxp-z v2.4.2`:** Nativer `aarch64` GLES2-Player für RPG Maker XP / VX / VX Ace (`RGSS 1/2/3`) mit statischem Ruby 3.1, OpenAL-Soft, RTP-Support & Game-Tab-Anbindung (`/Roms/RPGMaker/`).
+- **`EasyRPG Player v0.8.1.1`:** Nativer `aarch64` (`GLIBC_2.17`) Player für RPG Maker 2000 / 2003 (`/Roms/RPG2000/`).
+- **`RPG Maker Game Catalog v1.2.2`:** 65 kuratierte Spiele (25 XP/VX/Ace + 20 DE + 20 EN RM2k/2k3), 32 verifizierte 1-Klick-Direkt-Downloads, Live-Fortschrittsbalken, `SELECT`-Direkt-DL-Filter, Trimui-A/B/X-Mapping-Fix (`v1.2.1`), nativer C++/zlib-ZIP-Entpacker & sofortiger SD-Rename-Move (`v1.2.2`).
+- **`PortalOS Sync v1.1.0`:** Erweitert um RPG-Maker-Saves-Synchronisation.
+- **`DraStic v1.0.0` (NDS Optimiert):** Performance-Launcher für Stock-Trimui-DraStic (Threaded 3D, Auto-Frameskip, Performance-CPU-Governor, 16:9/4:3-Layouts, `/Roms/NDS/` → Game-Tab).
+- **`Flycast Standalone v2.7.0`:** Cross-kompilierter Dreamcast / NAOMI / Atomiswave Emulator (`aarch64`, GLES3, `GLIBC_2.28`, gebundelte `libssl.so.1.1`/`libcrypto.so.1.1`/`libpng12.so.0` für TG5050), getuned für A133P/A523 (`480p`, Threaded Rendering, Per-Strip Sorting, Auto-Frameskip, DSP aus, CPU/GPU/DRAM-Boost, `/Roms/DC/` → Game-Tab).
+- **`JukaHub v1.0.0`:** Controller-First UI & Media Hub (`jukaLang/JukaHubV2`, Go+SDL2, `GLIBC_2.17`, nativ `1024×768` auf TG3040 / `1280×720` auf TG5040/TG5050), gepatcht ohne Stock-`MainUI`-Respawn und ohne USB-Storage-Handoff.
+- **Geprüft & verworfen:** *Keelson Store (`cocaoi.top`)* → reiner Android-APK-Store, nicht auf nativem Linux-PortalOS lauffähig.
+
+### Dokumentation, Website & Wiki
+- Neue Wiki-Seiten mit Screenshots: `RPG-Maker-Catalog.md`, `DAP-Music-Player.md`, `EasyRPG.md`, `User-wanted-apps.md`, plus Updates in `Home.md`, `Roadmap.md`, `MKXP-Z.md`, `PATCHNOTES.md`, `README.md` und Website (`gh-pages`).
+
+---
+
+## 2. Offene Aufgaben & Roadmap für **PortalOS `v0.52.0`**
+
+> **Ziel:** Sobald alle untenstehenden Punkte sauber umgesetzt, auf Hardware getestet und verifiziert sind, erfolgt der Versionssprung auf **`PortalOS v0.52.0`** (inkl. neuer SD-Images für alle 3 Geräte, OTAs, Wiki, Website und GitHub Release).
+
+---
+
+### Aufgabe 1: Bootlogo-Fix auf `TG3040` und `TG5040` (Stock-Trimui-Logo erscheint noch beim Start!)
+- **Problem:** Sowohl auf dem **Trimui Brick (`TG3040`)** als auch auf dem **Trimui Smart Pro (`TG5040`)** erscheint beim Einschalten weiterhin das originale **Trimui-Logo** statt unseres PortalOS-Bootlogos.
+- **Was wahrscheinlich notwendig ist:**
+  1. Auf realer Hardware (`TG3040` & `TG5040`) via `install_bootlogo.sh`-Log / `blkid` / `/proc/partitions` prüfen, auf welcher eMMC/SPI-Partition (`boot-resource`, `mmcblk0p1`, `mmcblk0p2`, `by-name/boot-resource` oder FAT16-Image) U-Boot das Bootlogo tatsächlich liest und ob `install_bootlogo.sh` aktuell stillschweigend abbricht (z. B. fehlendes `mount`-Device, Read-Only-Partition, falscher Dateiname `bootlogo.bmp` vs. `bootlogo.fex` oder falsches BMP-Format/Farbtiefe/Orientierung für Allwinner A133P U-Boot).
+  2. In CrossMixOS / StockMix / NextUI für `TG5040`/`TG3040` nachsehen, welches exakte `bootlogo.bmp`-Format (24-bit vs. 32-bit, Bottom-Up vs. Top-Down, exakte Auflösung `1280×720` bzw. `1024×768` oder gedreht `720×1280` / `768×1024` für Portrait-Panels!) und welcher Mountpoint/Partitionspfad auf dem A133P-U-Boot zwingend erforderlich ist.
+  3. `target/tg3040/install_bootlogo.sh` und `target/tg5040/install_bootlogo.sh` entsprechend reparieren, Logging nach `/PortalOS/logs/bootlogo.log` ergänzen und auf beiden Geräten live verifizieren.
+
+---
+
+### Aufgabe 2: Tiefenprüfung & Optimierung aller seit gestern hinzugefügten Apps
+Alle neuen Apps müssen auf realer Hardware (`TG5050`, `TG5040`, `TG3040`) getestet, auf Fehler geprüft und optimiert werden:
+- **`MKXP-Z` (`v2.4.2`):** Prüfen, ob Spiele wie *Pokémon Uranium* / *Pokémon Infinite Fusion* / *Reborn* sauber starten, Controller-Mapping (`A/B/X/Y`, `MENU`-Exit), Performance (FPS, Audio-Buffer, `mkxp.json` Tweaks, `smoothScaling`, `frameSkip`, CPU-Governor), RTP-Erkennung und Fehlermeldungen bei fehlenden Fonts/RTP.
+- **`RPG Maker Game Catalog` (`v1.2.2`):** Prüfen, ob der native `zlib`-Entpacker große Spiele (>250 MB wie *Pokémon Uranium*) zuverlässig & zügig entpackt, ob ggf. `.7z`/`.rar`-Archive oder ZIP64-Archive vorkommen (und ob alle 32 Direkt-Download-URLs noch 200 OK liefern!), Fortschrittsanzeige auch während des Entpackens (Datei-Zähler / Prozent statt nur Sweep), sowie saubere Game-Tab- & JukaHub-Registrierung.
+- **`EasyRPG Player` (`v0.8.1.1`):** Testen mit deutschen & englischen RM2k/2k3-Spielen (Umlaute/Encoding, MIDI/Soundfont-Performance, Vollbild-Skalierung auf 4:3 `TG3040` & 16:9 `TG5040`/`TG5050`, sauberer Exit).
+- **`DraStic` (`v1.0.0`):** Testen auf allen 3 Geräten, ob `/Emus/NDS/drastic(.original)` überall gefunden wird, ob die Layouts (16:9 Side-by-Side / 4:3 Fullscreen-Toggle) sauber funktionieren und ob noch weitere Performance-/Touch-Cursor-Tweaks sinnvoll sind.
+- **`Flycast Standalone` (`v2.7.0`):** Praxistest auf `TG5050`, `TG5040`, `TG3040` (Controller-Autoconfig out-of-the-box, Performance-Vergleich A523 vs. A133P, Audio-Stottern/ALSA-Buffer, Menü-Hotkey zum Beenden, BIOS-HLE-Fallback).
+- **`PortalOS Sync` (`v1.1.0`):** Testen der RPG-Maker-Save-Sync-Logik und USB-C/WLAN-Erkennung zwischen `TG3040`, `TG5040` und `TG5050`.
+- **`JukaHub` (`v1.0.0`):** Startzeit, WLAN/CA-Zertifikate, `yt-dlp`/`ffmpeg`-Erstdownload, Controller-Tasten, Exit per `Select + Start` und Emulatoren-Start testen.
+
+---
+
+### Aufgabe 3: JukaHub-Integration — Weiterleitung unserer PortalOS-Apps & Games nach JukaHub
+- **Ziel:** Wenn der Nutzer **JukaHub** verwendet, sollen **alle unsere PortalOS-Apps** (`/PortalOS/apps/*`) und **alle unsere Spiele** (`/ISO`, `/PSP/GAME`, `/Data/ports/`, `/Roms/RPGMaker/`, `/Roms/RPG2000/`, `/Roms/DC/`, `/Roms/NDS/`, sowie die klassischen Retro-Systeme) automatisch in JukaHub sichtbar und direkt startbar sein.
+- **Was wahrscheinlich notwendig ist:**
+  1. Analysieren, aus welchen Verzeichnissen & Konfigurationsdateien JukaHub (`jukaconfig.json`, `/Apps/<App>/config.json`, `/Emus/<System>/config.json`, `/Roms/<System>/`) seine Apps und Spiele einliest.
+  2. Einen kleinen **PortalOS→JukaHub Bridge/Sync-Hook** (z. B. beim Start von JukaHub in `launch.sh` oder in `runportal.sh`) bauen, der:
+     - Für jede installierte PortalOS-App unter `/PortalOS/apps/<id>/` automatisch einen leichtgewichtigen JukaHub-kompatiblen Wrapper unter `/mnt/SDCARD/Apps/<Name>/` (`config.json` + `launch.sh` → ruft `app_runner.sh` auf + Icon-Link) erzeugt/aktuell hält (inkl. **PortalOS XMB**, **App Store**, **PortalOS Sync**, **RPG Maker Katalog**, **MKXP-Z**, **EasyRPG**, **Flycast**, **DraStic**, **PortMaster**, **RetroArch**).
+     - Für unsere Spiel-Systeme (`/Data/ports/` Ports & RPG-Maker-Spiele, `/Roms/DC/`, `/Roms/NDS/`, `/ISO` PSP, Retro-ROMs) die passenden `/Emus/<System>/config.json` & `launch.sh`-Brücken anlegt, die direkt unsere optimierten PortalOS-Launcher (`launch_retro.sh`, `flycast/launch.sh`, `drastic/launch.sh`, `mkxp-z/launch.sh`, `easyrpg/launch.sh`, `ppsspp`) aufrufen.
+     - Einen direkten Menü-Eintrag **„PortalOS Settings / XMB“** in JukaHub anbietet, damit man nicht nur über `Select + Start`, sondern auch per Icon sofort zu PortalOS (OTA, MTP, WLAN, Einstellungen) wechseln kann.
+
+---
+
+### Aufgabe 4: `TG3040` (Trimui Brick) Standard-Oberfläche = optimiertes JukaHub
+- **Ziel:** Auf dem **Trimui Brick (`TG3040`)** soll **JukaHub** standardmäßig als primäre Oberfläche voreingestellt, vorinstalliert und speziell für den Brick optimiert sein (mit PortalOS als schlankem, stabilem Unterbau-OS für Hardware, Audio, Sleep/Wake, WLAN, MTP, OTA-Updates & Einstellungen).
+- **Was wahrscheinlich notwendig ist:**
+  1. `JukaHub` direkt in das `TG3040`-SD-Image (`scripts/build-sd-image-tg3040.sh`) vorinstallieren (inkl. vorkonfigurierter `jukaconfig.json` + `jukauser.json` für den Brick: 4:3-Theme, keine Stock-OS-Autostart-Hinweise, deutsche/englische Sprache aus `portal.conf` synchronisiert).
+  2. In `src/core/config.hpp` unter `#ifdef PORTAL_TARGET_TG3040` den Default auf `boot_ui = "jukahub"` setzen (mit weiterhin vorhandenem Umschalter in den Einstellungen zurück auf `PortalOS XMB`).
+  3. Erststart-Erlebnis optimieren: Beim allerersten Boot erst den **PortalOS Setup-Wizard** (Sprache, WLAN, Zeitzone, SD-Resize) durchlaufen lassen (`setup_completed=true`) und erst danach automatisch in JukaHub booten!
+  4. JukaHub auf dem TG3040 auf Schnelligkeit & Speicher (1 GB RAM + 512 MB zRAM) optimieren (kein unnötiger Hintergrund-Ballast, sauberer RAM-Freigabe-Handoff beim Spielstart).
+
+---
+
+### Aufgabe 5: Systemweite Optimierung & Fehlerprüfung für alle 3 Targets (`TG5050`, `TG5040`, `TG3040`)
+- **Was wahrscheinlich notwendig ist:**
+  - Vollständiger Audit & Testlauf auf allen 3 Geräten:
+    - **Bootzeit & Services:** `boot.log`-Zeiten vergleichen, unnötige Wartezeiten eliminieren.
+    - **WLAN & Standby:** Zuverlässiger Reconnect nach Sleep/Wake, NTP-Zeitsync, kein Einfrieren beim Aufwachen.
+    - **Audio & Lautstärke:** Saubere Lautstärkekurve, Kopfhörer-Umschaltung, kein Knacken/Verzerren im DAP-Player und in Emulatoren.
+    - **MTP & Dateisystem:** MTP-Start/Stopp zuverlässig auf allen 3 Targets, keine korrupten FAT32-Dateien, SD-Auto-Resize sauber.
+    - **App Store & OTA:** Fortschrittsanzeige im App Store auch bei großen Apps (z. B. 42 MB JukaHub → Live-MB/Prozent-Anzeige beim Download & Entpacken!), zuverlässige SHA-256-Prüfung & OTA-Rollback, sowie Behebung der `release.yml`-Pre-release-Falle (damit neue Releases automatisch als `Latest` erscheinen).
+    - **Compiler-Warnings & Unit-Tests:** Alle 3 Targets + `portal-core-tests` warnungsfrei bauen.
+
+---
+
+### Aufgabe 6: ~15 neue Bootscreen-Logos (Brick, Smart Pro & Retro-inspiriert)
+- **Ziel:** Deutliche Erweiterung der auswählbaren Bootscreens (*Store → Bootscreens*) und `bootlogo.bmp`-Vorlagen um ca. **15 neue, hochwertige Designs**:
+  - **Stilisierter Trimui Brick (`TG3040`):** z. B. *Brick Minimal Dark*, *Brick Neon Grid*, *Brick Classic Game Boy DMG*, *Brick Famicom/SNES*, *Brick Glass Emblem*
+  - **Stilisierter Trimui Smart Pro / Smart Pro S (`TG5040`/`TG5050`):** z. B. *Smart Pro PSP Wave*, *Smart Pro Cyber Glow*, *Smart Pro Matte Carbon*, *Smart Pro Horizon*
+  - **Retro-inspirierte Designs (für alle Geräte):** z. B. *CRT Scanline Rainbow*, *80s Outrun Synthwave*, *PS1 Classic Boot Homage*, *Dreamcast Swirl Homage*, *SNES 4-Color Stripe*, *Game Boy Pocket Olive*, *Arcade Cabinet Neon*
+- **Was wahrscheinlich notwendig ist:**
+  1. Einheitlicher Generator-Workflow (Python/Pillow/SVG-Renderer oder `image-generator` + Nachbearbeitung) für alle benötigten Auflösungen: Bootscreen-PNGs (`1280×720` & `1024×768`) + Thumbnails (`*_thumb.png`) + passende 24-Bit-`bootlogo.bmp`-Varianten.
+  2. Registrierung der neuen Bootscreens in `src/ui/xmb.cpp` (Bootscreen-Auswahl im Store-Tab) und ggf. direkte Vorschau-Optimierung für 15+ Einträge (scrollbare Liste/Grid).
+  3. Speichergröße im Blick behalten (PNGs mit `optipng`/`oxipng` optimieren, damit die OTAs schlank bleiben).
+
+---
+
+### Aufgabe 7: **Oldbits Hub** Release für alle 3 Geräte (`TG5050`, `TG5040`, `TG3040`)
+- **Was ist Oldbits Hub?** Community-Port-/Game-Hub (`oldbits.net`), das auf ARM-Linux-Handhelds (ArkOS, muOS, ROCKNIX, Trimui Smart Pro / Brick) im Ports-Bereich läuft und direkte Downloads + Offline-Installationen von nativen Ports und optimierten Titeln (u. a. Recompilations) ermöglicht.
+- **Was dazu wahrscheinlich notwendig ist:**
+  1. **Quell- & Paketanalyse (`oldbits.net` / GitHub):** Aktuelles Oldbits-Hub-Release herunterladen und prüfen:
+     - Welche Runtime wird verwendet? (z. B. Python + Pygame/SDL2, Go, Love2D, Bash + `gptokeyb` / `harbourmaster`-ähnlich, oder native `aarch64`-Binary?)
+     - Welche `GLIBC`-Version und Shared Libraries (`readelf -d` / `readelf -V`) werden benötigt? (Wichtig: `TG5040` & `TG3040` haben max. `GLIBC_2.28`, `TG5050` neuer – fehlende `.so`-Dateien oder Python-Module müssen ggf. gebundelt werden!)
+     - Welche Hilfsprogramme ruft Oldbits Hub intern auf? (`curl`, `unzip`/`7z`/`tar`, `gptokeyb`, `pm_platform_helper`, `SDL_GAMECONTROLLERCONFIG`?) → Besonderes Augenmerk auf `TG3040` (kein externes `unzip`! Ggf. statisches `unzip`/`7zz` mitbundlen!).
+  2. **Pfad- & Controller-Integration für PortalOS:**
+     - `OldBits Hub.sh` / `launch.sh` Wrapper bauen, der Pfade sauber auf `/mnt/SDCARD/Data/ports/` und `/mnt/SDCARD/Data/oldbits/` (oder `/PortalOS/appdata/oldbits-hub/`) mappt.
+     - Trimui-Controller-Mapping (A/B/X/Y + `MENU` zum Beenden) sowie Auflösung (`1024×768` auf `TG3040`, `1280×720` auf `TG5040`/`TG5050`) testen & anpassen.
+     - Heruntergeladene Spiele/Ports automatisch in `/Data/ports/` (PortalOS Game-Tab) **und** in JukaHub sichtbar machen.
+  3. **Packaging & Veröffentlichung:**
+     - Rezept unter `PortalOS-Apps/packaging/oldbits-hub/` (`app.json`, `build.sh`, `launch.sh`, Icon, Lizenzhinweis) erstellen, validieren, als Release `oldbits-hub-v1.0.0` auf `hagvalfar/PortalOS-Apps` veröffentlichen, auf allen 3 Geräten testen und in `catalog.json` + Wiki (`User-wanted-apps.md`) aktualisieren.
+
+---
+
+### Aufgabe 8: Versionswechsel & Groß-Release **`PortalOS v0.52.0`**
+Sobald Aufgaben 1–7 vollständig umgesetzt und auf Hardware verifiziert sind:
+- Version in `CMakeLists.txt` und `src/core/network.hpp` auf **`0.52.0`** anheben.
+- **3 frische SD-Images** bauen & verifizieren:
+  - `PortalOS-v0.52.0-TG3040-Brick-SD.img.xz` (mit JukaHub als optimierter Standard-Oberfläche, vorinstalliertem PortMaster & RetroArch, repariertem Bootlogo)
+  - `PortalOS-v0.52.0-TG5040-PPSSPP-2.0.img.xz` (mit repariertem Bootlogo)
+  - `PortalOS-v0.52.0-TG5050-SD.img.xz`
+- **3 BusyBox-verifizierte OTA-Pakete** (`TG3040`, `TG5040`, `TG5050`) bauen & als `Latest` veröffentlichen.
+- `README.md`, `docs/PATCHNOTES.md`, GitHub Wiki (`Home`, `Roadmap`, `User-wanted-apps`, App-Guides) und Website (`gh-pages`) komplett auf **`v0.52.0`** aktualisieren.
