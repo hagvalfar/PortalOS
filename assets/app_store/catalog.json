@@ -369,6 +369,33 @@
     },
     {
       "schema": 1,
+      "id": "jukahub",
+      "version": "1.0.0",
+      "type": "app",
+      "name": {
+        "en": "JukaHub (UI & Media Hub)",
+        "de": "JukaHub (Oberfläche & Media Hub)"
+      },
+      "description": {
+        "en": "Controller-first alternative UI, ROM library, media hub & Remote Play client for Trimui (native 1024x768 on Brick TG3040, 1280x720 on Smart Pro/S). Runs on top of PortalOS without replacing the OS; press Select+Start to return.",
+        "de": "Controller-optimierte alternative Oberfläche, ROM-Bibliothek, Media-Hub & Remote-Play-Client für Trimui (nativ 1024x768 auf Brick TG3040, 1280x720 auf Smart Pro/S). Läuft als App über PortalOS; mit Select+Start zurück."
+      },
+      "author": "jukaLang / PortalOS",
+      "category": "Tools",
+      "homepage": "https://github.com/jukaLang/JukaHubV2",
+      "license": "AGPL-3.0-or-later",
+      "app": {
+        "launch": "launch.sh"
+      },
+      "download": {
+        "url": "https://github.com/hagvalfar/PortalOS-Apps/releases/download/jukahub-v1.0.0/jukahub-1.0.0.zip",
+        "sha256": "ebde39cdfc2c010c78ed279bb70748c2847a3dee756f947a8532961dc7883bdf",
+        "size": 42788858
+      },
+      "icon_url": "https://github.com/hagvalfar/PortalOS-Apps/releases/download/jukahub-v1.0.0/icon-jukahub.png"
+    },
+    {
+      "schema": 1,
       "id": "mkxp-z",
       "version": "2.4.2",
       "type": "app",

@@ -560,6 +560,19 @@ apply_pending_ota || true
 boot_mark "starting portal-xmb"
 
 EXTRA_ARGS=""
+# TG3040 optional Boot-UI switch: if boot_ui=jukahub is set in portal.conf and
+# JukaHub is installed via the App Store, launch JukaHub directly on boot.
+# Pressing Select+Start in JukaHub exits cleanly into PortalOS XMB.
+if [ -z "${PORTAL_OTA_RESTART:-}" ] && [ -f "${PORTAL_DIR}/portal.conf" ]; then
+  BOOT_UI="$(sed -n 's/^boot_ui=//p' "${PORTAL_DIR}/portal.conf" | tr -d '\r' | tail -n 1)"
+  if [ "${BOOT_UI}" = "jukahub" ] && [ -x "${PORTAL_DIR}/apps/jukahub/launch.sh" ] && [ -f "${APP_RUNNER}" ]; then
+    boot_mark "starting jukahub boot-ui"
+    echo "[PortalOS] Launching JukaHub as TG3040 boot interface"
+    sh "${APP_RUNNER}" run "${PORTAL_DIR}/apps/jukahub" "launch.sh" || true
+    EXTRA_ARGS="--skip-coldboot"
+  fi
+fi
+
 while true; do
   "${BIN}" --data-root "${SDCARD}" --assets "${ASSETS}" --fullscreen ${EXTRA_ARGS}
   rc=$?

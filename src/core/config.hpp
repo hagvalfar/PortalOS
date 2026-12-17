@@ -105,6 +105,8 @@ struct PortalConfig {
   std::string active_theme = "default";
   // Bootscreen shown during the coldboot (assets/boot/bootscreens/<id>.png).
   std::string bootscreen = "emblem";
+  // TG3040 optional boot frontend: "portalos" (default XMB) or "jukahub" (if installed).
+  std::string boot_ui = "portalos";
   std::string custom_wallpaper;
   std::string data_root = "./portal_data";
   std::string assets_root = "./assets";

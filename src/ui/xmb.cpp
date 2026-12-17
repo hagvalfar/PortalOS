@@ -2953,6 +2953,29 @@ std::vector<SettingRow> XmbApp::build_settings_rows(SettingsEntry page) {
       rows.push_back({t("cfw.pic1"), on_off(cfg_.show_pic1), toggle(cfg_.show_pic1), {}});
       rows.push_back({t("cfw.skip_cold"), yes_no(cfg_.skip_coldboot), toggle(cfg_.skip_coldboot), {}});
       rows.push_back({t("cfw.skip_game"), yes_no(cfg_.skip_gameboot), toggle(cfg_.skip_gameboot), {}});
+#ifdef PORTAL_TARGET_TG3040
+      {
+        const bool juka_installed =
+            path_exists(fs::path(cfg_.data_root) / "PortalOS/apps/jukahub/launch.sh");
+        const std::string boot_ui_val =
+            (cfg_.boot_ui == "jukahub")
+                ? (juka_installed ? "JukaHub" : "JukaHub (!)")
+                : "PortalOS XMB";
+        rows.push_back({t("cfw.boot_ui"), boot_ui_val,
+                        [this, juka_installed](int) {
+                          if (cfg_.boot_ui == "jukahub") {
+                            cfg_.boot_ui = "portalos";
+                            config_dirty_ = true;
+                          } else if (juka_installed) {
+                            cfg_.boot_ui = "jukahub";
+                            config_dirty_ = true;
+                          } else {
+                            show_toast(tr(cfg_.language, "cfw.boot_ui_need_app"));
+                          }
+                        },
+                        {}});
+      }
+#endif
       rows.push_back({t("status.clock"), t(cfg_.clock_12h ? "status.clock_12" : "status.clock_24"),
                       toggle(cfg_.clock_12h), {}});
       rows.push_back({t("set.timezone"), kTimeZones[timezone_index(cfg_.timezone)].label,
