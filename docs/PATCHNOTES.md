@@ -25,6 +25,7 @@
 - **USB (MTP):** the Brick and the Smart Pro report their own names instead of "Smart Pro S".
 - **Releases:** a release is published as *Latest* directly (devices only see the latest release), and the Brick OTA is built and verified in CI.
 - **App Store (PortalOS-Apps):**
+  - **PortMaster `2026.12.22`:** new *PortalRetro* theme for PortMaster in the colours of the PortalRetro theme picked in PortalOS (pixel font with *Pixel 16*); PortMaster switches between it and the XMB theme with the PortalOS interface. A theme picked in PortMaster itself stays.
   - **mkxp-z `2.4.2.1`:** starts on the TrimUI firmware (mkxp-z picked the missing KMSDRM video driver; now the firmware's `mali` driver) and runs games with their own file names such as *Pokémon Uranium* (`Uranium.ini`).
   - **OldBits Hub `1.0.0` (new):** installs the official OldBits Hub from oldbits.net (SHA-256 checked) into `/Data/ports`; it then shows up in the Game tab and in JukaHub.
   - **RPG Maker Game Catalog `1.2.3`:** ZIP64 archives (Pokémon Infinite Fusion), Japanese and Spanish/Portuguese file names (.flow, Mogeko Castle, Opalo, Realidea, Uranium, Vanguard), files such as `etc..png` no longer skipped, CRC check, progress while unpacking.
