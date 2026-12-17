@@ -17,7 +17,9 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
+#include <cstdlib>
 #include <ctime>
+#include <filesystem>
 #include <fstream>
 
 #include "core/i18n.hpp"
@@ -122,6 +124,92 @@ constexpr int kSystemEntryCount = static_cast<int>(sizeof(kSystemEntries) / size
 
 // Header (wordmark, clock, battery) and the logo stripe; shared by the home
 // screen and the settings pages.
+// Wi-Fi and Bluetooth for the header, from sysfs (cheap, read every 3 s).
+// wifi_bars: -1 = no Wi-Fi, 0 = not connected, 1..4 = signal.
+struct RadioState {
+  int wifi_bars = -1;
+  bool bt_on = false;
+  bool bt_connected = false;
+};
+
+std::string read_first_line(const std::string& path) {
+  std::ifstream f(path);
+  std::string line;
+  std::getline(f, line);
+  return line;
+}
+
+RadioState read_radio_state() {
+  namespace fs = std::filesystem;
+  RadioState st;
+  std::error_code ec;
+  std::string ifn = "wlan0";
+#ifndef PORTAL_TARGET_TRIMUI
+  if (const char* e = std::getenv("PORTAL_PREVIEW_WLAN")) ifn = e;  // PC previews
+#endif
+  if (fs::exists("/sys/class/net/" + ifn, ec)) {
+    st.wifi_bars = 0;
+    if (read_first_line("/sys/class/net/" + ifn + "/operstate") == "up") {
+      // /proc/net/wireless: "wlan0: 0000   58.  -52.  -256 ..." (link, level dBm)
+      std::ifstream w("/proc/net/wireless");
+      std::string line;
+      while (std::getline(w, line)) {
+        const auto pos = line.find(ifn + ":");
+        if (pos == std::string::npos) continue;
+        unsigned status = 0;
+        float link = 0.0f, level = 0.0f;
+        if (std::sscanf(line.c_str() + pos + ifn.size() + 1, "%x %f %f", &status, &link, &level) == 3) {
+          st.wifi_bars = level >= -55.0f ? 4 : level >= -65.0f ? 3 : level >= -75.0f ? 2 : 1;
+        } else {
+          st.wifi_bars = 2;
+        }
+      }
+      if (st.wifi_bars == 0) st.wifi_bars = 3;  // up but no statistics: connected
+    }
+  }
+  for (const auto& e : fs::directory_iterator("/sys/class/rfkill", ec)) {
+    if (read_first_line((e.path() / "type").string()) != "bluetooth") continue;
+    if (read_first_line((e.path() / "state").string()) == "1") st.bt_on = true;
+  }
+  if (st.bt_on) {
+    // Connections show up as hci0:<handle> next to hci0.
+    for (const auto& e : fs::directory_iterator("/sys/class/bluetooth", ec)) {
+      if (e.path().filename().string().find(':') != std::string::npos) st.bt_connected = true;
+    }
+  }
+  return st;
+}
+
+// Signal bars (4, rising) ending at x (right edge), bottom at y.
+float draw_wifi_bars(Renderer& r, const BrickTheme& th, float x, float y, int bars) {
+  const float bw = 5.0f, gap = 3.0f, w = 4 * bw + 3 * gap;
+  for (int i = 0; i < 4; ++i) {
+    const float h = 6.0f + i * 4.0f;
+    const bool on = i < bars;
+    r.draw_rect(x - w + i * (bw + gap), y - h, bw, h, on ? th.text : with_alpha(th.dim, 0.45f));
+  }
+  if (bars == 0) {  // not connected: a small cross over the bars
+    for (int i = 0; i < 5; ++i) {
+      r.draw_rect(x - w + 4.0f + i * 2.0f, y - 18.0f + i * 2.0f, 2.0f, 2.0f, th.accent[0]);
+      r.draw_rect(x - w + 12.0f - i * 2.0f, y - 18.0f + i * 2.0f, 2.0f, 2.0f, th.accent[0]);
+    }
+  }
+  return w;
+}
+
+// The Bluetooth rune in pixels, right edge at x, top at y.
+float draw_bt_rune(Renderer& r, float x, float y, Color4 c) {
+  static const char* kRune[11] = {"...#...", "...##..", "...#.#.", ".#.#..#", "..##.#.", "...##..",
+                                  "..##.#.", ".#.#..#", "...#.#.", "...##..", "...#..."};
+  const float px = 2.0f, w = 7 * px;
+  for (int row = 0; row < 11; ++row) {
+    for (int col = 0; col < 7; ++col) {
+      if (kRune[row][col] == '#') r.draw_rect(x - w + col * px, y + row * px, px, px, c);
+    }
+  }
+  return w;
+}
+
 void draw_header(Renderer& r, const BrickTheme& th, bool clock_12h, bool show_pct) {
   r.draw_text("PORTAL OS", kMargin + 2.0f, 20.0f, 26, with_alpha(th.accent[3], th.pixel ? 1.0f : 0.7f));
   r.draw_text("PORTAL OS", kMargin, 18.0f, 26, th.text);
@@ -147,6 +235,16 @@ void draw_header(Renderer& r, const BrickTheme& th, bool clock_12h, bool show_pc
   const Color4 fill = bat <= 20 ? th.accent[0] : (charging ? good : th.text);
   r.draw_rect(rx - bw + 4.0f, by + 4.0f, (bw - 8.0f) * std::clamp(bat, 0, 100) / 100.0f, bh - 8.0f, fill);
   rx -= bw + 22.0f;
+  static RadioState radio;
+  static Uint32 radio_ticks = 0;
+  if (radio_ticks == 0 || now - radio_ticks > 3000) {
+    radio = read_radio_state();
+    radio_ticks = now | 1u;
+  }
+  if (radio.bt_on) {
+    rx -= draw_bt_rune(r, rx, 22.0f, radio.bt_connected ? th.accent[3] : with_alpha(th.text, 0.6f)) + 16.0f;
+  }
+  if (radio.wifi_bars >= 0) rx -= draw_wifi_bars(r, th, rx, 42.0f, radio.wifi_bars) + 18.0f;
   r.draw_text(ui_clock_string(clock_12h), rx, 20.0f, 22, th.text, false, true);
   for (int i = 0; i < 4; ++i) r.draw_rect(0.0f, kHeaderH + i * 3.0f, g_w, 2.0f, with_alpha(th.accent[i], 0.85f));
 }
