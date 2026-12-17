@@ -675,11 +675,33 @@ void stop_foreign_wpa_supplicant() {
     }
   }
   if (!ours) return;
+  bool stopped = false;
   for (pid_t pid : foreign) {
-    if (kill(pid, SIGTERM) == 0) {
+    // SIGKILL: on SIGTERM wpa_supplicant's nl80211 cleanup takes wlan0 down,
+    // and PortalOS's supplicant then never reconnected on its own (the saved
+    // network seemed forgotten until its password was entered again).
+    if (kill(pid, SIGKILL) == 0) {
+      stopped = true;
       append_log("wifi.log", "[powerd] stopped second (stock) wpa_supplicant pid " + std::to_string(pid));
     }
   }
+  if (stopped) {
+    wifi_link_up();
+    append_log("wifi.log", "[powerd] wlan0 up + reconnect");
+  }
+}
+
+// wlan0 is only taken down around suspend: if it is down while awake (a
+// supplicant's cleanup, a driver hiccup), bring it back and reconnect.
+void ensure_wifi_up() {
+  std::error_code ec;
+  if (!std::filesystem::exists("/sys/class/net/wlan0", ec)) return;
+  const std::string flags = read_trimmed("/sys/class/net/wlan0/flags");
+  if (flags.empty()) return;
+  const unsigned long f = std::strtoul(flags.c_str(), nullptr, 16);
+  if (f & 0x1) return;  // IFF_UP
+  append_log("wifi.log", "[powerd] wlan0 was down: up + reconnect");
+  wifi_link_up();
 }
 
 constexpr long kEmuQuitHoldMs = 1500;
@@ -747,6 +769,7 @@ int main(int argc, char** argv) {
   log_power_supplies(true);
   long battery_logged_at = monotonic_ms();
   long wpa_checked_at = 0;
+  long wifi_checked_at = monotonic_ms();
   bool menu_quit_sent = false;
   bool emu_term_sent = false;
 #endif
@@ -823,6 +846,10 @@ int main(int argc, char** argv) {
     if (now - wpa_checked_at >= 5000) {
       wpa_checked_at = now;
       stop_foreign_wpa_supplicant();
+    }
+    if (now - wifi_checked_at >= 30000) {
+      wifi_checked_at = now;
+      ensure_wifi_up();
     }
     if (now - battery_logged_at >= 60000) {
       battery_logged_at = now;
