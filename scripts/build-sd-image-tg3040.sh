@@ -168,7 +168,7 @@ cp "${ROOT_DIR}/target/tg3040/trimui/app/runtrimui.sh" "${SD_STAGE}/trimui/app/r
 chmod +x "${SD_STAGE}/trimui/app/MainUI" "${SD_STAGE}/trimui/app/runtrimui.sh"
 cp -r "${ROOT_DIR}/target/tg3040/Apps/." "${SD_STAGE}/Apps/"
 chmod +x "${SD_STAGE}/Apps/"*"/launch.sh" 2>/dev/null || true
-cp -rn "${ROOT_DIR}/assets/themes/." "${SD_STAGE}/Themes/" 2>/dev/null || true
+# No XMB themes: the Brick's Retro Home has its own (src/ui/brick_theme.cpp).
 
 chmod -R a+rwX "${SD_STAGE}"
 if [[ -n "${SUDO_UID:-}" && -n "${SUDO_GID:-}" ]]; then

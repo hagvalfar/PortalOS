@@ -87,6 +87,7 @@ if(SDL2_FOUND AND SDL2_TTF_FOUND AND GLESV2_FOUND)
     src/ui/xmb_apps.cpp
     src/ui/xmb_update.cpp
     src/ui/xmb_brick.cpp
+    src/ui/brick_theme.cpp
   )
 
   target_include_directories(portal-xmb PRIVATE

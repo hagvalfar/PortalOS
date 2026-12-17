@@ -1,4 +1,6 @@
 #include "ui/renderer.hpp"
+
+#include <cstring>
 #include "core/hardware.hpp"
 
 #ifdef PORTAL_HAS_SDL_IMAGE
@@ -357,6 +359,8 @@ bool Renderer::init(const std::string& assets_root) {
     std::error_code ec;
     if (std::filesystem::exists(bold, ec)) font_bold_path_ = bold;
   }
+  default_font_path_ = font_path_;
+  default_bold_path_ = font_bold_path_;
   font_small_ = TTF_OpenFont(font_path.c_str(), 17);
   font_med_ = TTF_OpenFont(font_path.c_str(), 22);
   font_large_ = TTF_OpenFont(font_path.c_str(), 30);
@@ -602,6 +606,39 @@ void Renderer::draw_texture(GLuint tex, float x, float y, float w, float h, floa
   draw_quad_internal(tex_program_, x, y, w, h, {tint.r, tint.g, tint.b, tint.a * alpha}, tex);
 }
 
+void Renderer::set_ui_font(const std::string& regular, const std::string& bold, bool ascii_symbols) {
+  const std::string reg = regular.empty() ? default_font_path_ : regular;
+  const std::string bld = regular.empty() ? default_bold_path_ : bold;
+  if (reg == font_path_ && bld == font_bold_path_ && ascii_symbols == ascii_symbols_) return;
+  std::error_code ec;
+  if (!std::filesystem::exists(reg, ec)) return;
+  font_path_ = reg;
+  font_bold_path_ = bld;
+  ascii_symbols_ = ascii_symbols;
+  for (auto& [_, f] : sized_fonts_) {
+    if (f) TTF_CloseFont(f);
+  }
+  sized_fonts_.clear();
+  for (auto& [_, t] : text_cache_) {
+    if (t.tex) glDeleteTextures(1, &t.tex);
+  }
+  text_cache_.clear();
+}
+
+std::string Renderer::ascii_text(const std::string& text) const {
+  static const std::pair<const char*, const char*> kMap[] = {
+      {"\xe2\x86\x90", "<"}, {"\xe2\x86\x92", ">"}, {"\xe2\x86\x91", "^"},
+      {"\xe2\x86\x93", "v"}, {"\xe2\x98\x85", "*"},
+  };
+  std::string out = text;
+  for (const auto& [from, to] : kMap) {
+    for (std::size_t pos = out.find(from); pos != std::string::npos; pos = out.find(from, pos)) {
+      out.replace(pos, std::strlen(from), to);
+    }
+  }
+  return out;
+}
+
 TTF_Font* Renderer::font_for_size(int size_px) const {
   const int size = std::clamp(size_px, 10, 96);
   const bool bold = size >= kBoldFromPx && !font_bold_path_.empty();
@@ -621,6 +658,10 @@ TTF_Font* Renderer::font_for_size(int size_px) const {
 
 int Renderer::measure_text_width(const std::string& text, int size_px) {
   if (text.empty()) return 0;
+  if (ascii_symbols_ && text.find('\xe2') != std::string::npos) {
+    const std::string alt = ascii_text(text);
+    if (alt != text) return measure_text_width(alt, size_px);
+  }
   TTF_Font* f = font_for_size(size_px);
   int w = 0, h = 0;
   if (TTF_SizeUTF8(f, text.c_str(), &w, &h) == 0) return w;
@@ -656,6 +697,13 @@ void Renderer::draw_text(const std::string& text,
                          bool centered,
                          bool right_aligned) {
   if (text.empty()) return;
+  if (ascii_symbols_ && text.find('\xe2') != std::string::npos) {
+    const std::string alt = ascii_text(text);
+    if (alt != text) {
+      draw_text(alt, x, y, size_px, color, centered, right_aligned);
+      return;
+    }
+  }
   const std::string key = std::to_string(size_px) + "|" + text;
   auto it = text_cache_.find(key);
   if (it == text_cache_.end()) {

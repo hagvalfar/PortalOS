@@ -3,6 +3,7 @@
 #include "core/hardware.hpp"
 #include "core/i18n.hpp"
 #include "media/retro_scanner.hpp"
+#include "ui/brick_theme.hpp"
 #include "ui/style.hpp"
 
 #ifdef PORTAL_HAS_SDL_MIXER
@@ -2144,7 +2145,6 @@ XmbUpdateResult XmbApp::update_frame(float dt, const InputState& input) {
           save_config(config_path_, cfg_);
           config_dirty_ = false;
         }
-        brick_classic_ = false;  // Home from the classic XMB: back to the Brick home
         screen_ = home_screen();
         active_cat_ = static_cast<int>(XmbCategory::Game);
       } else {
@@ -2979,22 +2979,26 @@ std::vector<SettingRow> XmbApp::build_settings_rows(SettingsEntry page) {
   std::vector<SettingRow> rows;
   switch (page) {
     case SettingsEntry::Display:
-      rows.push_back({t("cfw.monthly"), on_off(cfg_.monthly_colors), toggle(cfg_.monthly_colors), {}});
-      rows.push_back({t("cfw.pic1"), on_off(cfg_.show_pic1), toggle(cfg_.show_pic1), {}});
+      // XMB-only options (month colours, PIC1 backgrounds, the PSP gameboot)
+      // mean nothing on the Brick's Retro Home.
+      if (!brick_mode()) {
+        rows.push_back({t("cfw.monthly"), on_off(cfg_.monthly_colors), toggle(cfg_.monthly_colors), {}});
+        rows.push_back({t("cfw.pic1"), on_off(cfg_.show_pic1), toggle(cfg_.show_pic1), {}});
+      }
       rows.push_back({t("cfw.skip_cold"), yes_no(cfg_.skip_coldboot), toggle(cfg_.skip_coldboot), {}});
-      rows.push_back({t("cfw.skip_game"), yes_no(cfg_.skip_gameboot), toggle(cfg_.skip_gameboot), {}});
+      if (!brick_mode()) {
+        rows.push_back({t("cfw.skip_game"), yes_no(cfg_.skip_gameboot), toggle(cfg_.skip_gameboot), {}});
+      }
 #ifdef PORTAL_TARGET_TG3040
       {
         const bool juka_installed =
             path_exists(fs::path(cfg_.data_root) / "PortalOS/apps/jukahub/launch.sh");
+        // The Brick has no XMB: Retro Home or JukaHub (if installed).
         const std::string boot_ui_val =
-            (cfg_.boot_ui == "jukahub") ? (juka_installed ? "JukaHub" : "JukaHub (!)")
-            : (cfg_.boot_ui == "brick") ? t("brick.ui_name")
-                                        : "PortalOS XMB";
-        // PortalOS XMB -> Retro home -> JukaHub (if installed), both directions.
+            (cfg_.boot_ui == "jukahub") ? (juka_installed ? "JukaHub" : "JukaHub (!)") : t("brick.ui_name");
         rows.push_back({t("cfw.boot_ui"), boot_ui_val,
                         [this, juka_installed](int dir) {
-                          std::vector<std::string> opts = {"portalos", "brick"};
+                          std::vector<std::string> opts = {"brick"};
                           if (juka_installed || cfg_.boot_ui == "jukahub") opts.push_back("jukahub");
                           int cur = 0;
                           for (int i = 0; i < static_cast<int>(opts.size()); ++i) {
@@ -3002,7 +3006,6 @@ std::vector<SettingRow> XmbApp::build_settings_rows(SettingsEntry page) {
                           }
                           const int n = static_cast<int>(opts.size());
                           cfg_.boot_ui = opts[(cur + (dir < 0 ? n - 1 : 1)) % n];
-                          brick_classic_ = false;
                           config_dirty_ = true;
                         },
                         {}});
@@ -3022,7 +3025,24 @@ std::vector<SettingRow> XmbApp::build_settings_rows(SettingsEntry page) {
       rows.push_back({t("set.time_sync"), "", {}, [this] { sync_time_now(); }});
       rows.push_back({t("status.battery"), on_off(cfg_.show_battery_percent),
                       toggle(cfg_.show_battery_percent), {}});
-      rows.push_back({t("status.cpu"), on_off(cfg_.show_status_cpu), toggle(cfg_.show_status_cpu), {}});
+      if (!brick_mode()) {
+        rows.push_back({t("status.cpu"), on_off(cfg_.show_status_cpu), toggle(cfg_.show_status_cpu), {}});
+      } else {
+        // The Brick has no XMB store column: the bootscreen is picked here.
+        if (bootscreen_ids_.empty()) bootscreen_ids_ = discover_bootscreens(cfg_.assets_root);
+        rows.push_back({t("store.boot"), bootscreen_name(cfg_.bootscreen),
+                        [this](int dir) {
+                          const int n = static_cast<int>(bootscreen_ids_.size());
+                          if (n == 0) return;
+                          int cur = 0;
+                          for (int i = 0; i < n; ++i) {
+                            if (bootscreen_ids_[i] == cfg_.bootscreen) cur = i;
+                          }
+                          cfg_.bootscreen = bootscreen_ids_[(cur + (dir < 0 ? n - 1 : 1)) % n];
+                          config_dirty_ = true;
+                        },
+                        {}});
+      }
       break;
 
     case SettingsEntry::Controls: {
@@ -3516,6 +3536,12 @@ void XmbApp::render_music_delete_confirm(Renderer& r) {
 
 void XmbApp::render(Renderer& r) {
   r.begin_frame();
+  {
+    // Pixel themes of the Retro Home use the pixel font everywhere.
+    const bool pixel = brick_mode() && brick_theme(cfg_.brick_theme).pixel;
+    const std::string pf = cfg_.assets_root + "/fonts/PixelifySans.ttf";
+    r.set_ui_font(pixel ? pf : "", pixel ? pf : "", pixel);
+  }
   suppress_help_bar_ =
       home_confirm_open_ || game_options_open_ || music_search_open_ || music_delete_confirm_open_;
   render_active_screen(r);
@@ -3680,7 +3706,11 @@ void XmbApp::render_active_screen(Renderer& r) {
   if (screen_ == AppScreen::Coldboot) {
     // Classic PSP Coldboot: black -> sweeping waves -> central light flare -> PortalOS logo
     const float wave_in = std::clamp(state_timer_ / 1.1f, 0.0f, 1.0f);
-    r.draw_xmb_wave(time_sec_ * 1.35f, current_theme_, cfg_.monthly_colors, wave_in);
+    if (brick_mode()) {
+      draw_brick_backdrop(r);
+    } else {
+      r.draw_xmb_wave(time_sec_ * 1.35f, current_theme_, cfg_.monthly_colors, wave_in);
+    }
 
     // Sweeping horizontal PSP light flare
     const float flare_t = std::clamp((state_timer_ - 0.35f) / 1.0f, 0.0f, 1.0f);
@@ -3715,7 +3745,15 @@ void XmbApp::render_active_screen(Renderer& r) {
     return;
   }
 
-  r.draw_xmb_wave(time_sec_, current_theme_, cfg_.monthly_colors, 1.0f);
+  if (screen_ == AppScreen::SettingsPageView && brick_mode()) {
+    render_brick_settings_page(r);
+    return;
+  }
+  if (brick_mode()) {
+    draw_brick_backdrop(r);  // the Brick has no XMB waves
+  } else {
+    r.draw_xmb_wave(time_sec_, current_theme_, cfg_.monthly_colors, 1.0f);
+  }
 
   if (screen_ == AppScreen::SetupWizard) {
     r.draw_rounded_rect(120.0f, 70.0f, 1040.0f, 580.0f, style::kRadius, style::kSurface);

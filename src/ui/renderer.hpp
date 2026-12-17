@@ -90,6 +90,10 @@ class Renderer {
                  Color4 color,
                  bool centered = false,
                  bool right_aligned = false);
+  // Switches the font of all draw_text sizes; empty = the default
+  // PortalSans pair. ascii_symbols: the font lacks arrows and the star, so
+  // they are drawn as < > ^ v *. Cheap when nothing changes.
+  void set_ui_font(const std::string& regular, const std::string& bold, bool ascii_symbols);
   int measure_text_width(const std::string& text, int size_px);
   // Height of a rendered line (the texture draw_text places at y).
   int text_height(int size_px);
@@ -123,6 +127,10 @@ class Renderer {
   int vp_w_ = kWidth;
   int vp_h_ = kHeight;
   std::string font_bold_path_;
+  std::string default_font_path_;
+  std::string default_bold_path_;
+  bool ascii_symbols_ = false;
+  std::string ascii_text(const std::string& text) const;
   static constexpr int kBoldFromPx = 30;
   mutable std::unordered_map<int, TTF_Font*> sized_fonts_;
 

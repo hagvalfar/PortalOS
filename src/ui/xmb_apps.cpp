@@ -12,6 +12,7 @@
 #include <filesystem>
 
 #include "core/i18n.hpp"
+#include "ui/brick_theme.hpp"
 #include "ui/style.hpp"
 #include "ui/xmb.hpp"
 
@@ -362,13 +363,21 @@ void XmbApp::open_preview_screen(const std::string& name) {
       if (!rows.empty()) open_app_menu(rows[std::clamp(my_apps_cursor_, 0, static_cast<int>(rows.size()) - 1)]);
     }
   } else if (name.rfind("brick", 0) == 0) {
-    // brick, brick-games, brick-list (first console opened), brick-apps, brick-system
+    // brick, brick-games, brick-list (first console opened), brick-apps, brick-system,
+    // brick-themes (theme picker), brick-settings (Display page)
     cfg_.boot_ui = "brick";
     screen_ = AppScreen::BrickHome;
     if (name == "brick-games" || name == "brick-list") brick_tab_ = BrickTab::Games;
     if (name == "brick-apps") brick_tab_ = BrickTab::Apps;
     if (name == "brick-system") brick_tab_ = BrickTab::System;
     brick_preview_list_ = name == "brick-list";
+    if (name == "brick-themes") {
+      brick_tab_ = BrickTab::System;
+      brick_picker_open_ = true;
+      brick_picker_orig_ = cfg_.brick_theme;
+      brick_picker_cursor_ = brick_theme_index(cfg_.brick_theme);
+    }
+    if (name == "brick-settings") open_settings_page(SettingsEntry::Display);
   } else if (name == "update-dl") {
     // Download screen without a download: progress is the size of an
     // existing PortalOS/updates/pending_ota.tar.gz.tmp.

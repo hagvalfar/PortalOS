@@ -61,6 +61,10 @@ if [[ -f "${TARGET_DIR}/fatresize" ]]; then
 fi
 
 cp -r "${ROOT_DIR}/assets" "${STAGE_DIR}/PortalOS/assets"
+if [[ "${PORTAL_DEVICE:-}" == "tg3040" ]]; then
+  # The Brick has no XMB: no XMB themes or theme store catalog.
+  rm -rf "${STAGE_DIR}/PortalOS/assets/themes" "${STAGE_DIR}/PortalOS/assets/theme_store"
+fi
 
 for script in runportal.sh launch_ppsspp.sh launch_retro.sh expand_sdcard.sh install_bootlogo.sh usb_mtp.sh time_sync.sh app_runner.sh udhcpc_portal.sh; do
   if [[ -f "${TARGET_DIR}/${script}" ]]; then
