@@ -114,7 +114,8 @@ setup_audio() {
     amixer -q sset 'LINEOUT' unmute >/dev/null 2>&1 || true
     amixer -q sset 'SPK' unmute >/dev/null 2>&1 || true
   fi
-  [ -w /sys/class/speaker/mute ] && echo 0 > /sys/class/speaker/mute 2>/dev/null || true
+  # The speaker amplifier is switched on only after the first frame (see
+  # the Wi-Fi job below): switched on while no sound runs, it pops.
   return 0
 }
 
@@ -589,6 +590,7 @@ rm -f /tmp/portal_first_frame
     sleep 0.5 2>/dev/null || usleep 500000 2>/dev/null || sleep 1
     i=$((i + 1))
   done
+  [ -w /sys/class/speaker/mute ] && echo 0 > /sys/class/speaker/mute 2>/dev/null
   setup_wifi; boot_mark "wifi started"
   sync ) &
 cd /tmp  # setup_wifi used to leave the script here
@@ -598,9 +600,27 @@ probe_boot_partition || true
 apply_pending_ota || true
 # After an OTA restart the services from the first pass are still running.
 [ -z "${PORTAL_OTA_RESTART:-}" ] && { start_autostart_services || true; }
+rm -f "${PORTAL_DIR}/logs/diag/xmb_wait.txt"
 boot_mark "starting portal-xmb"
-# Diagnosis: what runs while portal-xmb starts.
-( sleep 2; { echo "  top at $(cut -d' ' -f1 /proc/uptime):"; top -b -n 1 2>/dev/null | head -n 14 | sed 's/^/    /'; } >> "${BOOT_LOG}" ) </dev/null >/dev/null 2>&1 &
+# Diagnosis (PortalOS/logs/diag): the stock boot scripts, processes, kernel
+# log and where portal-xmb waits in the kernel while SDL starts.
+DIAG="${PORTAL_DIR}/logs/diag"
+( mkdir -p "${DIAG}"
+  cp /usr/trimui/bin/runtrimui.sh "${DIAG}/runtrimui.sh.txt" 2>/dev/null
+  ls -la /etc/init.d /etc/rc.d /usr/trimui/bin > "${DIAG}/initd.txt" 2>&1
+  for n in 1 2 3 4; do
+    sleep 1
+    pid="$(pidof portal-xmb | awk '{print $1}')"
+    {
+      echo "== $(cut -d' ' -f1 /proc/uptime) portal-xmb ${pid}"
+      [ -n "${pid}" ] && { echo "state: $(grep State /proc/${pid}/status)"; echo "wchan: $(cat /proc/${pid}/wchan 2>/dev/null)"; cat /proc/${pid}/stack 2>/dev/null
+        for t in /proc/${pid}/task/*; do echo "  task ${t##*/} $(cat ${t}/comm 2>/dev/null) $(grep State ${t}/status) wchan=$(cat ${t}/wchan 2>/dev/null)"; done; }
+      [ "${n}" = 1 ] && { echo "-- ps"; ps -w 2>/dev/null || ps; }
+    } >> "${DIAG}/xmb_wait.txt" 2>&1
+  done
+  dmesg > "${DIAG}/dmesg.txt" 2>&1
+  lsmod > "${DIAG}/lsmod.txt" 2>&1
+  cat /proc/cmdline > "${DIAG}/cmdline.txt" 2>&1 ) </dev/null >/dev/null 2>&1 &
 
 EXTRA_ARGS=""
 # TG3040 optional Boot-UI switch: if boot_ui=jukahub is set in portal.conf and
