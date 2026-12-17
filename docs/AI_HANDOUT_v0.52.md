@@ -7,6 +7,62 @@
 
 ---
 
+## 00. Stand 2026-12-18 nachts — hier morgen weitermachen
+
+Alles **lokal committet, nicht gepusht, nichts veröffentlicht**. Regeln unverändert: keine Release-Zips ersetzen (Version erhöhen), *Latest* erst nach Gerätetest, v0.51.3 nicht *Latest*, `dist/`/`build/` nicht committen, Push/Release nur mit Freigabe.
+
+### Erledigt seit Abschnitt 0 (2026-12-17 abends/nachts)
+
+| Thema | Ergebnis | Commits |
+|---|---|---|
+| PortalRetro Musik- & Bilder-Tab | Neue Tabs *Musik* und *Bilder* (`src/ui/xmb_brick_media.cpp`): Liste mit Suche/Sortierung/Löschen, Foto-Raster + Viewer mit Zoom/Pan, Retro-Player (Cover/Plattenteller, 32-Segment-Fortschritt, 5 Visualizer, EQ/Repeat, Tastensperre). `Renderer::set_clip_rect` neu. PC-Previews `brick-music`, `brick-photos`, `brick-player` … | `1d01c3d` |
+| PortalRetro Kopfzeile | WLAN-Balken (4 Stufen, rotes Kreuz ohne Verbindung) und Bluetooth-Rune zwischen Akku und Uhr | `2b2f220` |
+| WLAN Smart Pro | Ursache: SIGTERM an den Stock-`wpa_supplicant` nahm `wlan0` runter → Passwort-Abfrage. Jetzt SIGKILL + Link up, alle 30 s Prüfung `IFF_UP`. **Auf dem Gerät verifiziert** (Reconnect nach 9 s, kein Passwort) | `f4d7349` |
+| RPG Maker Katalog 1.3.0–1.3.3 | Neuer Tab **RTP**: 2000/2003/XP/VX/VX Ace direkt von rpgmakerweb.com → `/Bios/RPGMaker/RTP/<version>`; 7-Zip (`7zzs`) + innoextract (mit Geräte-Toolchain gebaut, `build-innoextract.sh`) + `liblzma.so.5`; Cursor-Fix; Fehler nennen den Schritt. **RTP XP auf dem Smart Pro installiert** | Apps `aa38ab4`…`b98c463` |
+| mkxp-z 2.4.2.2–2.4.2.11 | Siehe unten: Pokémon Uranium / Ruby-1.8-Kompatibilität | Apps `eedea1d`…`892d94a` |
+| Patchnotes | Entwürfe für v0.52.0 in `docs/PATCHNOTES.md` (aktuell mkxp-z `2.4.2.11`, Katalog `1.3.3`) | `dce1e27`…`e09d3c9` |
+
+**Auf den Geräten (per MTP kopiert, mit `cmp` geprüft):**
+- **Smart Pro:** `portal-xmb` (Media-Tabs, Kopfzeile), `portal-powerd` (WLAN-Fix), Katalog 1.3.3, mkxp-z **2.4.2.11** (`PortalOS/apps/mkxp-z/`: `app.json`, `launch.sh`, `preload/*.rb`), RTP XP.
+- **Brick:** `portal-xmb` + `portal-powerd` (tg3040-Build), Katalog 1.3.3.
+- Auf dem Smart Pro gibt es **kein** `PortalOS/dist/apps/` → App-Zips dort nicht ablegen, nur die App-Dateien.
+- MTP-Kopie: erst `gio copy` nach `<datei>.new`, dann `gio remove` + `gio rename` (einmal brach die Verbindung zwischen remove und copy ab → `app.json` fehlte kurz).
+
+### Pokémon Uranium unter mkxp-z — was schon behoben ist
+
+Alles in `PortalOS-Apps/packaging/mkxp-z/preload/rgss_compat.rb` (läuft als letzter Preload, nach `portal.rb`, `ruby_classic_wrap.rb`, `win32_wrap.rb`) bzw. `launch.sh`. Uranium = Pokémon Essentials (alt) für RPG Maker XP, geschrieben für Ruby 1.8; mkxp-z hat Ruby 3.1.
+
+| Version | Problem | Lösung |
+|---|---|---|
+| 2.4.2.2–.4 | Start, eigener Spielname (`Uranium.ini`/`.rgssad`), RTP pro Engine, Win32API | `execName`, MiniFFI + `win32_wrap`, RTP-Hinweis |
+| 2.4.2.5/.6 | Regex mit UTF-8-Bytes (`/\xef\xbc[\x90-\x99]/n`) = Syntaxfehler | Byte-Regexe → Unicode-Klassen (`PortalCompat.apply`) |
+| 2.4.2.7 | `Dir.chdir(ENV["TEMP"])` nil | `launch.sh`: `TEMP=/tmp TMP=/tmp` |
+| 2.4.2.8 | Kein Bild lädt, Fenster ohne Skin | `Thread.critical` fehlt (WeakRef im BitmapCache) → Shim; `Array#nitems`; `ENV["TEMP"]+"\\x"` → `/` |
+| 2.4.2.9 | Sprachauswahl, aber keine Taste | Spiel liest Tasten per `GetAsyncKeyState` nur bei `GetForegroundWindow`-Thread == eigener Thread → Fake-Fenster 42/Thread 1; Gamepad → VK (eine Taste je RGSS-Button: C=0x43, B=0x58, A=0x5A, Pfeile …) über mkxp-z's eigenes `Input.press?`; Spiel ersetzt `Input.update` → `Graphics.update` ruft mkxp-z's Update, wenn das Spiel es ausließ |
+| 2.4.2.10 | Absturz `wrong constant name RGSS Linker` | DLL-Namen ohne Leerzeichen nachschlagen, `RGSSLinker_Initialize` → 1; FmodEx-Audio-Skript (248) → `@library = nil` = RGSS-Audio mit Lautstärke-Einstellungen |
+| 2.4.2.11 | Titelbildschirm: `comparison of String with 6` (PBExperience:136); Sprachdateien `IOError uninitialized stream`; Bild klein/verschoben | `StringInput#getc` liefert wieder Bytes (wird hinter Skript 54 angehängt); Marshal-Adapter auch für `StringInput < IO`; Essentials-Bildfläche: nach dem Settings-Skript `Graphics.resize_screen(512, 384)` |
+
+**Nachweis 2.4.2.11 (nur PC, Ruby 3.1 mit Uraniums echten Skripten und Daten):** alle 257 Skripte kompilieren; BitmapCache lädt; Gamepad-Trigger/Halten/Loslassen korrekt; `messages.dat` lädt (23 Abschnitte); `dexdata.dat` liefert Zahlen; Settings setzt 512×384. Test-Skripte + Anleitung: `PortalOS-Apps/tools/rgss-compat-tests/README.md` (Spieldateien sind nicht im Repo, `Uranium.rgssad` liegt auf der SD unter `Roms/RPGMaker/pokemon-uranium/`).
+
+### Aktueller Stand / offenes Problem
+
+- **Letzter Gerätetest (2.4.2.10, 00:34):** keine Sprachauswahl (normal, Wahl ist gespeichert), kurz ein kleines verschobenes Bild (Titelbildschirm), dann schwarz → Absturz `ArgumentError comparison of String with 6` (+ Sprachdateien nicht geladen). Beides ist in **2.4.2.11** behoben, **2.4.2.11 ist auf dem Smart Pro, aber noch nicht getestet.**
+- **Morgen zuerst:** Uranium starten → MTP an → `PortalOS/logs/ports.log` lesen (letzter Block `=== <datum> .../Pokémon Uranium.sh`; Zeilen `[rgss_compat] …`, `[game message] …`, Ruby-Fehler mit `NNN:Skriptname:Zeile`). Erwartet: Zeile `[rgss_compat] Essentials screen 512x384`, Titelbildschirm bildschirmfüllend.
+- **Wahrscheinliche nächste Baustellen** (Ruby-1.8-Reste, im Code gefunden, noch nicht behandelt):
+  - `String#[]` liefert keine Zahl mehr: `line[0]==0xEF` (BOM-Prüfung, Skripte 46/170), `filestring[0]==0x47` (GIF-Erkennung in `GifBitmap`, harmlos), weitere Stellen mit `x[i]` als Byte möglich.
+  - Win32-Aufrufe, die 0 liefern: `GetPrivateProfileString` (RTP/Library aus `Uranium.ini`), Registry (`RegOpenKeyExA`), `SHGetKnownFolderPath` (Speicherordner!) → prüfen, wo Spielstände landen (`RTP.getSaveFileName`, `LOCALAPPDATA`/`APPDATA` sind nil).
+  - `KleinBitmap.dll`, `gif.dll`, `rgssdisp.dll`: Windows-DLLs ohne Ersatz (bisher nur Log-Zeilen).
+  - Schriften: Arial fehlt → eingebaute Ersatzschrift (Uranium bringt eigene in `Fonts/` mit; ggf. `FontInstaller` / Schriftpfad prüfen).
+  - Ton: kein Soundfont (MIDI stumm).
+- **Ao Oni:** startet mit mkxp-z; der letzte geloggte Start meldete noch fehlende RTP (`Audio/SE/001-System01`) — war vermutlich vor der RTP-XP-Installation. Offen: erneut testen; Nutzer hat nicht bestätigt, ob er es selbst beendet hatte.
+
+### Weitere offene Gerätetests für v0.52.0
+- Brick: neue PortalRetro-Tabs (Musik/Bilder/Player), Kopfzeilen-Symbole, WLAN-Reconnect.
+- Smart Pro: Musik-Player, Bilder-Viewer; RTP 2000/2003/VX/VX Ace aus dem Katalog.
+- Dazu die Liste aus Abschnitt 0. Danach Aufgabe 8 (Release) nur mit Freigabe.
+
+---
+
 ## 0. Stand 2026-12-17 nachmittags (Aufgaben 0–7 ohne Hardware abgearbeitet)
 
 **Korrektur:** `v0.51.3` ist auf GitHub nur **Pre-release**, *Latest* ist `v0.51.2`. Geräte fragen `releases/latest` ab und bekommen den ZIP-Fix aus v0.51.3 deshalb nicht per OTA. Bewusst noch nicht geändert (Entscheidung des Nutzers).
