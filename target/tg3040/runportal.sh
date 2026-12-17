@@ -422,7 +422,7 @@ probe_boot_partition() {
       for f in "${PROBE}"/*.bmp "${PROBE}"/*.BMP; do
         [ -f "${f}" ] || continue
         echo "-- ${f}: $(wc -c < "${f}") bytes, header:"
-        od -A d -t u1 -N 54 "${f}"
+        if command -v od >/dev/null 2>&1; then od -A d -t u1 -N 54 "${f}"; else dd if="${f}" bs=1 count=54 2>/dev/null | cmp -l - /dev/zero 2>/dev/null; fi
       done
       if [ -f "${PROBE}/bootlogo.bmp" ]; then
         mkdir -p "${PORTAL_DIR}/backup"
@@ -432,7 +432,7 @@ probe_boot_partition() {
       umount "${PROBE}"
     else
       echo "== could not mount /dev/mmcblk0p1 as vfat (read-only)"
-      od -A d -t x1 -N 96 /dev/mmcblk0p1 2>&1
+      command -v od >/dev/null 2>&1 && od -A d -t x1 -N 96 /dev/mmcblk0p1 2>&1
     fi
     rmdir "${PROBE}" 2>/dev/null
   } > "${REPORT}" 2>&1

@@ -5,8 +5,10 @@
 #   install_bootlogo.sh restore              put the stock Trimui logo back
 #   install_bootlogo.sh status               prints "portalos", "stock" or "unknown"
 #
-# The logo is bootlogo.bmp on the internal boot-resource partition
-# (/dev/mmcblk0p1, FAT). Checked on a TG5050: the partition also holds
+# The logo is bootlogo.bmp on the first internal partition (/dev/mmcblk0p1,
+# FAT). Its name depends on the firmware: "boot-resource" on the TG5050,
+# "bootloader" on the TG3040 Brick (probe of 2026-12-17: bootlogo.bmp 396x66,
+# magic.bin, bat/). Checked on a TG5050: the partition also holds
 # bootlogo-go.bmp, fastbootlogo.bmp, fonts, magic.bin and bat/, about 119 MB
 # free; the stock logo is a 396x66 24-bit BMP. Only bootlogo.bmp is touched.
 # Before the first change the stock logo is copied to
@@ -20,7 +22,7 @@ SDCARD="${PORTAL_SDCARD:-/mnt/SDCARD}"
 PORTAL_DIR="${SDCARD}/PortalOS"
 BACKUP="${PORTAL_DIR}/backup/bootlogo.stock.bmp"
 LOG="${PORTAL_DIR}/bootlogo.log"
-PART_DEV="/dev/mmcblk0p1"
+PART_DEV=""
 MNT="/tmp/portal_bootres"
 MOUNTED=0
 
@@ -37,14 +39,34 @@ trap cleanup EXIT
 
 fail() { log "error: $*"; exit 1; }
 
-# Little-endian unsigned integer from a file: uint_at FILE OFFSET BYTES
+# Little-endian unsigned integer from a file: uint_at FILE OFFSET BYTES.
+# The Brick firmware has no od (and maybe no awk), so the bytes come from
+# "cmp -l" against /dev/zero: it prints "<position> <octal value>" for every
+# non-zero byte, and zero bytes add nothing.
 uint_at() {
-  od -A n -t u1 -j "$2" -N "$3" "$1" 2>/dev/null |
-    awk '{ for (i = 1; i <= NF; i++) b[n++] = $i } END { v = 0; m = 1; for (i = 0; i < n; i++) { v += b[i] * m; m *= 256 } print v }'
+  dd if="$1" bs=1 skip="$2" count="$3" 2>/dev/null | cmp -l - /dev/zero 2>/dev/null | {
+    v=0
+    while read -r pos val _; do
+      case "${pos}" in *[!0-9]*|'') continue ;; esac
+      v=$(( v + (0${val}) * (1 << (8 * (pos - 1))) ))
+    done
+    echo "${v}"
+  }
+}
+
+# Same content? cmp where it exists, a checksum otherwise.
+same_file() {
+  if command -v cmp >/dev/null 2>&1; then cmp -s "$1" "$2"; return; fi
+  for sum in sha256sum md5sum; do
+    command -v "${sum}" >/dev/null 2>&1 || continue
+    a="$("${sum}" < "$1" 2>/dev/null)" && b="$("${sum}" < "$2" 2>/dev/null)" && [ -n "${a}" ] && [ "${a}" = "${b}" ]
+    return
+  done
+  return 1
 }
 
 # Accepts what the stock logo uses: Windows BMP, 40-byte header,
-# 24 bpp, uncompressed, bottom-up, at most 1280x720.
+# 24 bpp, uncompressed, bottom-up, at most 1280x768 (TG3040 panel: 1024x768).
 check_bmp() {
   f="$1"
   [ -f "${f}" ] || fail "file not found: ${f}"
@@ -56,27 +78,42 @@ check_bmp() {
   [ "${bpp}" = "24" ] || fail "need a 24-bit BMP (file has ${bpp} bpp)"
   [ "${comp}" = "0" ] || fail "BMP must be uncompressed"
   { [ "${w}" -ge 1 ] && [ "${w}" -le 1280 ]; } || fail "width ${w} out of range (1..1280)"
-  { [ "${h}" -ge 1 ] && [ "${h}" -le 720 ]; } || fail "height ${h} out of range (1..720, bottom-up)"
+  { [ "${h}" -ge 1 ] && [ "${h}" -le 768 ]; } || fail "height ${h} out of range (1..768, bottom-up)"
   row=$(( (w * 3 + 3) / 4 * 4 ))
   [ "${size}" -ge $(( off + row * h )) ] || fail "BMP is truncated (${size} bytes)"
 }
 
-mount_partition() {
-  # Make sure this really is the boot-resource partition.
+# The partition the bootloader reads its logo from: by name first, then
+# mmcblk0p1 if its name is one of the known ones.
+find_partition() {
+  for n in boot-resource bootloader; do
+    if [ -e "/dev/by-name/${n}" ]; then
+      PART_DEV="$(readlink -f "/dev/by-name/${n}" 2>/dev/null || echo "/dev/by-name/${n}")"
+      return 0
+    fi
+  done
   name="$(grep '^PARTNAME=' /sys/class/block/mmcblk0p1/uevent 2>/dev/null | cut -d= -f2)"
-  [ "${name}" = "boot-resource" ] || fail "${PART_DEV} is '${name}', not boot-resource; nothing changed"
+  case "${name}" in
+    boot-resource|bootloader) PART_DEV="/dev/mmcblk0p1" ;;
+    *) fail "no boot-resource/bootloader partition (mmcblk0p1 is '${name}'); nothing changed" ;;
+  esac
+}
+
+mount_partition() {
+  find_partition
   [ -b "${PART_DEV}" ] || fail "${PART_DEV} missing"
   grep -q "^${PART_DEV} " /proc/mounts && fail "${PART_DEV} is already mounted; nothing changed"
   mkdir -p "${MNT}"
   mount -t vfat -o "$1" "${PART_DEV}" "${MNT}" || fail "could not mount ${PART_DEV} (vfat, $1)"
   MOUNTED=1
   [ -f "${MNT}/bootlogo.bmp" ] || fail "no bootlogo.bmp on ${PART_DEV}; unexpected layout, nothing changed"
+  [ "$1" = "ro" ] || log "using ${PART_DEV} ($(ls "${MNT}" 2>/dev/null | tr '\n' ' '))"
 }
 
 backup_stock() {
   [ -f "${BACKUP}" ] && return 0
   mkdir -p "${PORTAL_DIR}/backup"
-  { cp "${MNT}/bootlogo.bmp" "${BACKUP}" && cmp -s "${MNT}/bootlogo.bmp" "${BACKUP}"; } ||
+  { cp "${MNT}/bootlogo.bmp" "${BACKUP}" && same_file "${MNT}/bootlogo.bmp" "${BACKUP}"; } ||
     fail "could not back up the stock logo; nothing changed"
   sync
   log "stock logo backed up to ${BACKUP}"
@@ -85,18 +122,19 @@ backup_stock() {
 write_logo() {
   src="$1"
   need=$(( $(wc -c < "${src}") / 1024 + 64 ))
-  free="$(df -k "${MNT}" | awk 'NR == 2 { print $4 }')"
-  [ "${free:-0}" -ge "${need}" ] || fail "not enough space on ${PART_DEV} (${free} KiB free, ${need} KiB needed)"
+  free="$(df -k "${MNT}" 2>/dev/null | { read -r _; read -r _ _ _ avail _; echo "${avail}"; })"
+  case "${free}" in ''|*[!0-9]*) free="${need}"; log "free space unknown, trying anyway" ;; esac
+  [ "${free}" -ge "${need}" ] || fail "not enough space on ${PART_DEV} (${free} KiB free, ${need} KiB needed)"
   rm -f "${MNT}/bootlogo.new"
   cp "${src}" "${MNT}/bootlogo.new" || { rm -f "${MNT}/bootlogo.new"; fail "copy failed; nothing changed"; }
   sync
-  if ! cmp -s "${src}" "${MNT}/bootlogo.new"; then
+  if ! same_file "${src}" "${MNT}/bootlogo.new"; then
     rm -f "${MNT}/bootlogo.new"
     fail "verification failed; nothing changed"
   fi
   mv -f "${MNT}/bootlogo.new" "${MNT}/bootlogo.bmp" || fail "rename failed; old logo kept"
   sync
-  cmp -s "${src}" "${MNT}/bootlogo.bmp" || fail "logo differs after rename"
+  same_file "${src}" "${MNT}/bootlogo.bmp" || fail "logo differs after rename"
 }
 
 case "${1:-}" in
@@ -119,8 +157,8 @@ DEFAULT_LOGO="${PORTAL_DIR}/assets/boot/bootlogo-tg5050.bmp"
     ;;
   status)
     mount_partition ro
-    if cmp -s "${MNT}/bootlogo.bmp" "${PORTAL_DIR}/assets/boot/bootlogo-tg5050.bmp" 2>/dev/null || cmp -s "${MNT}/bootlogo.bmp" "${PORTAL_DIR}/assets/boot/bootlogo.bmp"; then echo portalos
-    elif [ -f "${BACKUP}" ] && cmp -s "${MNT}/bootlogo.bmp" "${BACKUP}"; then echo stock
+    if same_file "${MNT}/bootlogo.bmp" "${PORTAL_DIR}/assets/boot/bootlogo-tg5050.bmp" || same_file "${MNT}/bootlogo.bmp" "${PORTAL_DIR}/assets/boot/bootlogo.bmp"; then echo portalos
+    elif [ -f "${BACKUP}" ] && same_file "${MNT}/bootlogo.bmp" "${BACKUP}"; then echo stock
     else echo unknown
     fi
     ;;
