@@ -260,8 +260,8 @@ void boot_mark(const std::string& data_root, const std::string& step) {
   const std::string path = data_root + "/PortalOS/logs/boot.log";
   if (FILE* f = std::fopen(path.c_str(), "a")) {
     std::fprintf(f, "%s xmb: %s\n", uptime, step.c_str());
-    std::fflush(f);
-    fsync(fileno(f));
+    // No fsync: on FAT it waits for everything the boot wrote so far
+    // (seconds on a slow card); the kernel writes the line out by itself.
     std::fclose(f);
   }
 }

@@ -66,8 +66,9 @@ echo "[PortalOS] Starting portal-xmb at $(date 2>/dev/null || echo boot)"
 
 # Boot timeline: seconds since power-on per step, in PortalOS/logs/boot.log
 # (portal-xmb adds its own steps). A boot that hangs ends at the step that
-# did not finish. Only the last step before the UI is synced: a full sync
-# after every step cost the boot several seconds on slow cards.
+# did not finish. Not synced: on FAT a sync (or fsync) during the boot
+# waits for everything written so far and cost several seconds; the kernel
+# writes the lines out by itself within half a minute.
 BOOT_LOG="${PORTAL_DIR}/logs/boot.log"
 mkdir -p "${PORTAL_DIR}/logs"
 if [ -f "${BOOT_LOG}" ] && [ "$(wc -c < "${BOOT_LOG}")" -gt 65536 ]; then
@@ -77,7 +78,20 @@ boot_mark() {
   echo "$(cut -d' ' -f1 /proc/uptime) runportal: $*" >> "${BOOT_LOG}"
 }
 echo "=== boot $(date '+%Y-%m-%d %H:%M:%S' 2>/dev/null)" >> "${BOOT_LOG}"
-boot_mark "start"
+CPU0=/sys/devices/system/cpu/cpu0/cpufreq
+boot_mark "start (gov $(cat ${CPU0}/scaling_governor 2>/dev/null), $(cat ${CPU0}/scaling_cur_freq 2>/dev/null) kHz)"
+
+# Full clock while booting; back to ondemand once PortalRetro runs (not
+# while a game or app runs: portal-xmb is then unloaded and the launch
+# scripts manage the clock).
+for g in /sys/devices/system/cpu/cpu*/cpufreq/scaling_governor; do
+  [ -w "${g}" ] && echo performance > "${g}" 2>/dev/null
+done
+( sleep 25
+  { [ -f /tmp/stay_awake ] || ! pidof portal-xmb >/dev/null 2>&1; } && exit 0
+  for g in /sys/devices/system/cpu/cpu*/cpufreq/scaling_governor; do
+    [ "$(cat "${g}" 2>/dev/null)" = performance ] && echo ondemand > "${g}" 2>/dev/null
+  done ) </dev/null >/dev/null 2>&1 &
 
 # Daemons are started from /tmp with a library path outside the SD card so
 # they never hold files on it (see the SD resize).
@@ -565,7 +579,6 @@ apply_pending_ota || true
 # After an OTA restart the services from the first pass are still running.
 [ -z "${PORTAL_OTA_RESTART:-}" ] && { start_autostart_services || true; }
 boot_mark "starting portal-xmb"
-sync "${BOOT_LOG}" 2>/dev/null || true
 
 EXTRA_ARGS=""
 # TG3040 optional Boot-UI switch: if boot_ui=jukahub is set in portal.conf and
