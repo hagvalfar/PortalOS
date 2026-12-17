@@ -5,6 +5,7 @@ Community-requested apps and stores tracked for future PortalOS App Store integr
 | App | Category / Purpose | Status |
 |---|---|---|
 | **DraStic** | Nintendo DS emulator (high-performance ARM64/ARM emulator) | Requested |
+| **Flycast** | Sega Dreamcast / NAOMI / Atomiswave standalone emulator | Requested |
 | **Jukahub** | Community hub / game & content launcher | Requested |
 | **Oldbits Hub** | Retro gaming hub & app/content browser | Requested |
 | **Keelson Store** | Community app / package store | Requested |
