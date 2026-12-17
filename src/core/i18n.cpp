@@ -256,6 +256,8 @@ constexpr Entry kStrings[] = {
     {"brick.themes", "Themes", "Themes"},
     {"brick.theme_sample", "This is how PortalRetro looks.", "So sieht PortalRetro aus."},
     {"brick.help_theme", "Up/Down: Theme  •  B: Cancel", "Hoch/Runter: Theme  •  B: Abbrechen"},
+    {"brick.ctrl_dpad_desc", "Move through menus & lists", "Menüs & Listen navigieren"},
+    {"brick.ctrl_lr_desc", "Switch tabs", "Tab wechseln"},
     {"brick.help_menu", "MENU: Quick menu", "MENU: Schnellmenü"},
     {"brick.help_settings", "Left/Right: Change", "Links/Rechts: Ändern"},
     {"brick.display", "Display & Clock", "Anzeige & Uhr"},

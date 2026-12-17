@@ -1832,6 +1832,24 @@ XmbUpdateResult XmbApp::update_frame(float dt, const InputState& input) {
           }
         }
       }
+    } else if (setup_step_ == 4 && brick_mode()) {
+      // PortalRetro: its own themes, each move shows the theme at once.
+      const int n = static_cast<int>(brick_themes().size());
+      int cur = brick_theme_index(cfg_.brick_theme);
+      int d = 0;
+      if (input.is_pressed(Action::Up)) d = -1;
+      if (input.is_pressed(Action::Down)) d = 1;
+      if (d != 0) {
+        cur = (cur + d + n) % n;
+        cfg_.brick_theme = brick_themes()[cur].id;
+        play_sfx(sfx_scroll_);
+      }
+      if (input.is_pressed(Action::Confirm)) {
+        config_dirty_ = true;
+        play_sfx(sfx_select_);
+        setup_step_ = 5;
+        setup_cursor_ = 0;
+      }
     } else if (setup_step_ == 4) {
       const int n = static_cast<int>(store_catalog_.size());
       if (n > 0) {
@@ -3600,6 +3618,13 @@ void XmbApp::render(Renderer& r) {
   render_active_screen(r);
   suppress_help_bar_ = false;
 
+  if (brick_mode()) {
+    render_game_options(r);
+    render_music_search_overlay(r);
+    render_music_delete_confirm(r);
+    render_brick_overlays(r);
+    return;
+  }
   if (toast_timer_ > 0.0f && !toast_msg_.empty()) {
     // One line per '\n' (app messages can have up to three); the box grows upwards.
     std::vector<std::string> lines;
@@ -3754,6 +3779,299 @@ void XmbApp::update_idle_sleep(float dt, const InputState& input) {
   }
 }
 
+// On-screen keyboard for Wi-Fi passwords in PortalRetro look (layout and
+// input of handle_wifi_osk_input).
+void XmbApp::render_brick_osk(Renderer& r, float y) {
+  const BrickTheme& th = brick_theme(cfg_.brick_theme);
+  static const char* kLower[4] = {"1234567890-", "qwertyuiop_", "asdfghjkl.@", "zxcvbnm"};
+  static const char* kUpper[4] = {"!@#$%^&*()_", "QWERTYUIOP+", "ASDFGHJKL:,", "ZXCVBNM"};
+  const float x0 = brick::kMargin, w = brick::width() - 2.0f * brick::kMargin;
+  r.draw_text(brick::fit(r, tr(cfg_.language, "wifi.password") + wifi_target_ssid_, 19, w), x0, y, 19, th.sub);
+  brick::card(r, th, x0, y + 32.0f, w, 50.0f, true);
+  const std::string shown = osk_show_pass_ ? wifi_password_ : std::string(wifi_password_.size(), '*');
+  r.draw_text(brick::fit(r, shown + "_", 22, w - 40.0f), x0 + 20.0f, y + 44.0f, 22, th.text);
+  const float gap = 8.0f;
+  const float key_w = (w - gap * 10.0f) / 11.0f, key_h = 58.0f;
+  const float gy = y + 104.0f;
+  for (int row = 0; row < 4; ++row) {
+    const char* keys = osk_shift_ ? kUpper[row] : kLower[row];
+    for (int col = 0; col < 11; ++col) {
+      std::string label;
+      if (row == 3 && col == 7) label = osk_shift_ ? "ABC" : "abc";
+      else if (row == 3 && col == 8) label = "SPC";
+      else if (row == 3 && col == 9) label = "DEL";
+      else if (row == 3 && col == 10) label = "OK";
+      else if (col < static_cast<int>(std::strlen(keys))) label = std::string(1, keys[col]);
+      const float kx = x0 + col * (key_w + gap), ky = gy + row * (key_h + gap);
+      const bool sel = row == osk_row_ && col == osk_col_;
+      brick::card(r, th, kx, ky, key_w, key_h, sel);
+      r.draw_text(label, kx + key_w * 0.5f, ky + 17.0f, label.size() > 1 ? 16 : 21, sel ? th.text : th.sub, true);
+      if (sel) brick::focus(r, th, kx, ky, key_w, key_h, th.accent[3]);
+    }
+  }
+  r.draw_text(brick::fit(r, tr(cfg_.language, "wifi.osk_hint"), 16, w), x0, gy + 4 * (key_h + gap) + 8.0f, 16,
+              th.dim);
+}
+
+// First-time setup in PortalRetro look (brick mode); the steps and their
+// input are those of the XMB setup, except step 5 (index 4): PortalRetro
+// themes instead of XMB themes.
+void XmbApp::render_brick_setup(Renderer& r) {
+  const Language lang = cfg_.language;
+  auto t = [lang](const char* key) { return std::string(tr(lang, key)); };
+  const BrickTheme& th = brick_theme(cfg_.brick_theme);
+  const char* step_keys[7] = {"setup.step1", "setup.step2", "setup.step3", "setup.step4",
+                              "setup.step5", "setup.step6", "setup.step7"};
+  char pos[16];
+  std::snprintf(pos, sizeof(pos), "%d / 7", setup_step_ + 1);
+  brick::page_begin(r, th, cfg_.clock_12h, cfg_.show_battery_percent, t("setup.welcome"), pos, setup_step_ & 3);
+  const float W = brick::width();
+  const float x0 = brick::kMargin, w = W - 2.0f * brick::kMargin;
+  r.draw_text(brick::fit(r, t(step_keys[setup_step_]), 18, w), x0, brick::kContentY - 6.0f, 18, th.sub);
+  const float list_y = brick::kContentY + 30.0f;
+  const int acc = setup_step_ & 3;
+  auto next_row = [&](const char* key) {
+    return brick::Row{"", t(key), "", "", ">", brick::Tone::Accent, true};
+  };
+  std::vector<brick::Row> rows;
+  int cursor = setup_cursor_;
+
+  switch (setup_step_) {
+    case 0:
+      for (int i = 0; i < static_cast<int>(Language::Count); ++i) {
+        const auto l = static_cast<Language>(i);
+        std::string label = language_native_name(l);
+        if (l == Language::English) label += " (Default)";
+        rows.push_back({"", label, "", "", "", brick::Tone::Dim, true});
+      }
+      break;
+    case 1:
+      if (wifi_entering_pass_) {
+        render_brick_osk(r, list_y);
+        brick::page_end(r, th, {{ok_button(), t("help.select")}, {back_button(), t("help.back")}}, "");
+        return;
+      }
+      for (const auto& net : wifi_list_) {
+        rows.push_back({"", net.ssid, net.connected ? t("wifi.connected") : "", "",
+                        std::to_string(net.signal) + "%", net.connected ? brick::Tone::Good : brick::Tone::Dim,
+                        true});
+      }
+      rows.push_back({"", t("wifi.rescan"), wifi_scanning_ ? t("wifi.scanning") : wifi_status_, "", "",
+                      brick::Tone::Dim, true});
+      rows.push_back(next_row("common.next"));
+      break;
+    case 2: {
+      const std::string st =
+          update_info_.checked
+              ? (update_info_.available ? t("upd.available") + update_info_.latest_version : t("upd.uptodate"))
+              : (update_info_.error.empty() ? t("upd.press_confirm") : update_info_.error);
+      brick::card(r, th, x0, list_y, w, 84.0f, false);
+      r.draw_text(brick::fit(r, st, 20, w - 40.0f), x0 + 22.0f, list_y + 14.0f, 20, th.text);
+      r.draw_text(brick::fit(r, "v" + std::string(kPortalOsVersion) + "  •  " + cfg_.update_repo, 15, w - 40.0f),
+                  x0 + 22.0f, list_y + 50.0f, 15, th.dim);
+      if (update_busy()) {
+        brick::card(r, th, x0, list_y + 104.0f, w, 130.0f, false);
+        draw_update_task(r, x0 + 22.0f, list_y + 122.0f, w - 44.0f);
+        brick::page_end(r, th, {}, "");
+        return;
+      }
+      rows.push_back({"", t("upd.check"), "", "", "", brick::Tone::Dim, true});
+      if (update_info_.available) rows.push_back({"", t("upd.download"), "", "", "", brick::Tone::Accent, true});
+      rows.push_back(next_row("common.next"));
+      brick::list(r, th, rows, cursor, list_y + 104.0f, 70.0f, acc);
+      brick::page_end(r, th, {{ok_button(), t("help.next")}, {back_button(), t("help.back")}}, "");
+      return;
+    }
+    case 3: {
+      const std::pair<const char*, std::string> fields[6] = {
+          {"setup.year", std::to_string(setup_year_)},   {"setup.month", std::to_string(setup_month_)},
+          {"setup.day", std::to_string(setup_day_)},     {"setup.hour", std::to_string(setup_hour_)},
+          {"setup.minute", std::to_string(setup_minute_)},
+          {"setup.clockfmt", t(cfg_.clock_12h ? "status.clock_12" : "status.clock_24")},
+      };
+      for (int i = 0; i < 6; ++i) {
+        const bool sel = i == setup_cursor_;
+        rows.push_back({"", t(fields[i].first), "", "", sel ? "<  " + fields[i].second + "  >" : fields[i].second,
+                        sel ? brick::Tone::Accent : brick::Tone::Text, true});
+      }
+      rows.push_back(next_row("common.next"));
+      break;
+    }
+    case 4: {
+      const bool german = lang == Language::German;
+      for (const auto& bt : brick_themes()) {
+        rows.push_back({"", brick_theme_name(bt, german), "", "", "", brick::Tone::Dim, true});
+      }
+      cursor = brick_theme_index(cfg_.brick_theme);
+      break;
+    }
+    case 5: {
+      r.draw_text(brick::fit(r, t("setup.step4_note"), 15, w), x0, list_y - 8.0f, 15, th.dim);
+      const int n = static_cast<int>(setup_app_indices_.size());
+      for (int i = 0; i < n; ++i) {
+        const auto& app = app_catalog_[setup_app_indices_[i]];
+        rows.push_back({"", std::string(setup_app_selected_[i] ? "[x]  " : "[ ]  ") + app.manifest.name.get(app_lang()),
+                        app.manifest.description.get(app_lang()), "", "", brick::Tone::Dim, true});
+      }
+      if (n == 0) {
+        r.draw_text(t("setup.no_apps"), W * 0.5f, 340.0f, 19, th.sub, true);
+      }
+      rows.push_back(next_row("common.next"));
+      brick::list(r, th, rows, cursor, list_y + 20.0f, 80.0f, acc);
+      brick::page_end(r, th, {{ok_button(), t("help.next")}, {back_button(), t("help.back")}}, "");
+      return;
+    }
+    default: {
+      const std::pair<const char*, const char*> controls[7] = {
+          {"ctrl.dpad", "brick.ctrl_dpad_desc"}, {"ctrl.confirm", "ctrl.confirm_desc"},
+          {"ctrl.cancel", "ctrl.cancel_desc"},   {"ctrl.options", "ctrl.options_desc"},
+          {"ctrl.lr", "brick.ctrl_lr_desc"},     {"ctrl.vsh", "ctrl.vsh_desc"},
+          {"ctrl.home", "ctrl.home_desc"},
+      };
+      for (const auto& [k, d] : controls) {
+#ifdef PORTAL_TARGET_A133P
+        if (std::string(k) == "ctrl.home") continue;  // no HOME button
+#endif
+        rows.push_back({"", t(k), "", "", t(d), brick::Tone::Text, false});
+      }
+      rows.push_back(next_row("common.finish"));
+      cursor = static_cast<int>(rows.size()) - 1;
+      brick::list(r, th, rows, cursor, list_y, 62.0f, acc);
+      brick::page_end(r, th, {{ok_button(), t("common.finish")}, {back_button(), t("help.back")}}, "");
+      return;
+    }
+  }
+  brick::list(r, th, rows, cursor, list_y, 66.0f, acc);
+  brick::page_end(r, th, {{ok_button(), t("help.next")}, {setup_step_ > 0 ? back_button() : "", setup_step_ > 0 ? t("help.back") : ""}},
+                  "");
+}
+
+// Input test in PortalRetro look: the Brick's buttons (no sticks there).
+void XmbApp::render_brick_input_test(Renderer& r) {
+  const BrickTheme& th = brick_theme(cfg_.brick_theme);
+  const std::string cname = input_mgr_ ? input_mgr_->controller_name() : "Unknown";
+  brick::page_begin(r, th, cfg_.clock_12h, cfg_.show_battery_percent, tr(cfg_.language, "inputtest.title"), cname, 1);
+  const float W = brick::width(), cx = W * 0.5f;
+  auto pad = [&](float x, float y, float w, float h, const char* label, bool on, int acc) {
+    if (on) {
+      r.draw_rounded_rect(x, y, w, h, th.pixel ? 0.0f : th.radius, th.accent[acc & 3]);
+    } else {
+      brick::card(r, th, x, y, w, h, false);
+    }
+    r.draw_text(label, x + w * 0.5f, y + h * 0.5f - 11.0f, 18, on ? th.on_accent : th.sub, true);
+  };
+  const InputState& in = last_input_;
+  const float top = brick::kContentY + 4.0f;
+  pad(brick::kMargin, top, 110.0f, 44.0f, "L2", in.is_held(Action::L2) || in.l2_axis > 8000, 0);
+  pad(brick::kMargin + 122.0f, top, 110.0f, 44.0f, "L1", in.is_held(Action::L1), 0);
+  pad(W - brick::kMargin - 232.0f, top, 110.0f, 44.0f, "R1", in.is_held(Action::R1), 0);
+  pad(W - brick::kMargin - 110.0f, top, 110.0f, 44.0f, "R2", in.is_held(Action::R2) || in.r2_axis > 8000, 0);
+
+  // D-pad left, face buttons right (north X, west Y, east A, south B).
+  const float dy = top + 90.0f, k = 62.0f, g = 6.0f;
+  const float dx = brick::kMargin + 40.0f;
+  pad(dx + k + g, dy, k, k, "UP", in.is_held(Action::Up), 1);
+  pad(dx, dy + k + g, k, k, "LT", in.is_held(Action::Left), 1);
+  pad(dx + 2 * (k + g), dy + k + g, k, k, "RT", in.is_held(Action::Right), 1);
+  pad(dx + k + g, dy + 2 * (k + g), k, k, "DN", in.is_held(Action::Down), 1);
+  const bool north = in.is_held(Action::Options) || in.raw_btn_held[SDL_CONTROLLER_BUTTON_Y];
+  const bool west = in.is_held(Action::Square) || in.raw_btn_held[SDL_CONTROLLER_BUTTON_X];
+  const bool east = in.raw_btn_held[SDL_CONTROLLER_BUTTON_B] || (!cfg_.swap_xo && in.is_held(Action::Confirm));
+  const bool south = in.raw_btn_held[SDL_CONTROLLER_BUTTON_A] || (!cfg_.swap_xo && in.is_held(Action::Cancel));
+  const float fx = W - brick::kMargin - 40.0f - 3 * k - 2 * g;
+  pad(fx + k + g, dy, k, k, "X", north, 2);
+  pad(fx, dy + k + g, k, k, "Y", west, 2);
+  pad(fx + 2 * (k + g), dy + k + g, k, k, "A", east, 2);
+  pad(fx + k + g, dy + 2 * (k + g), k, k, "B", south, 2);
+
+  // System buttons in the middle.
+  const float bw = 150.0f;
+  pad(cx - bw - 8.0f, dy + 20.0f, bw, 46.0f, "SELECT", in.is_held(Action::VshMenu), 3);
+  pad(cx + 8.0f, dy + 20.0f, bw, 46.0f, "START", in.is_held(Action::Start), 3);
+#ifdef PORTAL_TARGET_A133P
+  pad(cx - bw * 0.5f, dy + 82.0f, bw, 46.0f, "MENU", in.is_held(Action::Menu), 3);
+#else
+  pad(cx - bw - 8.0f, dy + 82.0f, bw, 46.0f, "MENU", in.is_held(Action::Menu), 3);
+  pad(cx + 8.0f, dy + 82.0f, bw, 46.0f, "HOME", in.is_held(Action::Home), 3);
+#endif
+
+  float ty = dy + 3 * (k + g) + 30.0f;
+#ifndef PORTAL_TARGET_TG3040
+  // Sticks: a box with the position as a dot (+ L3/R3).
+  auto stick = [&](float x, int ax, int ay, const char* label, bool click) {
+    const float s = 110.0f;
+    brick::card(r, th, x, ty, s, s, false);
+    const float px = x + s * 0.5f + ax / 32768.0f * (s * 0.5f - 14.0f);
+    const float py = ty + s * 0.5f + ay / 32768.0f * (s * 0.5f - 14.0f);
+    r.draw_rounded_rect(px - 10.0f, py - 10.0f, 20.0f, 20.0f, 10.0f, click ? th.accent[1] : th.text);
+    r.draw_text(label, x + s * 0.5f, ty + s + 6.0f, 15, th.dim, true);
+  };
+  stick(brick::kMargin + 60.0f, in.analog_x, in.analog_y, "L3", in.is_held(Action::L3));
+  stick(W - brick::kMargin - 170.0f, in.right_x, in.right_y, "R3", in.is_held(Action::R3));
+  ty += 20.0f;
+#endif
+  std::string raw = "SDL: ";
+  for (std::size_t b = 0; b < in.raw_btn_held.size(); ++b) {
+    if (in.raw_btn_held[b]) raw += "[" + std::to_string(b) + "] ";
+  }
+  r.draw_text(raw, cx, ty + 10.0f, 16, th.dim, true);
+  r.draw_text("L2 " + std::to_string(in.l2_axis) + "   R2 " + std::to_string(in.r2_axis), cx, ty + 36.0f, 16,
+              th.dim, true);
+  brick::page_end(r, th, {}, tr(cfg_.language, "inputtest.exit"));
+}
+
+// Toasts, volume and brightness and the HOME dialog in PortalRetro look.
+void XmbApp::render_brick_overlays(Renderer& r) {
+  const BrickTheme& th = brick_theme(cfg_.brick_theme);
+  const float W = brick::width();
+  r.set_logical_size(static_cast<int>(W), static_cast<int>(brick::kHeight));
+  if (toast_timer_ > 0.0f && !toast_msg_.empty()) {
+    std::vector<std::string> lines;
+    std::size_t start = 0;
+    while (lines.size() < 3) {
+      const auto nl = toast_msg_.find('\n', start);
+      lines.push_back(toast_msg_.substr(start, nl == std::string::npos ? std::string::npos : nl - start));
+      if (nl == std::string::npos) break;
+      start = nl + 1;
+    }
+    float w = 480.0f;
+    for (const auto& l : lines) w = std::max(w, static_cast<float>(r.measure_text_width(l, 18)) + 56.0f);
+    w = std::min(w, W - 2.0f * brick::kMargin);
+    const float h = 30.0f + 26.0f * lines.size();
+    const float x = (W - w) * 0.5f, y = brick::kFooterY - 20.0f - h;
+    brick::card(r, th, x, y, w, h, true);
+    r.draw_rect(x, y, 6.0f, h, th.accent[3]);
+    for (std::size_t i = 0; i < lines.size(); ++i) {
+      r.draw_text(brick::fit(r, lines[i], 18, w - 40.0f), W * 0.5f + 3.0f, y + 15.0f + 26.0f * i, 18, th.text, true);
+    }
+  }
+  auto level_bar = [&](float y, const std::string& label, int level, int steps, Color4 col, float timer) {
+    const float a = std::min(1.0f, timer / 0.25f);
+    const float w = 440.0f, h = 54.0f, x = (W - w) * 0.5f;
+    brick::card(r, th, x, y, w, h, true, a);
+    r.draw_text(label, x + 20.0f, y + 16.0f, 17, {th.text.r, th.text.g, th.text.b, a});
+    const float bx = x + 150.0f, bw = w - 170.0f, gap = 3.0f;
+    const float seg = (bw - gap * (steps - 1)) / steps;
+    for (int i = 0; i < steps; ++i) {
+      Color4 c = i < level ? col : th.dim;
+      c.a = (i < level ? 1.0f : 0.25f) * a;
+      r.draw_rect(bx + i * (seg + gap), y + 18.0f, seg, 18.0f, c);
+    }
+  };
+  if (volume_osd_timer_ > 0.0f) {
+    level_bar(82.0f, tr(cfg_.language, "vol.label"), volume_osd_level_, 20, th.accent[2], volume_osd_timer_);
+  }
+  if (brightness_osd_timer_ > 0.0f) {
+    level_bar(volume_osd_timer_ > 0.0f ? 146.0f : 82.0f, tr(cfg_.language, "bright.label"), brightness_osd_level_, 10,
+              th.accent[1], brightness_osd_timer_);
+  }
+  if (home_confirm_open_) {
+    brick::dialog(r, th, tr(cfg_.language, "home.title"),
+                  {tr(cfg_.language, "home.ok"), tr(cfg_.language, "home.cancel")}, home_confirm_cursor_);
+  }
+  r.set_logical_size(Renderer::kWidth, Renderer::kHeight);
+}
+
 // Sub-pages of the System tab in PortalRetro look (brick mode). Input stays
 // with the XMB handlers; only the drawing differs. False: not a sub-page.
 bool XmbApp::render_brick_subpage(Renderer& r) {
@@ -3767,37 +4085,8 @@ bool XmbApp::render_brick_subpage(Renderer& r) {
     case AppScreen::WifiSettingsView: {
       brick::page_begin(r, th, cfg_.clock_12h, cfg_.show_battery_percent, t("wifi.title"),
                         wifi_scanning_ ? t("wifi.scanning") : wifi_status_);
-      const float Wn = brick::width();
       if (wifi_entering_pass_) {
-        static const char* kLower[4] = {"1234567890-", "qwertyuiop_", "asdfghjkl.@", "zxcvbnm"};
-        static const char* kUpper[4] = {"!@#$%^&*()_", "QWERTYUIOP+", "ASDFGHJKL:,", "ZXCVBNM"};
-        const float x0 = brick::kMargin, w = Wn - 2.0f * brick::kMargin;
-        float y = brick::kContentY;
-        r.draw_text(brick::fit(r, t("wifi.password") + wifi_target_ssid_, 19, w), x0, y, 19, th.sub);
-        brick::card(r, th, x0, y + 32.0f, w, 50.0f, true);
-        const std::string shown = osk_show_pass_ ? wifi_password_ : std::string(wifi_password_.size(), '*');
-        r.draw_text(brick::fit(r, shown + "_", 22, w - 40.0f), x0 + 20.0f, y + 44.0f, 22, th.text);
-        const float gap = 8.0f;
-        const float key_w = (w - gap * 10.0f) / 11.0f, key_h = 58.0f;
-        const float gy = y + 104.0f;
-        for (int row = 0; row < 4; ++row) {
-          const char* keys = osk_shift_ ? kUpper[row] : kLower[row];
-          for (int col = 0; col < 11; ++col) {
-            std::string label;
-            if (row == 3 && col == 7) label = osk_shift_ ? "ABC" : "abc";
-            else if (row == 3 && col == 8) label = "SPC";
-            else if (row == 3 && col == 9) label = "DEL";
-            else if (row == 3 && col == 10) label = "OK";
-            else if (col < static_cast<int>(std::strlen(keys))) label = std::string(1, keys[col]);
-            const float kx = x0 + col * (key_w + gap), ky = gy + row * (key_h + gap);
-            const bool sel = row == osk_row_ && col == osk_col_;
-            brick::card(r, th, kx, ky, key_w, key_h, sel);
-            r.draw_text(label, kx + key_w * 0.5f, ky + 17.0f, label.size() > 1 ? 16 : 21,
-                        sel ? th.text : th.sub, true);
-            if (sel) brick::focus(r, th, kx, ky, key_w, key_h, th.accent[3]);
-          }
-        }
-        r.draw_text(brick::fit(r, t("wifi.osk_hint"), 16, w), x0, gy + 4 * (key_h + gap) + 8.0f, 16, th.dim);
+        render_brick_osk(r, brick::kContentY);
         brick::page_end(r, th, {{ok_button(), t("help.select")}, {back_button(), t("help.back")}}, "");
         return true;
       }
@@ -4026,6 +4315,14 @@ void XmbApp::render_active_screen(Renderer& r) {
     return;
   }
   if (brick_mode() && render_brick_subpage(r)) return;
+  if (brick_mode() && screen_ == AppScreen::SetupWizard) {
+    render_brick_setup(r);
+    return;
+  }
+  if (brick_mode() && screen_ == AppScreen::InputTestView) {
+    render_brick_input_test(r);
+    return;
+  }
   if (brick_mode()) {
     draw_brick_backdrop(r);  // the Brick has no XMB waves
   } else {
@@ -4345,6 +4642,24 @@ void XmbApp::render_active_screen(Renderer& r) {
         {"Menu", Action::Menu},
     }};
 #endif
+    if (brick_mode()) {
+      const BrickTheme& th = brick_theme(cfg_.brick_theme);
+      brick::page_begin(r, th, cfg_.clock_12h, cfg_.show_battery_percent, tr(cfg_.language, "remap.title"),
+                        remap_waiting_ ? tr(cfg_.language, "remap.prompt") : "", 1);
+      std::vector<brick::Row> rows;
+      for (int i = 0; i < static_cast<int>(kRows.size()); ++i) {
+        const int bound = input_mgr_ ? input_mgr_->get_action_button(kRows[i].action) : -1;
+        const bool waiting = i == remap_cursor_ && remap_waiting_;
+        rows.push_back({"", kRows[i].label, "", "",
+                        waiting ? "..." : (bound >= 0 ? "SDL BTN " + std::to_string(bound) : tr(cfg_.language, "remap.default")),
+                        waiting ? brick::Tone::Accent : brick::Tone::Text, true});
+      }
+      rows.push_back({"", tr(cfg_.language, "remap.reset"), "", "", "", brick::Tone::Warn, true});
+      brick::list(r, th, rows, remap_cursor_, brick::kContentY, 58.0f, 1);
+      brick::page_end(r, th, {{ok_button(), tr(cfg_.language, "help.confirm")}, {back_button(), tr(cfg_.language, "help.back")}},
+                      tr(cfg_.language, "brick.help_menu"));
+      return;
+    }
     const int total = static_cast<int>(kRows.size()) + 1;
     const int max_vis = 9;
     const int win_start = std::max(0, std::min(remap_cursor_ - max_vis + 1, total - max_vis));

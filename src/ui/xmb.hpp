@@ -230,6 +230,10 @@ class XmbApp {
   void render_brick_app_store(Renderer& r);
   void render_brick_my_apps(Renderer& r);
   bool render_brick_subpage(Renderer& r);
+  void render_brick_osk(Renderer& r, float y);
+  void render_brick_setup(Renderer& r);
+  void render_brick_input_test(Renderer& r);
+  void render_brick_overlays(Renderer& r);
   const char* ok_button() const { return cfg_.swap_xo ? "B" : "A"; }
   const char* back_button() const { return cfg_.swap_xo ? "A" : "B"; }
 

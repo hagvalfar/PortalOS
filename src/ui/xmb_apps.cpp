@@ -410,6 +410,15 @@ void XmbApp::open_preview_screen(const std::string& name) {
     if (name == "brick-storage") screen_ = AppScreen::StorageView;
     if (name == "brick-info") screen_ = AppScreen::SystemInfoView;
     if (name == "brick-update") screen_ = AppScreen::UpdateSettingsView;
+    if (name.rfind("brick-setup", 0) == 0) {
+      // brick-setup0 .. brick-setup6
+      screen_ = AppScreen::SetupWizard;
+      setup_step_ = std::clamp(name.size() > 11 ? name[11] - '0' : 0, 0, 6);
+      setup_cursor_ = 0;
+    }
+    if (name == "brick-input") screen_ = AppScreen::InputTestView;
+    if (name == "brick-keymap") screen_ = AppScreen::KeyMapperView;
+    if (name == "brick-toast") show_toast("OldBits Hub: keine Verbindung zu oldbits.net.\nWLAN einschalten und erneut versuchen.");
     if (name == "brick-vsh") {
       screen_ = AppScreen::VshOverlay;
     }
