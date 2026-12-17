@@ -649,6 +649,12 @@ start_log_copy
   setup_wifi; boot_mark "wifi started" ) &
 cd /tmp  # setup_wifi used to leave the script here
 setup_time
+# Settings > System > SSH Server (Firmware) off: stop the stock sshd (procd
+# would restart a killed one, so stop its service first).
+if grep -q '^stock_ssh=false' "${PORTAL_DIR}/portal.conf" 2>/dev/null; then
+  ( [ -x /etc/init.d/sshd ] && /etc/init.d/sshd stop; killall sshd ) >/dev/null 2>&1
+  echo "[PortalOS] stock sshd stopped (stock_ssh=false)"
+fi
 boot_mark "time set"
 probe_boot_partition || true
 apply_pending_ota || true

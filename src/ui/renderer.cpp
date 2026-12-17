@@ -623,6 +623,34 @@ void Renderer::set_ui_font(const std::string& regular, const std::string& bold, 
     if (t.tex) glDeleteTextures(1, &t.tex);
   }
   text_cache_.clear();
+  fit_cache_.clear();
+}
+
+std::string Renderer::fit_text(const std::string& text, int size_px, float max_w) {
+  const int limit = static_cast<int>(max_w);
+  std::string key = std::to_string(size_px) + '|' + std::to_string(limit) + '|' + text;
+  if (auto it = fit_cache_.find(key); it != fit_cache_.end()) return it->second;
+  std::string out = text;
+  if (measure_text_width(text, size_px) > limit) {
+    // Longest prefix (on a UTF-8 boundary) that fits with "...": binary search.
+    std::vector<std::size_t> cuts;
+    for (std::size_t i = 1; i < text.size(); ++i) {
+      if ((static_cast<unsigned char>(text[i]) & 0xC0) != 0x80) cuts.push_back(i);
+    }
+    std::size_t lo = 0, hi = cuts.size();  // cuts[0..lo) fit
+    while (lo < hi) {
+      const std::size_t mid = (lo + hi + 1) / 2;
+      if (measure_text_width(text.substr(0, cuts[mid - 1]) + "...", size_px) <= limit) {
+        lo = mid;
+      } else {
+        hi = mid - 1;
+      }
+    }
+    out = (lo > 0 ? text.substr(0, cuts[lo - 1]) : std::string()) + "...";
+  }
+  if (fit_cache_.size() > 2048) fit_cache_.clear();
+  fit_cache_.emplace(std::move(key), out);
+  return out;
 }
 
 std::string Renderer::ascii_text(const std::string& text) const {

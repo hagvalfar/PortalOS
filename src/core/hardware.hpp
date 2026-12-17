@@ -46,6 +46,8 @@ uint64_t clear_directory_contents(const std::string& dir_path);
 
 // Applies RGB LED ring settings to /sys/class/led_anim/ on Trimui Smart Pro S (no-op on PC).
 void apply_rgb_leds(const PortalConfig& cfg, const ThemeSpec& active_theme);
+// Starts or stops the stock firmware's SSH server (runs in the background).
+void set_stock_ssh(bool on);
 
 // Applies system date/time on device (no-op on PC unless running as root on TSPS).
 bool apply_system_datetime(int year, int month, int day, int hour, int minute);

@@ -260,6 +260,8 @@ bool load_config(const std::string& path, PortalConfig& out) {
     else if (key == "auto_resume") out.auto_resume = parse_bool(val, out.auto_resume);
     else if (key == "auto_scrape_boxart") {
       out.auto_scrape_boxart = parse_bool(val, out.auto_scrape_boxart);
+    } else if (key == "stock_ssh") {
+      out.stock_ssh = parse_bool(val, out.stock_ssh);
     } else if (key == "show_battery_percent") {
       out.show_battery_percent = parse_bool(val, out.show_battery_percent);
     } else if (key == "clock_12h") out.clock_12h = parse_bool(val, out.clock_12h);
@@ -335,6 +337,7 @@ bool save_config(const std::string& path, const PortalConfig& cfg) {
   out << "auto_resume=" << (cfg.auto_resume ? "true" : "false") << "\n";
   out << "auto_scrape_boxart=" << (cfg.auto_scrape_boxart ? "true" : "false") << "\n";
   out << "show_battery_percent=" << (cfg.show_battery_percent ? "true" : "false") << "\n";
+  out << "stock_ssh=" << (cfg.stock_ssh ? "true" : "false") << "\n";
   out << "clock_12h=" << (cfg.clock_12h ? "true" : "false") << "\n";
   out << "timezone=" << cfg.timezone << "\n";
   out << "show_status_cpu=" << (cfg.show_status_cpu ? "true" : "false") << "\n";

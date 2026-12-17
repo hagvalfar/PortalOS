@@ -97,6 +97,9 @@ class Renderer {
   // they are drawn as < > ^ v *. Cheap when nothing changes.
   void set_ui_font(const std::string& regular, const std::string& bold, bool ascii_symbols);
   int measure_text_width(const std::string& text, int size_px);
+  // The text, cut with "..." to fit max_w. Cached per text, size and width
+  // (lists call this for every row each frame; cutting means many measures).
+  std::string fit_text(const std::string& text, int size_px, float max_w);
   // Height of a rendered line (the texture draw_text places at y).
   int text_height(int size_px);
   // Draws a single character optically centred on (cx, cy) using its glyph
@@ -148,6 +151,7 @@ class Renderer {
   // after kMissingRetryFrames so covers fetched later still show up, without
   // hitting the SD card every frame for a missing file.
   std::unordered_map<std::string, std::uint64_t> missing_images_;
+  std::unordered_map<std::string, std::string> fit_cache_;  // cleared on a font change
   std::uint64_t frame_ = 0;
   static constexpr std::size_t kImageCacheLimit = 96;
   static constexpr std::size_t kTextCacheLimit = 512;

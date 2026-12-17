@@ -21,15 +21,7 @@ namespace portal {
 namespace {
 
 std::string fit_text(Renderer& r, const std::string& text, int size_px, float max_w) {
-  if (r.measure_text_width(text, size_px) <= static_cast<int>(max_w)) return text;
-  std::string out = text;
-  while (out.size() > 3 && r.measure_text_width(out + "...", size_px) > static_cast<int>(max_w)) {
-    out.pop_back();
-    // Do not cut a UTF-8 sequence in half.
-    while (!out.empty() && (static_cast<unsigned char>(out.back()) & 0xC0) == 0x80) out.pop_back();
-    if (!out.empty() && (static_cast<unsigned char>(out.back()) & 0xC0) == 0xC0) out.pop_back();
-  }
-  return out + "...";
+  return r.fit_text(text, size_px, max_w);
 }
 
 std::string format_size(uint64_t bytes) {

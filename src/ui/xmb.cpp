@@ -44,13 +44,7 @@ std::string shell_quote(const std::string& s) {
 }
 
 std::string fit_text(Renderer& r, const std::string& text, int size_px, float max_w) {
-  if (r.measure_text_width(text, size_px) <= static_cast<int>(max_w)) return text;
-  std::string out = text;
-  while (out.size() > 3 &&
-         r.measure_text_width(out + "...", size_px) > static_cast<int>(max_w)) {
-    out.pop_back();
-  }
-  return out + "...";
+  return r.fit_text(text, size_px, max_w);
 }
 
 void draw_ui_button(Renderer& r,
@@ -3200,6 +3194,13 @@ std::vector<SettingRow> XmbApp::build_settings_rows(SettingsEntry page) {
                       {}});
       rows.push_back({t("set.mtp"), mtp_busy_ ? t("mtp.busy") : on_off(usb_mtp_active()),
                       [this](int) { toggle_usb_mtp(); }, {}});
+      rows.push_back({t("set.stock_ssh"), on_off(cfg_.stock_ssh),
+                      [this](int) {
+                        cfg_.stock_ssh = !cfg_.stock_ssh;
+                        set_stock_ssh(cfg_.stock_ssh);
+                        config_dirty_ = true;
+                      },
+                      {}});
       {
         auto dim_label = [&t](int sec) -> std::string {
           if (sec <= 0) return t("vsh.disabled");

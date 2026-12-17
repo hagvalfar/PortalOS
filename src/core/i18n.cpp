@@ -258,6 +258,7 @@ constexpr Entry kStrings[] = {
     {"brick.help_theme", "Up/Down: Theme  •  B: Cancel", "Hoch/Runter: Theme  •  B: Abbrechen"},
     {"brick.ctrl_dpad_desc", "Move through menus & lists", "Menüs & Listen navigieren"},
     {"brick.ctrl_lr_desc", "Switch tabs", "Tab wechseln"},
+    {"set.stock_ssh", "SSH Server (Firmware)", "SSH-Server (Firmware)"},
     {"brick.help_menu", "MENU: Quick menu", "MENU: Schnellmenü"},
     {"brick.help_settings", "Left/Right: Change", "Links/Rechts: Ändern"},
     {"brick.display", "Display & Clock", "Anzeige & Uhr"},

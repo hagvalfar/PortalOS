@@ -181,7 +181,7 @@ void VshMenu::render(Renderer& r, const PortalConfig& cfg) const {
     const float W = brick::width();
     r.set_logical_size(static_cast<int>(W), static_cast<int>(brick::kHeight));
     const float w = 600.0f, row_h = 46.0f;
-    const float h = 84.0f + kItemCount * row_h + 16.0f;
+    const float h = 84.0f + static_cast<float>(kItemCount) * row_h + 16.0f;
     const float x = (W - w) * 0.5f, y = (brick::kHeight - h) * 0.5f;
     r.draw_rect(0.0f, 0.0f, W, brick::kHeight, {0.0f, 0.0f, 0.0f, 0.35f});
     brick::card(r, th, x, y, w, h, false);

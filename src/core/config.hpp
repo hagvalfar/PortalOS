@@ -100,6 +100,9 @@ struct PortalConfig {
   bool auto_resume = false;
   bool auto_scrape_boxart = true;
   bool show_battery_percent = true;
+  // SSH server of the stock firmware (sshd). Off: stopped now and at every
+  // boot (some apps, e.g. OldBits Hub, refuse to run while it listens).
+  bool stock_ssh = true;
   bool clock_12h = false;
   std::string timezone = "Europe/Berlin";  // IANA name, used once the clock was synced
   bool show_status_cpu = false;

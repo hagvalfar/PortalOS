@@ -86,6 +86,19 @@ void apply_rgb_leds(const PortalConfig& cfg, const ThemeSpec& active_theme) {
   }
 }
 
+void set_stock_ssh(bool on) {
+#ifdef PORTAL_TARGET_TRIMUI
+  // procd restarts a killed sshd: stop the service first, then the process.
+  const char* cmd = on ? "( [ -x /etc/init.d/sshd ] && /etc/init.d/sshd start || /usr/sbin/sshd ) >/dev/null 2>&1 &"
+                       : "( [ -x /etc/init.d/sshd ] && /etc/init.d/sshd stop; killall sshd ) >/dev/null 2>&1 &";
+  if (std::system(cmd) != 0) {
+    // not fatal
+  }
+#else
+  (void)on;
+#endif
+}
+
 bool apply_system_datetime(int year, int month, int day, int hour, int minute) {
 #ifdef PORTAL_TARGET_TRIMUI
   char cmd[128];
