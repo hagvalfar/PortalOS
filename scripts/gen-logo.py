@@ -11,7 +11,7 @@ Outputs:
   assets/boot/emblem.png                 white emblem for the XMB (transparent)
   assets/icons/app_portalos.png          launcher icon for the stock Apps menu
   assets/boot/bootscreens/<id>.png       rendered bootscreens + <id>_thumb.png
-  assets/boot/bootlogo.bmp               bootloader logo (448x252, 24-bit BMP like the stock one)
+  assets/boot/bootlogo.bmp               bootloader logo (1280x720, 24-bit BMP like the stock one)
   docs/img/logo-dark.png, logo-light.png wordmark lockups for README / site
   docs/img/emblem.svg                    favicon / web emblem
 
@@ -208,15 +208,16 @@ def render_bootscreens(r: Renderer) -> None:
 # replaces bootlogo.bmp on the boot-resource partition (see
 # target/tg5050/install_bootlogo.sh) and uses the stock file's format: the
 # TG5050 ships a 396x66 Windows BMP, 40-byte header, 24 bpp, uncompressed,
-# rows bottom-up.
-UBOOT_LOGO_SIZE = (448, 252)
+# rows bottom-up. The bootloader draws it 1:1 without scaling, so the logo
+# has the panel's size (TG5040/TG5050 1280x720, TG3040 1024x768).
+UBOOT_LOGO_SIZE = (1280, 720)
 
 
 def write_bootlogo() -> None:
     import struct
     w, h = UBOOT_LOGO_SIZE
     src = ROOT / "assets/boot/bootscreens/emblem.png"
-    raw = subprocess.run(["magick", str(src), "-crop", "640x360+320+170", "+repage",
+    raw = subprocess.run(["magick", str(src),
                           "-resize", f"{w}x{h}!", "-alpha", "off", "-depth", "8", "bgr:-"],
                          check=True, stdout=subprocess.PIPE).stdout
     assert len(raw) == w * h * 3, len(raw)
@@ -377,11 +378,11 @@ def write_retro_bootlogos() -> None:
     # fills the 1024x768 panel (448x336 looked tiny on the device).
     write_bmp24(render_retro_artwork(1024, 768, "TRIMUI BRICK  •  RETRO EDITION", vertical_icon=True),
                 boot_dir / "bootlogo-tg3040.bmp")
-    write_bmp24(render_retro_artwork(448, 252, "TRIMUI SMART PRO  •  PORTABLE SYSTEM", vertical_icon=False),
+    write_bmp24(render_retro_artwork(1280, 720, "TRIMUI SMART PRO  •  PORTABLE SYSTEM", vertical_icon=False),
                 boot_dir / "bootlogo-tg5040.bmp")
-    write_bmp24(render_retro_artwork(448, 252, "TRIMUI SMART PRO S  •  PORTABLE SYSTEM", vertical_icon=False),
+    write_bmp24(render_retro_artwork(1280, 720, "TRIMUI SMART PRO S  •  PORTABLE SYSTEM", vertical_icon=False),
                 boot_dir / "bootlogo-tg5050.bmp")
-    write_bmp24(render_retro_artwork(448, 252, "PORTABLE RETRO SYSTEM", vertical_icon=False),
+    write_bmp24(render_retro_artwork(1280, 720, "PORTABLE RETRO SYSTEM", vertical_icon=False),
                 boot_dir / "bootlogo.bmp")
     # Also generate retro bootscreen PNG + thumb (1280x720)
     bs_dir = boot_dir / "bootscreens"
