@@ -153,8 +153,15 @@ start_system_daemons() {
   # When booting directly via .tmp_update/updater, Stock OS has not started trimui_inputd yet.
   if [ -x /usr/trimui/bin/trimui_inputd ] && ! pidof trimui_inputd >/dev/null 2>&1; then
     echo "[PortalOS] Starting /usr/trimui/bin/trimui_inputd..."
-    # No wait here: portal-xmb opens its input devices seconds later.
     (close_inherited_fds; cd /tmp && LD_LIBRARY_PATH="${SYS_LD_PATH}" /usr/trimui/bin/trimui_inputd </dev/null >/dev/null 2>&1 &)
+    # Wait for its virtual pad (js0): SDL opening the input devices while
+    # inputd still creates it made SDL's start take 5-10 s instead of 1.5.
+    i=0
+    while [ ! -e /dev/input/js0 ] && [ "${i}" -lt 20 ]; do
+      sleep 0.1 2>/dev/null || usleep 100000 2>/dev/null || sleep 1
+      i=$((i + 1))
+    done
+    boot_mark "inputd ready (${i} x 0.1 s)"
   fi
   if [ -f "${PORTAL_DIR}/bin/portal-powerd" ] && ! pidof portal-powerd >/dev/null 2>&1; then
     echo "[PortalOS] Starting portal-powerd..."
@@ -592,6 +599,8 @@ apply_pending_ota || true
 # After an OTA restart the services from the first pass are still running.
 [ -z "${PORTAL_OTA_RESTART:-}" ] && { start_autostart_services || true; }
 boot_mark "starting portal-xmb"
+# Diagnosis: what runs while portal-xmb starts.
+( sleep 2; { echo "  top at $(cut -d' ' -f1 /proc/uptime):"; top -b -n 1 2>/dev/null | head -n 14 | sed 's/^/    /'; } >> "${BOOT_LOG}" ) </dev/null >/dev/null 2>&1 &
 
 EXTRA_ARGS=""
 # TG3040 optional Boot-UI switch: if boot_ui=jukahub is set in portal.conf and
