@@ -19,10 +19,10 @@ Community feedback, bug reports, translations and pull requests are always welco
 
 ---
 
-## Done (`v0.2.1` → `v0.51.0`)
+## Done (`v0.2.1` → `v0.51.2`)
 
 ### Core OS & Hardware (`TG5050`, `TG5040` & `TG3040`)
-- ✅ **Trimui Brick (`TG3040`) Brick Edition** (`v0.51.0`): 4:3 (`1024×768`) viewport, classic multi-system retro library (`GB`, `GBC`, `GBA`, `NES`, `SNES`, `PSX`, `MD`, `MS`, `GG`, `SEGACD`, `AMIGA`, `PCE`, `ARCADE`) via RetroArch (`launch_retro.sh`), pre-installed **PortMaster**, optional PPSSPP, and dedicated `TG3040` SD image & BusyBox-verified OTA.
+- ✅ **Trimui Brick (`TG3040`) Brick Edition** (`v0.51.0`–`v0.51.2`): 4:3 (`1024×768`) viewport, classic multi-system retro library (`GB`, `GBC`, `GBA`, `NES`, `SNES`, `PSX`, `MD`, `MS`, `GG`, `SEGACD`, `AMIGA`, `PCE`, `ARCADE`) via RetroArch (`launch_retro.sh`), pre-installed **PortMaster & RetroArch**, optional **JukaHub Boot-UI Switch** (*Settings → Display → Boot Interface*), optional PPSSPP, and dedicated `TG3040` SD image & BusyBox-verified OTA.
 - ✅ **Trimui Smart Pro S (`TG5050`) & Trimui Smart Pro (`TG5040`) support** (`v0.50.0`): dedicated build targets, SD images, OTA packages, A133P / PowerVR GE8300 support, fanless VSH/Settings on `TG5040`/`TG3040`, and tuned PPSSPP defaults.
 - ✅ **Two PSP editions:** stock PPSSPP 1.19.3 (SDL2) and cross-compiled PPSSPP 2.0 (static SDL3, Mali-G57 KMSDRM / PowerVR).
 - ✅ **PPSSPP Performance Tuning** (`v0.51.0`): GPU devfreq boost, **Quality / Balanced / Max Speed** presets in VSH & Settings, and **PPSSPP Game Profiles** in the App Store.
@@ -52,7 +52,10 @@ Community feedback, bug reports, translations and pull requests are always welco
 - ✅ **PortalOS Sync** (`v0.51.0` / App Store): native device-to-device (Wi-Fi auto-discovery & USB-C `HOST`↔`DC`) and USB-drive sync for Music, Photos, Saves, and ROMs (see [PortalOS Sync](PortalOS-Sync)).
 - ✅ **mkxp-z (`v2.4.2` / App Store):** standalone native `aarch64` OpenGL ES 2.0 player for RPG Maker XP, VX & VX Ace (`RGSS 1/2/3`) with static Ruby 3.1, OpenAL-Soft, RTP support, and direct *Game*-tab integration (see [mkxp-z](MKXP-Z)).
 - ✅ **EasyRPG Player (`v0.8.1.1` / App Store):** standalone native `aarch64` (`GLIBC_2.17`) RPG Maker 2000 & 2003 player with FmMidi, OGG/WAV, RTP support, and direct *Game*-tab integration (see [EasyRPG](EasyRPG)).
-- ✅ **RPG Maker Game Catalog (`v1.0.0` / App Store):** 65 curated, deduplicated RPG Maker games (25 XP/VX/Ace Pokémon fangames & classics + 20 German & 20 English RM2k/2k3 classics) with 1-click download & auto-install (see [RPG Maker Game Catalog](RPG-Maker-Catalog)).
+- ✅ **RPG Maker Game Catalog (`v1.2.0` / App Store):** 65 curated, deduplicated RPG Maker games (32 verified 1-click direct downloads, live progress bar, `SELECT` Direct-DL filter) with auto-install & Game-tab integration (see [RPG Maker Game Catalog](RPG-Maker-Catalog)).
+- ✅ **DraStic (`v1.0.0` / App Store):** Optimized Nintendo DS launcher with Threaded 3D, Auto-Frameskip, performance CPU governor, 16:9/4:3 layouts & `/Roms/NDS/` Game-tab integration.
+- ✅ **Flycast Standalone (`v2.7.0` / App Store):** Native `aarch64` GLES3 Dreamcast / NAOMI / Atomiswave emulator tuned for Trimui A133P/A523 with CPU/GPU devfreq boost, threaded rendering, auto-frameskip, DSP-off & `/Roms/DC/` Game-tab integration.
+- ✅ **JukaHub (`v1.0.0` / App Store):** Controller-first alternative UI, ROM library, media hub & Remote Play client (`1024×768` native on Brick `TG3040`, `1280×720` on Smart Pro/S), plus optional `TG3040` Boot-UI switch.
 
 **Known issue:** switching audio automatically between speaker and headphones still needs work.
 
@@ -104,7 +107,7 @@ These devices run a different base system (mostly ROCKNIX or another Linux), not
 ---
 
 ## Want to contribute?
-- See community-requested apps in **[User wanted apps](User-wanted-apps)** (DraStic, Jukahub, Oldbits Hub, Keelson Store).
+- See community-requested apps in **[User wanted apps](User-wanted-apps)** (DraStic ✅, Flycast ✅, JukaHub ✅, Oldbits Hub).
 - Report bugs or suggest features in **[GitHub Issues](https://github.com/hagvalfar/PortalOS/issues)**.
 - Submit translations, `.ptheme` packs or App Store entries.
 - `TG5040` and `TG3040` (Brick) owners: testing help and feedback are especially welcome!

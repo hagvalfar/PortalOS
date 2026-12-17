@@ -1,5 +1,13 @@
 # PortalOS Patch Notes
 
+## v0.51.2 (TG3040 JukaHub Boot-UI Switch & App Store Expansion — 23 Apps)
+
+- **Trimui Brick (`TG3040`) Boot-UI Switch:** New setting under **Settings → Display → Boot Interface** (`Start-Oberfläche`) lets Brick users boot directly into **JukaHub** (if installed from the App Store) or **PortalOS XMB**. Pressing **Select + Start** in JukaHub returns cleanly to PortalOS XMB; if JukaHub is not installed, PortalOS safely falls back to XMB.
+- **New App Store Releases (23 apps total):**
+  - **JukaHub `v1.0.0`:** Controller-first alternative UI, ROM library, media hub & PS/PC Remote Play client (`1024×768` native on Brick `TG3040`, `1280×720` on Smart Pro/S), patched for clean PortalOS handoff.
+  - **Flycast Standalone `v2.7.0`:** Native `aarch64` GLES3 Dreamcast / NAOMI / Atomiswave emulator tuned for Trimui A133P/A523 with CPU/GPU devfreq boost, threaded rendering, auto-frameskip, DSP-off, and `/Roms/DC/` Game-tab integration.
+  - **DraStic `v1.0.0` (NDS Optimized):** Optimized launcher for stock Trimui DraStic with Threaded 3D, Auto-Frameskip, performance CPU governor, 16:9/4:3 layouts, and `/Roms/NDS/` Game-tab integration.
+
 ## v0.51.1 (DAP Music Player UI Polish & App Store Updates)
 
 - **DAP Music Player layout & button hints:** Enlarged the player card so the progress bar, `MM:SS` timestamp, EQ/Repeat badges and a dedicated key legend (`X`/`△` Repeat/Shuffle, `Y`/`□` Software EQ, `↑/↓` Visualizer, `SELECT` Pocket Hold) fit cleanly inside the dark panel.

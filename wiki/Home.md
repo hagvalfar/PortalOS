@@ -12,15 +12,15 @@ It transforms Trimui handhelds into sleek, dedicated retro, PSP & DAP media cons
 
 ---
 
-## Official Editions (`v0.51.0`)
+## Official Editions (`v0.51.2`)
 
 PortalOS ships as ready-to-flash SD card images and BusyBox-verified OTA updates for all three devices:
 
 | Device | Edition | Image Asset | Highlights |
 |---|---|---|---|
-| **Trimui Brick (`TG3040`)** | **Brick Retro Edition (4:3)** | `PortalOS-v0.51.0-TG3040-Brick-SD.img.xz` | 1024×768 4:3, classic retro focus (GB/GBC/GBA/NES/SNES/PSX/Sega/Amiga), pre-installed PortMaster, DAP Music Player, retro Brick bootlogo |
-| **Trimui Smart Pro (`TG5040`)** | **PPSSPP 2.0 PowerVR** | `PortalOS-v0.51.0-TG5040-PPSSPP-2.0.img.xz` | Tuned for Allwinner A133P / PowerVR GE8300 (Vulkan + OpenGL fallback), GPU devfreq boost, retro bootlogo |
-| **Trimui Smart Pro S (`TG5050`)** | **PPSSPP Edition** | `PortalOS-v0.51.0-TG5050-SD.img.xz` | Allwinner A523 / Mali-G57, active fan, Wi-Fi 6, GPU devfreq boost, retro bootlogo |
+| **Trimui Brick (`TG3040`)** | **Brick Retro Edition (4:3)** | `PortalOS-v0.51.1-TG3040-Brick-SD.img.xz` (+ `v0.51.2` OTA) | 1024×768 4:3, classic retro focus, pre-installed **PortMaster & RetroArch**, DAP Music Player, **optional JukaHub Boot-UI Switch**, retro Brick bootlogo |
+| **Trimui Smart Pro (`TG5040`)** | **PPSSPP 2.0 PowerVR** | `PortalOS-v0.51.0-TG5040-PPSSPP-2.0.img.xz` (+ `v0.51.2` OTA) | Tuned for Allwinner A133P / PowerVR GE8300 (Vulkan + OpenGL fallback), GPU devfreq boost, retro bootlogo |
+| **Trimui Smart Pro S (`TG5050`)** | **PPSSPP Edition** | `PortalOS-v0.51.0-TG5050-SD.img.xz` (+ `v0.51.2` OTA) | Allwinner A523 / Mali-G57, active fan, Wi-Fi 6, GPU devfreq boost, retro bootlogo |
 
 > **Important:** Match the image and OTA package to your device (`TG5050`, `TG5040`, or `TG3040`). PortalOS strictly rejects wrong-device OTA packages.
 
@@ -29,6 +29,10 @@ Download all editions from **[GitHub Releases](https://github.com/hagvalfar/Port
 ---
 
 ## What's New
+
+**v0.51.2:** **Trimui Brick (`TG3040`) Boot-UI Switch** (*Settings → Display → Boot Interface*: boot directly into **JukaHub** or **PortalOS XMB**, press `Select + Start` in JukaHub to return to XMB); plus **23 apps** in the App Store including **JukaHub `v1.0.0`** (native `1024×768` / `1280×720` alternative UI & Media Hub), **Flycast Standalone `v2.7.0`** (Dreamcast / NAOMI / Atomiswave, tuned for A133P/A523), and **DraStic `v1.0.0`** (NDS Optimized).
+
+**v0.51.1:** **DAP Music Player** card layout & `X`/`Y` key-hint polish; rebuilt `TG3040` Brick SD image with pre-installed **PortMaster & RetroArch**; **PortalOS Sync `v1.1.0`** (RPG Maker Saves sync) and **RPG Maker Game Catalog `v1.2.0`** (32 verified 1-click direct downloads, live progress bar, `SELECT` Direct-DL filter).
 
 **v0.51.0:** **Trimui Brick (`TG3040`)** 4:3 Brick Edition with classic retro library & pre-installed PortMaster; **DAP Music Player** upgrade (5-preset software EQ, seek ±10s, Repeat/Shuffle, Screen-Off Pocket Hold); **Retro-inspired Bootlogos** for all 3 devices; **PPSSPP performance upgrades** (GPU devfreq boost, Quality/Balanced/Max Speed presets, PPSSPP Profiles); **Standby Wi-Fi auto-reconnect**; plus **PortalOS Sync**, **mkxp-z 2.4.2**, **EasyRPG Player 0.8.1.1**, and the **RPG Maker Game Catalog** (65 curated XP/VX/Ace & RM2k/2k3 games) in the App Store!
 

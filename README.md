@@ -13,7 +13,7 @@
 
 Designed to turn Trimui handhelds into sleek, dedicated retro, PSP & DAP media consoles, PortalOS replaces the stock interface while keeping Trimui's official Linux kernels and hardware drivers.
 
-🌐 **[Website](https://hagvalfar.github.io/PortalOS/)** · 📖 **[Full Documentation & Guides in the PortalOS Wiki](https://github.com/hagvalfar/PortalOS/wiki)** · 📦 **[Download Latest Release (`v0.51.0`)](https://github.com/hagvalfar/PortalOS/releases)** · 📝 **[Patch Notes](docs/PATCHNOTES.md)**
+🌐 **[Website](https://hagvalfar.github.io/PortalOS/)** · 📖 **[Full Documentation & Guides in the PortalOS Wiki](https://github.com/hagvalfar/PortalOS/wiki)** · 📦 **[Download Latest Release (`v0.51.2`)](https://github.com/hagvalfar/PortalOS/releases)** · 📝 **[Patch Notes](docs/PATCHNOTES.md)**
 
 <p align="center">
   <a href="https://ko-fi.com/A3T32CK6UE"><img src="https://ko-fi.com/img/githubbutton_sm.svg" alt="Support me on Ko-fi"></a>
@@ -38,7 +38,7 @@ Designed to turn Trimui handhelds into sleek, dedicated retro, PSP & DAP media c
 
 - **Trimui Smart Pro S (`TG5050`):** Allwinner A523 (8× Cortex-A55) + ARM Mali-G57 MC1 (Vulkan & OpenGL ES), Wi-Fi 6, Bluetooth 5.4, active cooling fan, 4.96" 1280×720 (16:9)
 - **Trimui Smart Pro (`TG5040`):** Allwinner A133P (4× Cortex-A53) + PowerVR GE8300 (Vulkan & OpenGL ES), 2.4 GHz Wi-Fi (XR829), Bluetooth, 4.96" 1280×720 (16:9)
-- **Trimui Brick (`TG3040`):** Allwinner A133P (4× Cortex-A53) + PowerVR GE8300, 3.2" 1024×768 (4:3), classic retro systems focus, pre-installed PortMaster, DAP Music Player
+- **Trimui Brick (`TG3040`):** Allwinner A133P (4× Cortex-A53) + PowerVR GE8300, 3.2" 1024×768 (4:3), classic retro systems focus, pre-installed PortMaster & RetroArch, DAP Music Player, and optional **JukaHub Boot-UI Switch**
 - **Memory:** 1 GB LPDDR4X + **512 MiB LZ4/ZSTD zRAM Swap** (PortalOS uses a lean native C++/SDL2/GLES shell and unloads itself when launching PPSSPP so games get maximum RAM)
 
 ---
@@ -74,7 +74,7 @@ Designed to turn Trimui handhelds into sleek, dedicated retro, PSP & DAP media c
   - **Video:** Fullscreen playback via `mpv`.
 - **Theme Store, App Store & OTA Updates:**
   - **Theme Store:** Browse and apply wave themes (`XMB Classic Blue`, `Emerald Green`, `Sunset Orange`, `Duotone`, or custom `.ptheme` packs).
-  - **App Store & My Apps:** A PortalOS app catalog with its own package format: fullscreen apps and background services (FTP, SSH, Syncthing, …) that you switch on in *Store → My Apps*, with updates, autostart and per-app logs. 14 apps are available, among them **PortMaster** (ports such as Celeste or 2048 appear under *Game*; MENU ends a port; PortMaster comes in a PortalOS theme), RetroArch, Moonlight, Grout, Audiobookshelf, itch.io, PICO-8, Pocket Controller, file servers and Syncthing. Developers: see [docs/APP_FORMAT.md](docs/APP_FORMAT.md).
+  - **App Store & My Apps:** A PortalOS app catalog with its own package format: fullscreen apps and background services (FTP, SSH, Syncthing, …) that you switch on in *Store → My Apps*, with updates, autostart and per-app logs. **23 apps** are available, among them **PortMaster**, **RetroArch**, **Flycast Standalone** (Dreamcast / NAOMI / Atomiswave), **DraStic** (NDS Optimized), **JukaHub** (alternative UI & Media Hub, optional Boot-UI on TG3040), **mkxp-z** (RPG Maker XP/VX/Ace), **EasyRPG** (RM2k/2k3), **RPG Maker Game Catalog**, **PortalOS Sync**, **Cheat Downloader**, Moonlight, Grout, Audiobookshelf, itch.io, PICO-8, Pocket Controller, file servers and Syncthing. Developers: see [docs/APP_FORMAT.md](docs/APP_FORMAT.md).
   - **Wi-Fi, Bluetooth, Storage Management & In-Place OTA Updater:** Built-in Wi-Fi scanner with On-Screen Keyboard, Bluetooth audio pairing, color-coded **SD Card Storage Management** (with cover/OTA cache cleanup), PSP-style System Information (IP, MAC, storage), and **one-click GitHub Releases OTA updates** (`PortalOS-TG5050-OTA.tar.gz` with SHA-256 verification and automatic rollback).
 - **First-Run Setup Wizard & Bilingual UI:**
   - Guided 7-step setup on first boot (Language with **English** default / German, Wi-Fi with On-Screen Keyboard, OTA update check, Date/Time & 12h/24h clock, Theme, Optional Apps **PortMaster & RetroArch**, and Controls overview).
@@ -95,11 +95,11 @@ Designed to turn Trimui handhelds into sleek, dedicated retro, PSP & DAP media c
 
 ### Pre-Built Releases (Recommended)
 
-Download the matching image for your device from [GitHub Releases](https://github.com/hagvalfar/PortalOS/releases):
-- **`PortalOS-v0.50.0-TG5040-PPSSPP-2.0.img.xz`** — **Trimui Smart Pro (`TG5040`)** with PPSSPP 2.0 PowerVR
-- **`PortalOS-v0.44-TG5050-PPSSPP-1.19.3.img.xz`** — **Trimui Smart Pro S (`TG5050`)** Stock PPSSPP 1.19.3 edition (update via **Settings → System Update** to `v0.50.0`)
-- **`PortalOS-v0.44-TG5050-PPSSPP-2.0.img.xz`** — Modern PPSSPP 2.0 (SDL3) edition
-- **`PortalOS-TG5050-OTA.tar.gz`** — Lightweight in-place OTA update package (installed automatically via **Settings → System Update** without touching your ROMs, saves, configs, or PPSSPP edition; includes Mozilla CA bundle `cacert.pem` and boot-time DHCP so HTTPS/OTA works out of the box from `v0.43` onward)
+Download the matching image or OTA package for your device from [GitHub Releases](https://github.com/hagvalfar/PortalOS/releases):
+- **`PortalOS-v0.51.1-TG3040-Brick-SD.img.xz`** — **Trimui Brick (`TG3040`)** 4:3 Brick Retro Edition with pre-installed **PortMaster & RetroArch** (update via **Settings → System Update** to `v0.51.2`)
+- **`PortalOS-v0.51.0-TG5040-PPSSPP-2.0.img.xz`** — **Trimui Smart Pro (`TG5040`)** with PPSSPP 2.0 PowerVR (update via OTA to `v0.51.2`)
+- **`PortalOS-v0.51.0-TG5050-SD.img.xz`** — **Trimui Smart Pro S (`TG5050`)** Edition (update via OTA to `v0.51.2`)
+- **`PortalOS-TG{3040,5040,5050}-OTA.tar.gz`** (`v0.51.2`) — Lightweight in-place OTA update packages (installed automatically via **Settings → System Update** without touching your ROMs, saves, or configs)
 
 Flash the `.img.xz` file directly with **balenaEtcher** (no manual decompression required). On Linux, unplug and re-plug the SD card after flashing so your desktop automounter mounts the FAT32 partition with user write access without `sudo`. On first boot, complete the Setup Wizard and PortalOS will automatically expand the FAT32 partition to 100% of your SD card.
 
