@@ -417,14 +417,13 @@ def write_retro_bootlogos() -> None:
     # Device-specific 24-bit BMP bootlogos
     # The Brick's bootloader draws the BMP 1:1 without scaling, so the logo
     # fills the 1024x768 panel (448x336 looked tiny on the device).
-    # TG3040 and TG5040: mmcblk0p1 holds only 4 MB although its FAT claims
-    # 8 MB, and about 2 MB of it are taken. A full-screen logo does not fit
-    # (on the TG5040 it came out 70% garbage), so these two are drawn on black
-    # and cropped to the content; the bootloader centres them on black.
-    write_bmp24(crop_to_content(render_retro_artwork(1024, 768, "TRIMUI BRICK  •  RETRO EDITION",
-                                                     vertical_icon=True, plain=True)),
+    write_bmp24(render_retro_artwork(1024, 768, "TRIMUI BRICK  •  RETRO EDITION", vertical_icon=True),
                 boot_dir / "bootlogo-tg3040.bmp")
-    # TG5040: 32 bpp like its stock logo (the TG5050 and the Brick use 24 bpp).
+    # TG5040: mmcblk0p1 holds only 4 MB although its FAT claims 8 MB, and
+    # about 2 MB of it are taken. A full-screen logo does not fit (it came out
+    # 70% garbage), so this one is drawn on black and cropped to the content;
+    # the bootloader centres it on black. (The Brick's mmcblk0p1 is 24 MB.)
+    # 32 bpp like its stock logo (the TG5050 and the Brick use 24 bpp).
     write_bmp32(crop_to_content(render_retro_artwork(1280, 720, "TRIMUI SMART PRO  •  PORTABLE SYSTEM",
                                                      vertical_icon=False, plain=True)),
                 boot_dir / "bootlogo-tg5040.bmp")
