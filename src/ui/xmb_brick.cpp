@@ -1,4 +1,4 @@
-// Retro Home: the home screen of the TrimUI Brick (TG3040), which has no XMB.
+// PortalRetro: the home screen of the TrimUI Brick (TG3040), which has no XMB.
 // A light, tabbed launcher in the spirit of JukaHub, styled after retro
 // consoles, with 15 themes (src/ui/brick_theme.cpp).
 //
@@ -696,7 +696,7 @@ void XmbApp::render_brick_home(Renderer& r) {
   r.set_logical_size(Renderer::kWidth, Renderer::kHeight);
 }
 
-// A settings page (Display, Controls, ...) in the Retro Home look: rows of
+// A settings page (Display, Controls, ...) in PortalRetro look: rows of
 // label and value; Left/Right change a value, A runs an action row. Input is
 // handled by XmbApp::update_settings_page.
 void XmbApp::render_brick_settings_page(Renderer& r) {

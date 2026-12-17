@@ -2980,7 +2980,7 @@ std::vector<SettingRow> XmbApp::build_settings_rows(SettingsEntry page) {
   switch (page) {
     case SettingsEntry::Display:
       // XMB-only options (month colours, PIC1 backgrounds, the PSP gameboot)
-      // mean nothing on the Brick's Retro Home.
+      // mean nothing on the Brick's PortalRetro.
       if (!brick_mode()) {
         rows.push_back({t("cfw.monthly"), on_off(cfg_.monthly_colors), toggle(cfg_.monthly_colors), {}});
         rows.push_back({t("cfw.pic1"), on_off(cfg_.show_pic1), toggle(cfg_.show_pic1), {}});
@@ -2993,7 +2993,7 @@ std::vector<SettingRow> XmbApp::build_settings_rows(SettingsEntry page) {
       {
         const bool juka_installed =
             path_exists(fs::path(cfg_.data_root) / "PortalOS/apps/jukahub/launch.sh");
-        // The Brick has no XMB: Retro Home or JukaHub (if installed).
+        // The Brick has no XMB: PortalRetro or JukaHub (if installed).
         const std::string boot_ui_val =
             (cfg_.boot_ui == "jukahub") ? (juka_installed ? "JukaHub" : "JukaHub (!)") : t("brick.ui_name");
         rows.push_back({t("cfw.boot_ui"), boot_ui_val,
@@ -3537,7 +3537,7 @@ void XmbApp::render_music_delete_confirm(Renderer& r) {
 void XmbApp::render(Renderer& r) {
   r.begin_frame();
   {
-    // Pixel themes of the Retro Home use the pixel font everywhere.
+    // Pixel themes of PortalRetro use the pixel font everywhere.
     const bool pixel = brick_mode() && brick_theme(cfg_.brick_theme).pixel;
     const std::string pf = cfg_.assets_root + "/fonts/PixelifySans.ttf";
     r.set_ui_font(pixel ? pf : "", pixel ? pf : "", pixel);

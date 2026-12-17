@@ -7,7 +7,7 @@
 
 namespace portal {
 
-// A colour scheme of the Brick home screen (Retro Home). The Brick has no XMB
+// A colour scheme of the Brick home screen (PortalRetro). The Brick has no XMB
 // and no XMB themes; these replace them. Picked under System > Themes.
 struct BrickTheme {
   const char* id;

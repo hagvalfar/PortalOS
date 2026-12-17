@@ -564,7 +564,7 @@ boot_mark "starting portal-xmb"
 EXTRA_ARGS=""
 # TG3040 optional Boot-UI switch: if boot_ui=jukahub is set in portal.conf and
 # JukaHub is installed via the App Store, launch JukaHub directly on boot.
-# Pressing Select+Start in JukaHub exits cleanly into PortalOS XMB.
+# Pressing Select+Start in JukaHub exits cleanly into PortalRetro (the Brick has no XMB).
 if [ -z "${PORTAL_OTA_RESTART:-}" ] && [ -f "${PORTAL_DIR}/portal.conf" ]; then
   BOOT_UI="$(sed -n 's/^boot_ui=//p' "${PORTAL_DIR}/portal.conf" | tr -d '\r' | tail -n 1)"
   SETUP_DONE="$(sed -n 's/^setup_completed=//p' "${PORTAL_DIR}/portal.conf" | tr -d '\r' | tail -n 1)"

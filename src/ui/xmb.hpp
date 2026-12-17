@@ -240,7 +240,7 @@ class XmbApp {
     std::string short_name;
     std::vector<int> games;  // into games_, sorted by title
   };
-  // The Brick has no XMB: always the Retro Home there. Elsewhere only for
+  // The Brick has no XMB: always PortalRetro there. Elsewhere only for
   // the PC preview (boot_ui=brick).
 #ifdef PORTAL_TARGET_TG3040
   bool brick_mode() const { return true; }

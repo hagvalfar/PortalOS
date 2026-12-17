@@ -62,9 +62,9 @@ rm -rf "${TMP_BASE}"
 
 rm -rf "${SD_STAGE}/Apps/user_guide" "${SD_STAGE}/Apps/BootRetroArch" "${SD_STAGE}/Emus/PPSSPP"
 
-# 2. Pre-install PortMaster (/Apps/PortMaster) AND register PortMaster, RetroArch and JukaHub
+# 2. Pre-install PortMaster (/Apps/PortMaster) AND register PortMaster and RetroArch
 #    (the Brick's default boot UI) in /PortalOS/apps/
-echo "[PortalOS TG3040] Pre-installing PortMaster, RetroArch & JukaHub apps..."
+echo "[PortalOS TG3040] Pre-installing PortMaster & RetroArch apps..."
 unzip -o -q "${PORTMASTER_ZIP}" -d "${SD_STAGE}"
 mkdir -p "${SD_STAGE}/Data/ports" "${SD_STAGE}/Data/home" "${SD_STAGE}/Roms/PORTS" \
          "${SD_STAGE}/System/etc" "${SD_STAGE}/System/resources" "${SD_STAGE}/PortalOS/apps"
@@ -76,7 +76,9 @@ python3 - "${ROOT_DIR}/assets/app_store/catalog.json" "${PRE_CACHE}" "${SD_STAGE
 import hashlib, json, pathlib, shutil, subprocess, sys, zipfile
 cat_path, cache_dir, apps_dir = map(pathlib.Path, sys.argv[1:4])
 catalog = json.loads(cat_path.read_text())
-for app_id in ("portmaster", "retroarch", "jukahub"):
+# JukaHub is no longer pre-installed: PortalRetro is the Brick's home screen;
+# JukaHub stays in the App Store.
+for app_id in ("portmaster", "retroarch"):
     entry = next((a for a in catalog["apps"] if a["id"] == app_id), None)
     if not entry:
         continue
@@ -156,6 +158,8 @@ if [[ -x "${ROOT_DIR}/target/tg3040/fatresize" ]]; then
 fi
 
 cp -r "${ROOT_DIR}/assets" "${SD_STAGE}/PortalOS/"
+# The Brick has no XMB: no XMB themes or theme store catalog.
+rm -rf "${SD_STAGE}/PortalOS/assets/themes" "${SD_STAGE}/PortalOS/assets/theme_store"
 cp "${ROOT_DIR}/target/tg3040/"*.sh "${SD_STAGE}/PortalOS/"
 date +%s > "${SD_STAGE}/PortalOS/build_epoch.txt"
 printf 'tg3040\n' > "${SD_STAGE}/PortalOS/ota_device.txt"
@@ -168,7 +172,7 @@ cp "${ROOT_DIR}/target/tg3040/trimui/app/runtrimui.sh" "${SD_STAGE}/trimui/app/r
 chmod +x "${SD_STAGE}/trimui/app/MainUI" "${SD_STAGE}/trimui/app/runtrimui.sh"
 cp -r "${ROOT_DIR}/target/tg3040/Apps/." "${SD_STAGE}/Apps/"
 chmod +x "${SD_STAGE}/Apps/"*"/launch.sh" 2>/dev/null || true
-# No XMB themes: the Brick's Retro Home has its own (src/ui/brick_theme.cpp).
+# No XMB themes: the Brick's PortalRetro has its own (src/ui/brick_theme.cpp).
 
 chmod -R a+rwX "${SD_STAGE}"
 if [[ -n "${SUDO_UID:-}" && -n "${SUDO_GID:-}" ]]; then
