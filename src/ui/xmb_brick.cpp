@@ -447,6 +447,19 @@ std::vector<XmbApp::BrickItem> XmbApp::brick_items(BrickTab tab) {
                          e.icon[0] ? cfg_.assets_root + "/icons/" + e.icon : "", {}, 0});
       }
       break;
+    case BrickTab::Music:
+      // The search row, then the songs (filtered and sorted like the XMB's).
+      items.push_back({BrickItem::Kind::Search, -1, tr(lang, "music.search"), "", "", {}, 0});
+      for (int mi : visible_music_indices_) {
+        if (mi < 0 || mi >= static_cast<int>(music_.size())) continue;
+        items.push_back({BrickItem::Kind::Track, mi, music_[mi].display_name, "", music_[mi].cover_path, {}, 0});
+      }
+      break;
+    case BrickTab::Photos:
+      for (int i = 0; i < static_cast<int>(photos_.size()); ++i) {
+        items.push_back({BrickItem::Kind::Photo, i, photos_[i].display_name, "", photos_[i].path, {}, 0});
+      }
+      break;
     case BrickTab::Count:
       break;
   }
@@ -542,6 +555,8 @@ XmbUpdateResult XmbApp::update_brick_home(const InputState& input) {
     switch_tab(1);
     return res;
   }
+
+  if (brick_tab_ == BrickTab::Music || brick_tab_ == BrickTab::Photos) return update_brick_media_tab(input);
 
   const bool game_list = brick_tab_ == BrickTab::Games && brick_system_ >= 0;
   const bool system_grid = brick_tab_ == BrickTab::Games && brick_system_ < 0;
@@ -644,6 +659,10 @@ XmbUpdateResult XmbApp::update_brick_home(const InputState& input) {
       save_brick_state();
       open_settings_entry(kSystemEntries[item.index].id, res);
       break;
+    case BrickItem::Kind::Search:
+    case BrickItem::Kind::Track:
+    case BrickItem::Kind::Photo:
+      break;  // update_brick_media_tab
   }
   return res;
 }
@@ -653,26 +672,29 @@ void XmbApp::render_brick_home(Renderer& r) {
   const BrickTheme& th = brick_theme(cfg_.brick_theme);
   const Language lang = cfg_.language;
   const int tab = static_cast<int>(brick_tab_);
-  const Color4 accent = th.accent[tab];
+  const Color4 accent = th.accent[tab % 4];
 
   draw_brick_background(r, th, g_w, kH);
   draw_header(r, th, cfg_.clock_12h, cfg_.show_battery_percent);
 
   // Tabs: each in its stripe colour; the active one gets a pill.
-  const char* tab_keys[4] = {"brick.tab_recent", "brick.tab_games", "brick.tab_apps", "brick.tab_system"};
+  const char* tab_keys[6] = {"brick.tab_recent", "brick.tab_games", "brick.tab_music",
+                             "brick.tab_photos", "brick.tab_apps", "brick.tab_system"};
+  // Six tabs share the row: narrower padding on the 4:3 screen.
+  const float pad = g_w < 1200.0f ? 24.0f : 36.0f;
   float tx = kMargin;
-  for (int i = 0; i < 4; ++i) {
+  for (int i = 0; i < 6; ++i) {
     const std::string label = upper(tr(lang, tab_keys[i]));
-    const float w = static_cast<float>(r.measure_text_width(label, 22)) + 36.0f;
+    const float w = static_cast<float>(r.measure_text_width(label, 22)) + pad;
     if (i == tab) {
       if (th.pixel) r.draw_rect(tx + 4.0f, kTabsY + 4.0f, w, 44.0f, {0.0f, 0.0f, 0.0f, 0.45f});
-      r.draw_rounded_rect(tx, kTabsY, w, 44.0f, th.pixel ? 0.0f : 22.0f, th.accent[i]);
+      r.draw_rounded_rect(tx, kTabsY, w, 44.0f, th.pixel ? 0.0f : 22.0f, th.accent[i % 4]);
       r.draw_text(label, tx + w * 0.5f, kTabsY + 10.0f, 22, th.on_accent, true);
     } else {
-      r.draw_rect(tx + 18.0f, kTabsY + 40.0f, w - 36.0f, 3.0f, with_alpha(th.accent[i], 0.6f));
+      r.draw_rect(tx + pad * 0.5f, kTabsY + 40.0f, w - pad, 3.0f, with_alpha(th.accent[i % 4], 0.6f));
       r.draw_text(label, tx + w * 0.5f, kTabsY + 10.0f, 22, th.dim, true);
     }
-    tx += w + 14.0f;
+    tx += w + (g_w < 1200.0f ? 8.0f : 14.0f);
   }
   r.draw_text("L1", g_w - kMargin - 64.0f, kTabsY + 12.0f, 18, th.dim, false, true);
   r.draw_text("R1", g_w - kMargin, kTabsY + 12.0f, 18, th.dim, false, true);
@@ -829,6 +851,12 @@ void XmbApp::render_brick_home(Renderer& r) {
       r.draw_text(fit(r, items[i].sub, 15, cw - 96.0f), x + 76.0f, y + 42.0f, 15, with_alpha(th.dim, alpha));
       if (sel) draw_focus(r, th, x, y, cw, ch, accent);
     }
+  } else if (brick_tab_ == BrickTab::Music) {
+    render_brick_music_tab(r, slide);
+    hints = {{"A", tr(lang, "help.play")}, {"X", tr(lang, "help.delete")}, {"Y", tr(lang, "help.sort")}};
+  } else if (brick_tab_ == BrickTab::Photos) {
+    render_brick_photo_tab(r, slide);
+    hints = {{"A", tr(lang, "help.view")}};
   } else if (brick_tab_ == BrickTab::Apps && brick_apps_list()) {
     // Apps as a list (like My Apps): icon, name, description, state.
     std::vector<brick::Row> rows;
@@ -841,7 +869,7 @@ void XmbApp::render_brick_home(Renderer& r) {
       row.tone = static_cast<brick::Tone>(it.tone);
       rows.push_back(std::move(row));
     }
-    brick::list(r, th, rows, brick_cursor_[tab], kContentY + slide, 84.0f, tab);
+    brick::list(r, th, rows, brick_cursor_[tab], kContentY + slide, 84.0f, tab % 4);
   } else {
     // Recent and Apps: a cover carousel with the details below.
     const int n = static_cast<int>(items.size());
@@ -897,7 +925,7 @@ void XmbApp::render_brick_home(Renderer& r) {
       for (int i = 0; i < static_cast<int>(app_menu_items_.size()); ++i) {
         menu.push_back(i == app_menu_confirm_ ? std::string(tr(lang, "apps.menu_confirm")) : app_menu_items_[i].label);
       }
-      brick::dialog(r, th, app_menu_title_, menu, app_menu_cursor_, tab);
+      brick::dialog(r, th, app_menu_title_, menu, app_menu_cursor_, tab % 4);
       hints = {{"A", tr(lang, "help.confirm")}, {"B", tr(lang, "help.back")}};
     }
   }

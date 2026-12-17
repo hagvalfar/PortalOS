@@ -120,7 +120,9 @@ class XmbApp {
   // PortalRetro has no idle animations: main.cpp may then draw fewer frames
   // (less GPU load and heat on the Brick). Not during coldboot or the
   // resize/OTA progress screen.
-  bool can_idle() const { return brick_mode() && screen_ != AppScreen::Coldboot && !resize_ui_mode_; }
+  bool can_idle() const {
+    return brick_mode() && screen_ != AppScreen::Coldboot && screen_ != AppScreen::MusicPlayer && !resize_ui_mode_;
+  }
 
  private:
   XmbUpdateResult update_frame(float dt, const InputState& input);
@@ -235,6 +237,9 @@ class XmbApp {
   void render_brick_my_apps(Renderer& r);
   bool render_brick_subpage(Renderer& r);
   void render_brick_osk(Renderer& r, float y);
+  // The keyboard with another label and text (music search).
+  void render_brick_osk(Renderer& r, float y, const std::string& label, const std::string& text,
+                        const std::string& hint);
   void render_brick_setup(Renderer& r);
   void render_brick_input_test(Renderer& r);
   void render_brick_overlays(Renderer& r);
@@ -245,11 +250,12 @@ class XmbApp {
   // System, drawn in the panel's native 1024x768. Used instead of the XMB
   // when boot_ui is "brick"; every screen that would go back to the XMB goes
   // to home_screen() instead.
-  enum class BrickTab : int { Recent = 0, Games = 1, Apps = 2, System = 3, Count = 4 };
+  enum class BrickTab : int { Recent = 0, Games = 1, Music = 2, Photos = 3, Apps = 4, System = 5, Count = 6 };
   struct BrickItem {
     // App: index into my_app_rows() (apps, services, input tester, key mapper).
-    enum class Kind { Game, App, Store, Setting, Themes } kind = Kind::Game;
-    int index = -1;  // games_ / my_app_rows() / kSettingsEntries
+    // Search: the music search row; Track: index into music_; Photo: into photos_.
+    enum class Kind { Game, App, Store, Setting, Themes, Search, Track, Photo } kind = Kind::Game;
+    int index = -1;  // games_ / my_app_rows() / kSettingsEntries / music_ / photos_
     std::string title;
     std::string sub;
     std::string icon;
@@ -287,6 +293,18 @@ class XmbApp {
   void rebuild_brick_systems();
   std::vector<BrickItem> brick_items(BrickTab tab);
   bool brick_apps_list() const { return cfg_.brick_apps_view != "carousel"; }
+  // Music and Pictures tabs, the music player and the photo viewer of
+  // PortalRetro (src/ui/xmb_brick_media.cpp). Input of the player and the
+  // viewer is the XMB's (update_frame); only their look differs.
+  XmbUpdateResult update_brick_media_tab(const InputState& input);
+  void render_brick_music_tab(Renderer& r, float slide);
+  void render_brick_photo_tab(Renderer& r, float slide);
+  void render_brick_music_player(Renderer& r);
+  void render_brick_photo_viewer(Renderer& r);
+  void render_brick_music_search(Renderer& r);
+  void render_brick_music_delete(Renderer& r);
+  void open_music_player_at(int music_index);
+  int brick_photo_cols() const;
   // The menu of an app (X in the Apps tab / My Apps): input of the open menu.
   void update_app_menu(const InputState& input);
   void save_brick_state() const;

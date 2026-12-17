@@ -72,6 +72,10 @@ class Renderer {
     if (w > 0) vp_w_ = w;
     if (h > 0) vp_h_ = h;
   }
+  // Limits drawing to a rectangle in logical coordinates until
+  // clear_clip_rect().
+  void set_clip_rect(float x, float y, float w, float h);
+  void clear_clip_rect();
   void begin_frame(int vp_w = 0, int vp_h = 0);
   void end_frame(SDL_Window* window);
 
@@ -109,6 +113,12 @@ class Renderer {
   void draw_category_icon(CategoryIcon icon, float cx, float cy, float size, Color4 color);
 
   GLuint load_image_texture(const std::string& path, int* out_w = nullptr, int* out_h = nullptr);
+  // A photo scaled down to at most max_dim pixels on its longer side (own
+  // cache entry); out_w/out_h give the scaled size. Large photos would not
+  // fit the GPU's memory at full size.
+  GLuint load_image_thumb(const std::string& path, int max_dim, int* out_w = nullptr, int* out_h = nullptr);
+  // Whether load_image_thumb() returns at once (already loaded).
+  bool image_thumb_cached(const std::string& path, int max_dim) const;
 
  private:
   GLuint quad_program_ = 0;
@@ -162,7 +172,14 @@ class Renderer {
   static void evict_lru(Map& cache, std::size_t limit, std::uint64_t frame);
 
   TTF_Font* font_for_size(int size_px) const;
-  GLuint load_texture_uncached(const std::string& path, int* out_w = nullptr, int* out_h = nullptr);
+  // max_dim: scale down to at most this many pixels on the longer side
+  // (box filter); every image is limited to kMaxTextureDim.
+  GLuint load_texture_uncached(const std::string& path, int* out_w = nullptr, int* out_h = nullptr,
+                               int max_dim = 0);
+ public:
+  static constexpr int kMaxTextureDim = 2048;
+
+ private:
   GLuint compile_shader(GLenum type, const char* src);
   GLuint link_program(const char* vs_src, const char* fs_src);
   void draw_quad_internal(GLuint prog, float x, float y, float w, float h, Color4 color, GLuint tex);

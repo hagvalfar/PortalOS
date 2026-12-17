@@ -388,6 +388,38 @@ void XmbApp::open_preview_screen(const std::string& name) {
       }
     }
     if (name == "brick-system") brick_tab_ = BrickTab::System;
+    // brick-music, brick-music-search, brick-music-delete, brick-photos,
+    // brick-player (PORTAL_PREVIEW_VIS=N picks the visualizer), brick-photo.
+    // They need the media scan, which runs in the background: wait for it.
+    if (name.rfind("brick-music", 0) == 0 || name.rfind("brick-player", 0) == 0 || name.rfind("brick-photo", 0) == 0) {
+      for (int i = 0; i < 500 && library_loading_; ++i) {
+        SDL_Delay(10);
+        poll_library_scan();
+      }
+    }
+    if (name.rfind("brick-music", 0) == 0) brick_tab_ = BrickTab::Music;
+    if (name == "brick-music-search") {
+      music_search_open_ = true;
+      music_search_query_ = "pix";
+      osk_row_ = 1;
+    }
+    if (name == "brick-music-delete" && !music_.empty()) {
+      music_delete_target_idx_ = 0;
+      music_delete_cursor_ = 1;
+      music_delete_confirm_open_ = true;
+    }
+    if (name.rfind("brick-player", 0) == 0 && !music_.empty()) {
+      music_cursor_ = visible_music_indices_.empty() ? 0 : visible_music_indices_[0];
+      music_playing_ = true;
+      screen_ = AppScreen::MusicPlayer;
+      if (const char* v = std::getenv("PORTAL_PREVIEW_VIS")) music_vis_mode_ = std::atoi(v);
+      if (name == "brick-player-hold") music_dap_hold_ = true;
+    }
+    if (name == "brick-photos") brick_tab_ = BrickTab::Photos;
+    if (name == "brick-photo" && !photos_.empty()) {
+      photo_cursor_ = 0;
+      screen_ = AppScreen::PhotoViewer;
+    }
     brick_preview_list_ = name == "brick-list";
     if (name == "brick-themes") {
       brick_tab_ = BrickTab::System;

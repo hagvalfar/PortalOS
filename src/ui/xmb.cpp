@@ -2176,7 +2176,8 @@ XmbUpdateResult XmbApp::update_frame(float dt, const InputState& input) {
   }
 
   if (music_delete_confirm_open_) {
-    if (input.is_pressed(Action::Left) || input.is_pressed(Action::Right)) {
+    if (input.is_pressed(Action::Left) || input.is_pressed(Action::Right) || input.is_pressed(Action::Up) ||
+        input.is_pressed(Action::Down)) {
       play_sfx(sfx_scroll_);
       music_delete_cursor_ = 1 - music_delete_cursor_;
     }
@@ -2383,20 +2384,34 @@ XmbUpdateResult XmbApp::update_frame(float dt, const InputState& input) {
       screen_ = home_screen();
       return res;
     }
-    if (input.is_pressed(Action::Left) && !photos_.empty()) {
+    if (photo_zoom_ > 1.0f) {
+      // Zoomed in: the D-pad moves the picture.
+      const float step = 14.0f * photo_zoom_;
+      if (input.is_held(Action::Left)) photo_pan_x_ += step;
+      if (input.is_held(Action::Right)) photo_pan_x_ -= step;
+      if (input.is_held(Action::Up)) photo_pan_y_ += step;
+      if (input.is_held(Action::Down)) photo_pan_y_ -= step;
+      const float lim_x = 640.0f * (photo_zoom_ - 1.0f), lim_y = 400.0f * (photo_zoom_ - 1.0f);
+      photo_pan_x_ = std::clamp(photo_pan_x_, -lim_x, lim_x);
+      photo_pan_y_ = std::clamp(photo_pan_y_, -lim_y, lim_y);
+    } else if (input.is_pressed(Action::Left) && !photos_.empty()) {
       photo_cursor_ = (photo_cursor_ - 1 + static_cast<int>(photos_.size())) %
                       static_cast<int>(photos_.size());
       photo_zoom_ = 1.0f;
       photo_pan_x_ = photo_pan_y_ = 0.0f;
     }
-    if (input.is_pressed(Action::Right) && !photos_.empty()) {
+    if (photo_zoom_ <= 1.0f && input.is_pressed(Action::Right) && !photos_.empty()) {
       photo_cursor_ = (photo_cursor_ + 1) % static_cast<int>(photos_.size());
       photo_zoom_ = 1.0f;
       photo_pan_x_ = photo_pan_y_ = 0.0f;
     }
     if (input.is_pressed(Action::R1)) photo_zoom_ = std::min(4.0f, photo_zoom_ + 0.5f);
-    if (input.is_pressed(Action::L1)) photo_zoom_ = std::max(1.0f, photo_zoom_ - 0.5f);
-    if (input.is_pressed(Action::Options) && !photos_.empty()) {
+    if (input.is_pressed(Action::L1)) {
+      photo_zoom_ = std::max(1.0f, photo_zoom_ - 0.5f);
+      if (photo_zoom_ <= 1.0f) photo_pan_x_ = photo_pan_y_ = 0.0f;
+    }
+    // PortalRetro has no wallpaper.
+    if (!brick_mode() && input.is_pressed(Action::Options) && !photos_.empty()) {
       if (photo_cursor_ < static_cast<int>(photos_.size())) cfg_.custom_wallpaper = photos_[photo_cursor_].path;
       config_dirty_ = true;
       save_config(config_path_, cfg_);
@@ -3573,6 +3588,10 @@ void XmbApp::render_game_options(Renderer& r) {
 }
 
 void XmbApp::render_music_search_overlay(Renderer& r) {
+  if (brick_mode()) {
+    if (music_search_open_) render_brick_music_search(r);
+    return;
+  }
   if (!music_search_open_) return;
   r.draw_rect(0.0f, 0.0f, Renderer::kWidth, Renderer::kHeight, {0.0f, 0.0f, 0.0f, 0.68f});
   r.draw_rounded_rect(140.0f, 84.0f, 1000.0f, 540.0f, style::kRadius, style::kSurface);
@@ -3595,6 +3614,10 @@ void XmbApp::render_music_search_overlay(Renderer& r) {
 
 void XmbApp::render_music_delete_confirm(Renderer& r) {
   if (!music_delete_confirm_open_) return;
+  if (brick_mode()) {
+    render_brick_music_delete(r);
+    return;
+  }
   std::string title;
   if (music_delete_target_idx_ >= 0 &&
       music_delete_target_idx_ < static_cast<int>(music_.size())) {
@@ -3792,14 +3815,19 @@ void XmbApp::update_idle_sleep(float dt, const InputState& input) {
 // On-screen keyboard for Wi-Fi passwords in PortalRetro look (layout and
 // input of handle_wifi_osk_input).
 void XmbApp::render_brick_osk(Renderer& r, float y) {
+  const std::string shown = osk_show_pass_ ? wifi_password_ : std::string(wifi_password_.size(), '*');
+  render_brick_osk(r, y, tr(cfg_.language, "wifi.password") + wifi_target_ssid_, shown, tr(cfg_.language, "wifi.osk_hint"));
+}
+
+void XmbApp::render_brick_osk(Renderer& r, float y, const std::string& label, const std::string& text,
+                              const std::string& hint) {
   const BrickTheme& th = brick_theme(cfg_.brick_theme);
   static const char* kLower[4] = {"1234567890-", "qwertyuiop_", "asdfghjkl.@", "zxcvbnm"};
   static const char* kUpper[4] = {"!@#$%^&*()_", "QWERTYUIOP+", "ASDFGHJKL:,", "ZXCVBNM"};
   const float x0 = brick::kMargin, w = brick::width() - 2.0f * brick::kMargin;
-  r.draw_text(brick::fit(r, tr(cfg_.language, "wifi.password") + wifi_target_ssid_, 19, w), x0, y, 19, th.sub);
+  r.draw_text(brick::fit(r, label, 19, w), x0, y, 19, th.sub);
   brick::card(r, th, x0, y + 32.0f, w, 50.0f, true);
-  const std::string shown = osk_show_pass_ ? wifi_password_ : std::string(wifi_password_.size(), '*');
-  r.draw_text(brick::fit(r, shown + "_", 22, w - 40.0f), x0 + 20.0f, y + 44.0f, 22, th.text);
+  r.draw_text(brick::fit(r, text + "_", 22, w - 40.0f), x0 + 20.0f, y + 44.0f, 22, th.text);
   const float gap = 8.0f;
   const float key_w = (w - gap * 10.0f) / 11.0f, key_h = 58.0f;
   const float gy = y + 104.0f;
@@ -3819,8 +3847,7 @@ void XmbApp::render_brick_osk(Renderer& r, float y) {
       if (sel) brick::focus(r, th, kx, ky, key_w, key_h, th.accent[3]);
     }
   }
-  r.draw_text(brick::fit(r, tr(cfg_.language, "wifi.osk_hint"), 16, w), x0, gy + 4 * (key_h + gap) + 8.0f, 16,
-              th.dim);
+  r.draw_text(brick::fit(r, hint, 16, w), x0, gy + 4 * (key_h + gap) + 8.0f, 16, th.dim);
 }
 
 // First-time setup in PortalRetro look (brick mode); the steps and their
@@ -4327,6 +4354,15 @@ void XmbApp::render_active_screen(Renderer& r) {
   if (brick_mode() && render_brick_subpage(r)) return;
   if (brick_mode() && screen_ == AppScreen::SetupWizard) {
     render_brick_setup(r);
+    return;
+  }
+  if (brick_mode() && screen_ == AppScreen::MusicPlayer && music_cursor_ >= 0 &&
+      music_cursor_ < static_cast<int>(music_.size())) {
+    render_brick_music_player(r);
+    return;
+  }
+  if (brick_mode() && screen_ == AppScreen::PhotoViewer && !photos_.empty()) {
+    render_brick_photo_viewer(r);
     return;
   }
   if (brick_mode() && screen_ == AppScreen::InputTestView) {

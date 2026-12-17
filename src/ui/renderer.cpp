@@ -492,6 +492,18 @@ void Renderer::begin_frame(int vp_w, int vp_h) {
   glClear(GL_COLOR_BUFFER_BIT);
 }
 
+void Renderer::set_clip_rect(float x, float y, float w, float h) {
+  GLint vp[4] = {0, 0, vp_w_, vp_h_};
+  glGetIntegerv(GL_VIEWPORT, vp);
+  const float sx = static_cast<float>(vp[2]) / logical_w_;
+  const float sy = static_cast<float>(vp[3]) / logical_h_;
+  glEnable(GL_SCISSOR_TEST);
+  glScissor(vp[0] + static_cast<GLint>(x * sx), vp[1] + static_cast<GLint>(vp[3] - (y + h) * sy),
+            static_cast<GLsizei>(w * sx), static_cast<GLsizei>(h * sy));
+}
+
+void Renderer::clear_clip_rect() { glDisable(GL_SCISSOR_TEST); }
+
 void Renderer::end_frame(SDL_Window* window) {
   SDL_GL_SwapWindow(window);
 }
@@ -781,7 +793,64 @@ void Renderer::draw_category_icon(CategoryIcon icon, float cx, float cy, float s
                             size * 0.18f, 2.5f, color);
 }
 
-GLuint Renderer::load_texture_uncached(const std::string& path, int* out_w, int* out_h) {
+namespace {
+// Averages f x f blocks: rgba (RGBA32) scaled down by the integer factor f.
+SDL_Surface* box_downscale(SDL_Surface* src, int f) {
+  const int w = std::max(1, src->w / f), h = std::max(1, src->h / f);
+  SDL_Surface* dst = SDL_CreateRGBSurfaceWithFormat(0, w, h, 32, SDL_PIXELFORMAT_RGBA32);
+  if (!dst) return nullptr;
+  const auto* sp = static_cast<const unsigned char*>(src->pixels);
+  auto* dp = static_cast<unsigned char*>(dst->pixels);
+  const unsigned n = static_cast<unsigned>(f * f);
+  for (int y = 0; y < h; ++y) {
+    unsigned char* drow = dp + static_cast<std::size_t>(y) * dst->pitch;
+    for (int x = 0; x < w; ++x) {
+      unsigned sum[4] = {0, 0, 0, 0};
+      for (int yy = 0; yy < f; ++yy) {
+        const unsigned char* p = sp + static_cast<std::size_t>(y * f + yy) * src->pitch + static_cast<std::size_t>(x * f) * 4;
+        for (int xx = 0; xx < f; ++xx, p += 4) {
+          sum[0] += p[0];
+          sum[1] += p[1];
+          sum[2] += p[2];
+          sum[3] += p[3];
+        }
+      }
+      for (int c = 0; c < 4; ++c) drow[x * 4 + c] = static_cast<unsigned char>(sum[c] / n);
+    }
+  }
+  return dst;
+}
+}  // namespace
+
+GLuint Renderer::load_image_thumb(const std::string& path, int max_dim, int* out_w, int* out_h) {
+  if (path.empty()) return 0;
+  const std::string key = path + "#" + std::to_string(max_dim);
+  auto it = image_cache_.find(key);
+  if (it != image_cache_.end()) {
+    it->second.last_used = frame_;
+    if (out_w) *out_w = it->second.w;
+    if (out_h) *out_h = it->second.h;
+    return it->second.tex;
+  }
+  auto miss = missing_images_.find(key);
+  if (miss != missing_images_.end() && frame_ - miss->second < kMissingRetryFrames) return 0;
+  int w = 0, h = 0;
+  const GLuint tex = load_texture_uncached(path, &w, &h, max_dim);
+  if (!tex) {
+    missing_images_[key] = frame_;
+    return 0;
+  }
+  if (out_w) *out_w = w;
+  if (out_h) *out_h = h;
+  image_cache_[key] = CachedImage{tex, w, h, frame_};
+  return tex;
+}
+
+bool Renderer::image_thumb_cached(const std::string& path, int max_dim) const {
+  return image_cache_.count(path + "#" + std::to_string(max_dim)) > 0;
+}
+
+GLuint Renderer::load_texture_uncached(const std::string& path, int* out_w, int* out_h, int max_dim) {
   if (path.empty() || !path_exists(path)) return 0;
 
   SDL_Surface* surf = nullptr;
@@ -795,6 +864,17 @@ GLuint Renderer::load_texture_uncached(const std::string& path, int* out_w, int*
   SDL_Surface* rgba = SDL_ConvertSurfaceFormat(surf, SDL_PIXELFORMAT_RGBA32, 0);
   SDL_FreeSurface(surf);
   if (!rgba) return 0;
+  {
+    const int limit = max_dim > 0 ? std::min(max_dim, kMaxTextureDim) : kMaxTextureDim;
+    const int longer = std::max(rgba->w, rgba->h);
+    if (longer > limit) {
+      const int f = (longer + limit - 1) / limit;
+      if (SDL_Surface* small = box_downscale(rgba, f)) {
+        SDL_FreeSurface(rgba);
+        rgba = small;
+      }
+    }
+  }
 
   const int img_w = rgba->w;
   const int img_h = rgba->h;
