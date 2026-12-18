@@ -131,7 +131,7 @@ Starting a game shows PortalRetro's own loading screen in the colours of your th
 
 ## 8. Settings that only PortalRetro has (Brick)
 
-- **Performance & RetroArch** (replaces *Performance & PPSSPP*): *CPU for games* (Power saving, Auto by system, Performance, Maximum), *Show FPS*, *Picture size* (original aspect, pixel-perfect, fill the screen), *Picture filter* (sharp / smooth), *Rewind*, *Resume where you left off* (auto save state). These apply to every RetroArch game; `retroarch.cfg` stays untouched.
+- **Performance & RetroArch** (replaces *Performance & PPSSPP*): *CPU for games* (Power saving, Auto by system, Performance, Maximum), *Show FPS*, *Picture size* (original aspect, pixel-perfect, fill the screen), *Picture filter* (sharp / smooth), *Rewind*, *Resume where you left off* (auto save state), *Frames for old consoles*, *SELECT hotkeys*. These apply to every RetroArch game; `retroarch.cfg` stays untouched.
 - **Lights:** the Brick's F1/F2 key light, top and back LEDs: mode, colour and brightness. Standby turns them all off.
 - **Status bar:** Wi-Fi signal bars (crossed out when offline), Bluetooth (accent colour while a device is connected), battery, clock.
 
@@ -141,4 +141,28 @@ PortalRetro draws about 12 instead of 60 frames per second after two seconds wit
 
 ## 9. In games
 
-RetroArch games use **RetroArch's own hotkeys and menu**; PortalOS does not change `retroarch.cfg`. Power, volume and brightness keys work in games too. Ports, RPG Maker games and OldBits end with **MENU**. See **[Controls & Shortcuts](Controls-and-Usage#in-games-and-apps)**.
+| Keys | Action in RetroArch games (Brick) |
+|---|---|
+| **MENU** | Open / close the RetroArch menu (save states, options, *Close Content* to return) |
+| **SELECT + START** | Quit the game and return to PortalRetro |
+| **SELECT + R1** / **SELECT + L1** | Save state / load state |
+| **SELECT + Right** / **SELECT + Left** | Next / previous save slot |
+| **SELECT + R2** | Fast forward on / off |
+| **SELECT + L2** (hold) | Rewind (switch *Rewind* on first) |
+
+The SELECT combos can be switched off under *Performance & RetroArch → SELECT hotkeys*.
+
+PortalOS adds these settings for each start only (`--appendconfig`); `retroarch.cfg` itself stays untouched. Power, volume and brightness keys work in games too.
+
+### Frames for the old consoles
+
+With *Performance & RetroArch → Frames for old consoles* (on by default), Game Boy, Game Boy Color, Game Gear, Game Boy Advance, NES, SNES, Mega Drive, Master System and PC Engine games are shown pixel-exact in a PortalOS frame in the console's colours. The frame then replaces *Picture size* for these systems. The frames are PortalOS's own designs (`assets/retro_frames/`, drawn by `scripts/gen-retro-frames.sh`).
+
+| System | Game area on the 1024×768 screen |
+|---|---|
+| GB, GBC, GG | 800×720 (5×) |
+| GBA | 960×640 (4×) |
+| NES, PC Engine | 768×720 (3×) |
+| SNES | 768×672 (3×) |
+| Mega Drive | 960×672 (3×) |
+| Master System | 768×576 (3×) | Ports, RPG Maker games and OldBits end with **MENU**. See **[Controls & Shortcuts](Controls-and-Usage#in-games-and-apps)**.

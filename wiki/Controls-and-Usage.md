@@ -62,7 +62,11 @@ The same keys work in both home screens, the **XMB** and **[PortalRetro](PortalR
 | **Ports (PortMaster)** | **SELECT + START** | Quits most ports; other buttons depend on the port |
 | **RPG Maker XP/VX/Ace ([mkxp-z](MKXP-Z))** | **START** / **SELECT** | Game menu / F5 |
 | **RPG Maker (mkxp-z, EasyRPG)** | **MENU** | End the game and return to PortalOS |
-| **RetroArch (PortalRetro games)** | — | RetroArch's own hotkeys and menu; PortalOS does not change `retroarch.cfg` |
+| **RetroArch (PortalRetro games)** | **MENU** | RetroArch menu |
+| **RetroArch** | **SELECT + START** | Quit the game |
+| **RetroArch** | **SELECT + R1 / L1** | Save / load state |
+| **RetroArch** | **SELECT + Right / Left** | Save slot + / − |
+| **RetroArch** | **SELECT + R2** / **SELECT + L2** | Fast forward / rewind |
 | **Pocket Controller** | **SELECT + START** | Quit |
 | **PICO-8** | **START** → *shutdown pico-8* | Quit |
 

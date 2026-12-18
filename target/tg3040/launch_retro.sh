@@ -91,18 +91,67 @@ APPEND_CFG="/tmp/portal_retro_append.cfg"
   echo "rewind_enable = \"$(on_off ra_rewind)\""
   echo "savestate_auto_save = \"$(on_off ra_autosave)\""
   echo "savestate_auto_load = \"$(on_off ra_autosave)\""
-  case "$(read_conf ra_scaling core)" in
-    integer)
-      echo 'video_scale_integer = "true"'
-      echo 'aspect_ratio_index = "22"' ;;   # core provided
-    full)
-      echo 'video_scale_integer = "false"'
-      echo 'aspect_ratio_index = "24"' ;;   # full
-    *)
-      echo 'video_scale_integer = "false"'
-      echo 'aspect_ratio_index = "22"' ;;   # core provided
-  esac
+  # Frame (ra_frames): PortalOS's own overlay for the old consoles, drawn by
+  # scripts/gen-retro-frames.sh. The game goes into the frame's window at a
+  # whole-number scale (custom viewport); the window sizes must match there.
+  FRAME=""
+  if [ "$(read_conf ra_frames true)" = "true" ]; then
+    case "$(basename "$(dirname "${ROM_PATH}")" | tr '[:lower:]' '[:upper:]')" in
+      GB)          FRAME="gb 112 24 800 720" ;;
+      GBC)         FRAME="gbc 112 24 800 720" ;;
+      GG)          FRAME="gg 112 24 800 720" ;;
+      GBA)         FRAME="gba 32 64 960 640" ;;
+      FC|NES)      FRAME="nes 128 24 768 720" ;;
+      SFC|SNES)    FRAME="snes 128 48 768 672" ;;
+      MD|GENESIS)  FRAME="md 32 48 960 672" ;;
+      MS|SMS)      FRAME="ms 128 96 768 576" ;;
+      PCE)         FRAME="pce 128 24 768 720" ;;
+    esac
+    set -- ${FRAME}
+    [ -n "${FRAME}" ] && [ -f "${SD}/PortalOS/assets/retro_frames/$1.cfg" ] || FRAME=""
+  fi
+  if [ -n "${FRAME}" ]; then
+    echo 'input_overlay_enable = "true"'
+    echo "input_overlay = \"${SD}/PortalOS/assets/retro_frames/$1.cfg\""
+    echo 'input_overlay_opacity = "1.000000"'
+    echo 'input_overlay_show_inputs = "0"'
+    echo 'input_overlay_hide_in_menu = "true"'
+    echo 'input_overlay_auto_scale = "false"'
+    echo 'video_scale_integer = "false"'
+    echo 'aspect_ratio_index = "23"'          # custom
+    echo "custom_viewport_x = \"$2\""
+    echo "custom_viewport_y = \"$3\""
+    echo "custom_viewport_width = \"$4\""
+    echo "custom_viewport_height = \"$5\""
+  else
+    case "$(read_conf ra_scaling core)" in
+      integer)
+        echo 'video_scale_integer = "true"'
+        echo 'aspect_ratio_index = "22"' ;;   # core provided
+      full)
+        echo 'video_scale_integer = "false"'
+        echo 'aspect_ratio_index = "24"' ;;   # full
+      *)
+        echo 'video_scale_integer = "false"'
+        echo 'aspect_ratio_index = "22"' ;;   # core provided
+    esac
+  fi
+  # Hotkeys (ra_hotkeys): MENU opens RetroArch's menu (the firmware sends
+  # F1); with SELECT held: START quits, R1/L1 save/load the state,
+  # Right/Left pick the slot, R2 fast forward, L2 rewind. Button numbers of
+  # the SDL game controller the firmware's pad shows up as (Xbox 360).
+  if [ "$(read_conf ra_hotkeys true)" = "true" ]; then
+    echo 'input_enable_hotkey_btn = "4"'      # SELECT
+    echo 'input_exit_emulator_btn = "6"'      # START
+    echo 'input_save_state_btn = "10"'        # R1
+    echo 'input_load_state_btn = "9"'         # L1
+    echo 'input_state_slot_increase_btn = "14"'  # Right
+    echo 'input_state_slot_decrease_btn = "13"'  # Left
+    echo 'input_toggle_fast_forward_axis = "+5"' # R2
+    echo 'input_rewind_axis = "+4"'           # L2
+  fi
 } >"${APPEND_CFG}"
+echo "[launch_retro] frame: ${FRAME:-none}" >>"${LOG}"
 
 export LD_LIBRARY_PATH="/usr/trimui/lib:/usr/lib:${RA_DIR}/lib${LD_LIBRARY_PATH:+:${LD_LIBRARY_PATH}}"
 export HOME="${RA_DIR}"

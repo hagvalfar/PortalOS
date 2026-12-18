@@ -3161,6 +3161,8 @@ std::vector<SettingRow> XmbApp::build_settings_rows(SettingsEntry page) {
                         toggle(cfg_.ra_smooth), {}});
         rows.push_back({t("brick.ra_rewind"), on_off(cfg_.ra_rewind), toggle(cfg_.ra_rewind), {}});
         rows.push_back({t("brick.ra_autosave"), on_off(cfg_.ra_autosave), toggle(cfg_.ra_autosave), {}});
+        rows.push_back({t("brick.ra_frames"), on_off(cfg_.ra_frames), toggle(cfg_.ra_frames), {}});
+        rows.push_back({t("brick.ra_hotkeys"), on_off(cfg_.ra_hotkeys), toggle(cfg_.ra_hotkeys), {}});
       } else {
       rows.push_back({t("cfw.cpu"), to_string(cfg_.cpu_profile), cycle(cfg_.cpu_profile, 4), {}});
 #ifndef PORTAL_TARGET_A133P

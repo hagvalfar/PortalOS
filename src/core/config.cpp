@@ -287,6 +287,8 @@ bool load_config(const std::string& path, PortalConfig& out) {
     else if (key == "ra_smooth") out.ra_smooth = parse_bool(val, out.ra_smooth);
     else if (key == "ra_rewind") out.ra_rewind = parse_bool(val, out.ra_rewind);
     else if (key == "ra_autosave") out.ra_autosave = parse_bool(val, out.ra_autosave);
+    else if (key == "ra_frames") out.ra_frames = parse_bool(val, out.ra_frames);
+    else if (key == "ra_hotkeys") out.ra_hotkeys = parse_bool(val, out.ra_hotkeys);
     else if (key == "boot_ui" && (val == "portalos" || val == "jukahub" || val == "brick")) out.boot_ui = val;
     else if (key == "custom_wallpaper") out.custom_wallpaper = val;
     else if (key == "data_root") out.data_root = val;
@@ -354,6 +356,8 @@ bool save_config(const std::string& path, const PortalConfig& cfg) {
   out << "ra_smooth=" << (cfg.ra_smooth ? "true" : "false") << "\n";
   out << "ra_rewind=" << (cfg.ra_rewind ? "true" : "false") << "\n";
   out << "ra_autosave=" << (cfg.ra_autosave ? "true" : "false") << "\n";
+  out << "ra_frames=" << (cfg.ra_frames ? "true" : "false") << "\n";
+  out << "ra_hotkeys=" << (cfg.ra_hotkeys ? "true" : "false") << "\n";
   out << "custom_wallpaper=" << cfg.custom_wallpaper << "\n";
   out << "data_root=" << cfg.data_root << "\n";
   out << "assets_root=" << cfg.assets_root << "\n";
