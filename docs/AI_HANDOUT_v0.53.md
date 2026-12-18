@@ -8,9 +8,9 @@
 
 ---
 
-## 000. Nachtrag 2026-12-18 nachts — neuester Stand
+## 000. Nachtrag 2026-12-18 nachts — neuester Stand: `v0.53.3`
 
-Alles gehört noch zu **v0.53.2** (nicht veröffentlicht), Images und OTAs in `dist/` sind neu gebaut. Nichts auf Geräte kopiert, nichts gepusht.
+**Achtung, die Angaben weiter unten sind teilweise veraltet:** `v0.53.2` wurde am 2026-12-18 um 16:03 auf GitHub veröffentlicht (Tag auf `d50de9d`, *Latest*). Die folgenden Änderungen kamen danach und wurden auf Wunsch des Nutzers als **`v0.53.3`** veröffentlicht: Push, Tag `v0.53.3` (CI baut die OTAs, das Release wird *Latest*), lokal gebaute SD-Images `PortalOS-v0.53.3-*.img.xz` plus `SHA256SUMS-v0.53.3-images.txt` ins Release hochgeladen, Website (`build-site.sh --publish`) und GitHub-Wiki aktualisiert. Version im Code: `0.53.3`.
 
 - **WLAN TG5050:** Der Auto-Reconnect in `portal-powerd` (`stop_foreign_wpa_supplicant`, `ensure_wifi_up`, Commit `f4d7349`) war hinter `PORTAL_TARGET_A133P` versteckt und lief nur auf TG5040/TG3040. Jetzt unter `PORTAL_TARGET_TRIMUI` (auch `append_log`/`kLogDir`). Die Kopfzeile von PortalRetro wertet `operstate=unknown` plus `carrier=1` als verbunden. **Gerätetest auf dem Smart Pro S offen.**
 - **System-Tab PortalRetro:** neu sortiert (2 Spalten, 12 Kacheln): WLAN · Bluetooth, Themes · Oberfläche & Musik, Steuerung · Beleuchtung, **Spiele & RetroArch** (neu, `SettingsEntry::Games`) · Leistung, Update · Speicher, System (jetzt mit Uhr/Zeitzone/Zeitabgleich) · **Ein/Aus** (neu, `SettingsEntry::Power`, Seite mit Neustart/Ausschalten über `power_pending_`). Das XMB ist unverändert. Ein Bug ist behoben: In der letzten Reihe sprang das Raster eine Reihe hoch. Der Nutzer wollte ausdrücklich das 2-Spalten-Raster behalten (eine Variante mit Bereichs-Überschriften hat er abgelehnt).

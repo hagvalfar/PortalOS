@@ -18,7 +18,7 @@
   <a href="https://ko-fi.com/A3T32CK6UE"><img src="https://ko-fi.com/img/githubbutton_sm.svg" alt="Support me on Ko-fi"></a>
 </p>
 
-> **`v0.53.2` is in testing:** PortalRetro, RPG Maker XP support, OldBits Hub and 15 new bootscreens. Until it is released, use the latest version from the releases page.
+> **New in `v0.53.3`:** 100 background music tracks in four styles (*16Bit Zen*, *Retro Games 16Bit*, *GB/GBC Retro*, *PSX Retro*) plus your own music, a reorganized PortalRetro System tab, and no more speaker pops at boot or after standby.
 
 ---
 
@@ -81,7 +81,7 @@ All three: 1 GB LPDDR4X plus 512 MiB zRAM swap. PortalOS steps aside completely 
 - **Covers for 12 consoles**, fetched in the background from the libretro-thumbnails archive (also for names without a region tag and for German, French, Spanish or Italian titles).
 - **Frames for old consoles** (GB, GBC, GG, GBA, NES, SNES, Mega Drive, PC Engine; Master System on the Smart Pro): pixel-exact in a frame in the console's colours, on the Brick and the Smart Pro / Smart Pro S.
 - **RetroArch hotkeys:** MENU opens the RetroArch menu, SELECT + START quits, SELECT + R1/L1 save/load state, SELECT + R2 fast forward, SELECT + L2 rewind.
-- **Background music:** 20 calm 16-bit style tracks of its own in random order, with on/off, volume and next track.
+- **Background music:** 100 tracks of its own in four styles (*16Bit Zen*, *Retro Games 16Bit*, *GB/GBC Retro*, *PSX Retro*) or all mixed, or [your own music](https://github.com/hagvalfar/PortalOS/wiki/PortalRetro-Background-Music) from the `BGM` folder; on/off, style, volume and next track.
 - **Recent** carousel with play time, per-game favourites and statistics; **Music** and **Pictures** tabs with a retro music player (5 visualizers, EQ, key lock) and a zooming viewer.
 - **15 themes** with live preview; every page, the setup, the quick menu, the RPG Maker Catalog, PortalOS Sync and PortMaster follow the theme.
 - **Brick:** boots in about 12 s (was 24 s), no speaker pop, about 12 FPS in the idle menu, *Games & RetroArch* settings without touching `retroarch.cfg`, F1/F2 and LED lights, PSP with the *PPSSPP (PSP)* app.
@@ -132,11 +132,11 @@ All shortcuts: **[Controls & Shortcuts](https://github.com/hagvalfar/PortalOS/wi
 
 Download the image for your device from [GitHub Releases](https://github.com/hagvalfar/PortalOS/releases):
 
-| Device | SD image (`v0.53.2`) |
+| Device | SD image (`v0.53.3`) |
 |---|---|
-| Trimui Brick (`TG3040`) | `PortalOS-v0.53.2-TG3040-Brick-SD.img.xz` |
-| Trimui Smart Pro (`TG5040`) | `PortalOS-v0.53.2-TG5040-PPSSPP-2.0.img.xz` |
-| Trimui Smart Pro S (`TG5050`) | `PortalOS-v0.53.2-TG5050-SD.img.xz` |
+| Trimui Brick (`TG3040`) | `PortalOS-v0.53.3-TG3040-Brick-SD.img.xz` |
+| Trimui Smart Pro (`TG5040`) | `PortalOS-v0.53.3-TG5040-PPSSPP-2.0.img.xz` |
+| Trimui Smart Pro S (`TG5050`) | `PortalOS-v0.53.3-TG5050-SD.img.xz` |
 
 Already on PortalOS? **Settings → System Update** installs `PortalOS-TG{3040,5040,5050}-OTA.tar.gz` without touching your ROMs, saves or settings.
 
@@ -161,7 +161,8 @@ See [Building from Source](https://github.com/hagvalfar/PortalOS/wiki/Building-f
 
 **`v1.0` goal: a reliable everyday system on all three Trimui handhelds, in both home screens.** Full plan: [Roadmap in the Wiki](https://github.com/hagvalfar/PortalOS/wiki/Roadmap).
 
-- **`v0.53.2` (in testing):** PortalRetro (frames for old consoles, RetroArch hotkeys, background music, multilingual covers), Brick boot speed, covers for 12 consoles, RPG Maker XP compatibility layer (experimental), RTP tab, OldBits Hub, 15 new bootscreens.
+- **`v0.53.3`:** background music in four styles and your own music, reorganized System tab, no speaker pops, Wi-Fi reconnect on the Smart Pro S.
+- **`v0.53.2`:** PortalRetro (frames for old consoles, RetroArch hotkeys, background music, multilingual covers), Brick boot speed, covers for 12 consoles, RPG Maker XP compatibility layer (experimental), RTP tab, OldBits Hub, 15 new bootscreens.
 - **Next:** quick resume and per-game options in PortalRetro, more retro systems, an mkxp-z compatibility list, MIDI music for RPG Maker, DAP playlists and sleep timer.
 - **`v0.7`–`v0.9`:** PSP saved data utility, speaker/headphone switching fix, public beta on all three devices.
 

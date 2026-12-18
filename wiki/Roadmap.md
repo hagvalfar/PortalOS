@@ -19,9 +19,13 @@ Community feedback, bug reports, translations and pull requests are always welco
 
 ---
 
-## In testing: `v0.53.2` — PortalRetro
+## Released: `v0.53.3` — music styles and fixes
 
-All of this is built and committed; it waits for the device tests before the release.
+- ✅ **Background music in four styles** (100 own tracks: *16Bit Zen*, *Retro Games 16Bit*, *GB/GBC Retro*, *PSX Retro*), all mixed, or **your own music** from `BGM` on the SD card ([details](PortalRetro-Background-Music)).
+- ✅ **PortalRetro System tab** sorted by topic, new *Games & RetroArch* and *Power* pages.
+- ✅ **No speaker pops** at boot (Smart Pro S) and after standby (all devices), confirmed on the Brick and Smart Pro S; **Wi-Fi reconnect on the Smart Pro S**.
+
+## Released: `v0.53.2` — PortalRetro
 
 ### PortalRetro, the second home screen
 - ✅ **Tabs** *Recent, Games, Music, Pictures, Apps, System*; one tile per console, game lists with covers, extra tiles for RPG Maker, Dreamcast, Nintendo DS, PSP and Ports.
@@ -34,7 +38,7 @@ All of this is built and committed; it waits for the device tests before the rel
 - ✅ **Frames for old consoles** at 1024×768 (Brick) and 1280×720 (Smart Pro / Smart Pro S), integer scaling, square pixels.
 - ✅ **RetroArch hotkeys** (MENU = RetroArch menu, SELECT combos for quit, save/load state, slots, fast forward, rewind).
 - ✅ **Multilingual cover scraper**: full name lists of the archive, German/French/Spanish/Italian/Polish titles, GoodTools region codes.
-- ✅ **Background music**: 20 own 16-bit style tracks in random order, on/off, volume, next track.
+- ✅ **Background music**: 20 own 16-bit style tracks in random order, on/off, volume, next track (four styles since `v0.53.3`).
 - ✅ **Smart Pro / Smart Pro S start retro games through RetroArch** in PortalRetro mode, like the Brick.
 
 ### Brick (`TG3040`)
@@ -53,11 +57,9 @@ All of this is built and committed; it waits for the device tests before the rel
 - ✅ Firmware SSH server can be turned off; App Store shows MB and percent; apps can be limited to devices.
 - ✅ Website, README and wiki rewritten for both home screens, with a full shortcut overview.
 
-### Still open before the `v0.53.2` release
-- 🚧 **Device test of PortalRetro on the Brick:** Music/Pictures tabs, player, status bar icons, cover scraper for all consoles (now multilingual), loading screen and jingle, Wi-Fi reconnect, background music (does the firmware's SDL2_mixer play OGG?). Frames and hotkeys are confirmed on the Brick.
-- 🚧 **Device test of PortalRetro on the Smart Pro / Smart Pro S:** switching the boot interface, 16:9 layout, PSP tile, music player and picture viewer, RetroArch start with frames (1280×720) and hotkeys.
+### Still open
+- 🚧 **Device tests** on the Smart Pro (`TG5040`): PortalRetro, background music styles, the new System tab.
 - 🚧 **RTP 2000/2003/VX/VX Ace** from the catalog on the device; **Ao Oni** with the XP RTP installed.
-- 🚧 Fresh SD images and OTA packages for all three devices; release only after the device tests.
 
 ---
 
@@ -103,7 +105,7 @@ All of this is built and committed; it waits for the device tests before the rel
 
 ---
 
-## Next up after `v0.53.2`
+## Next up after `v0.53.3`
 
 ### PortalRetro
 - **Quick resume:** start straight back into the last game from *Recent* with RetroArch's auto save state.

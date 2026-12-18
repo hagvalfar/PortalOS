@@ -15,15 +15,13 @@
 
 ---
 
-## Editions (`v0.53.2`)
+## Editions (`v0.53.3`)
 
-`v0.53.2` is being tested on the devices. Until its release, use the latest version from the releases page.
-
-| Device | Home screen | Image (`v0.53.2`) | Highlights |
+| Device | Home screen | Image (`v0.53.3`) | Highlights |
 |---|---|---|---|
-| **Trimui Brick (`TG3040`)** | PortalRetro | `PortalOS-v0.53.2-TG3040-Brick-SD.img.xz` | 1024×768 (4:3), 13 retro systems with RetroArch, PortMaster preinstalled, Brick lights, boots in about 12 s; PPSSPP and JukaHub from the App Store |
-| **Trimui Smart Pro (`TG5040`)** | XMB (PortalRetro optional) | `PortalOS-v0.53.2-TG5040-PPSSPP-2.0.img.xz` | A133P / PowerVR GE8300, PPSSPP 2.0 PowerVR, GPU boost |
-| **Trimui Smart Pro S (`TG5050`)** | XMB (PortalRetro optional) | `PortalOS-v0.53.2-TG5050-SD.img.xz` | A523 / Mali-G57, active fan, Wi-Fi 6 |
+| **Trimui Brick (`TG3040`)** | PortalRetro | `PortalOS-v0.53.3-TG3040-Brick-SD.img.xz` | 1024×768 (4:3), 13 retro systems with RetroArch, PortMaster preinstalled, Brick lights, boots in about 12 s; PPSSPP and JukaHub from the App Store |
+| **Trimui Smart Pro (`TG5040`)** | XMB (PortalRetro optional) | `PortalOS-v0.53.3-TG5040-PPSSPP-2.0.img.xz` | A133P / PowerVR GE8300, PPSSPP 2.0 PowerVR, GPU boost |
+| **Trimui Smart Pro S (`TG5050`)** | XMB (PortalRetro optional) | `PortalOS-v0.53.3-TG5050-SD.img.xz` | A523 / Mali-G57, active fan, Wi-Fi 6 |
 
 > **Important:** Match the image and OTA package to your device (`TG5050`, `TG5040` or `TG3040`). PortalOS refuses OTA packages for another device.
 
@@ -33,8 +31,13 @@ Download from **[GitHub Releases](https://github.com/hagvalfar/PortalOS/releases
 
 ## What's New
 
-**v0.53.2 (in testing):**
-- **PortalRetro**, the new home screen: tabs *Recent, Games, Music, Pictures, Apps, System*; one tile per console; covers for Game Boy, GBC, GBA, NES, SNES, PlayStation, Mega Drive, Master System, Game Gear, Mega-CD, Amiga and PC Engine; own loading screen with a chiptune jingle; frames for old consoles; RetroArch hotkeys (MENU opens the RetroArch menu); 20 background music tracks; covers also for German, French, Spanish and Italian titles; 15 themes with live preview. Default on the Brick, selectable on the Smart Pro (*Settings → Display → Boot Interface*).
+**v0.53.3:**
+- **[Background music](PortalRetro-Background-Music) in four styles:** *16Bit Zen* (20 tracks), *Retro Games 16Bit* (30, SNES era), *GB/GBC Retro* (30, Game Boy sound) and *PSX Retro* (20), all of PortalOS's own; or all mixed, or your own music from the `BGM` folder on the SD card.
+- **PortalRetro System tab reorganized:** new *Games & RetroArch* and *Power* pages, clock and time zone under *System*; the grid no longer jumps on the last row.
+- **No speaker pops** at boot on the Smart Pro S or when waking any device from standby; Wi-Fi reconnects on its own on the Smart Pro S too.
+
+**v0.53.2:**
+- **PortalRetro**, the new home screen: tabs *Recent, Games, Music, Pictures, Apps, System*; one tile per console; covers for Game Boy, GBC, GBA, NES, SNES, PlayStation, Mega Drive, Master System, Game Gear, Mega-CD, Amiga and PC Engine; own loading screen with a chiptune jingle; frames for old consoles; RetroArch hotkeys (MENU opens the RetroArch menu); background music; covers also for German, French, Spanish and Italian titles; 15 themes with live preview. Default on the Brick, selectable on the Smart Pro (*Settings → Display → Boot Interface*).
 - **Brick:** boots about twice as fast, no speaker pop, runs cooler in the menu, *Games & RetroArch* settings, Brick lights, PSP with the new **PPSSPP (PSP)** app.
 - **RPG Maker XP support for Windows-era games:** [mkxp-z](MKXP-Z) `2.4.2.22` adapts Ruby 1.8 scripts, emulates Win32 calls and runs older Pokémon Essentials games (tested: Pokémon Uranium on the Smart Pro, 45–49 FPS). **Experimental:** not every game runs, or runs well.
 - **RPG Maker Game Catalog `1.3.3`** with an **RTP tab** (official 2000/2003/XP/VX/VX Ace runtimes in one step).
