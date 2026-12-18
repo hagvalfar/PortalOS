@@ -15,8 +15,8 @@ PortalOS has its own app catalog and package format. Apps come in two kinds:
 ## 1. Using the App Store
 
 1. Connect to Wi-Fi under **Settings → Wi-Fi Settings**.
-2. Open **Store → App Store**. The online catalog loads in the background; **`X` / `△`** reloads it.
-3. Select an app and press **Confirm**. It downloads in the background, its checksum is verified, and it appears in **My Apps** when done.
+2. Open **Store → App Store** (PortalRetro: **Apps → App Store**). The online catalog loads in the background; **`X` / `△`** reloads it.
+3. Select an app and press **Confirm**. It downloads in the background (MB and percent are shown), its checksum is verified, and it appears in **My Apps** when done.
 4. An installed app with a newer version in the catalog shows **Update vX.Y**. Confirm installs the update; the app's data is kept.
 
 Apps marked *Coming soon* are listed but have no package yet (Cheat Downloader needs NextUI libraries the stock firmware does not have).
@@ -37,8 +37,15 @@ If an app cannot start, for example because files are missing, it can leave a sh
 | Moonlight | app | starts the Moonlight client built into the TrimUI firmware |
 | Pocket Controller | app | handheld as a USB gamepad for a PC; quit with SELECT + START (stops USB file transfer while it runs) |
 | PortMaster | app | installs ports (Stardew Valley, Celeste, …); see *PortMaster* below |
-| mkxp-z (RPG Maker XP/VX) | app | native OpenGL ES 2.0 RPG Maker XP, VX & VX Ace player (`/Roms/RPGMaker/<Game>/`, optional RTP in `/Bios/RPGMaker/RTP`); see [mkxp-z](MKXP-Z) |
+| mkxp-z (RPG Maker XP/VX) · **experimental** | app | not every game runs, or runs well; native OpenGL ES 2.0 RPG Maker XP, VX & VX Ace player (`/Roms/RPGMaker/<Game>/`, optional RTP in `/Bios/RPGMaker/RTP`); see [mkxp-z](MKXP-Z) |
 | PortalOS Sync | app | device-to-device (Wi-Fi / USB-C) & USB-drive sync for saves, media & ROMs; see [PortalOS Sync](PortalOS-Sync) |
+| OldBits Hub | app | downloads the official OldBits Hub from oldbits.net (SHA-256 checked) into `/Data/ports`; see [OldBits Hub](OldBits-Hub) |
+| RPG Maker Game Catalog | app | 65 RPG Maker games (32 direct downloads) and an RTP tab; see [RPG Maker Game Catalog](RPG-Maker-Catalog) |
+| EasyRPG Player | app | RPG Maker 2000/2003 (`/Roms/RPG2000/<Game>/`); see [EasyRPG](EasyRPG) |
+| Flycast Standalone · DraStic | app | Dreamcast / NAOMI / Atomiswave (`/Roms/DC/`) and Nintendo DS (`/Roms/NDS/`) |
+| PPSSPP (PSP) | app | **Brick only:** PowerVR build of PPSSPP 2.0; PortalRetro then lists `/Roms/PSP` |
+| PPSSPP Game Profiles | app | tuned per-game PPSSPP settings |
+| JukaHub | app | controller-first alternative UI and media hub; can be the start screen on the Brick and lists PortalOS apps |
 | Cheat Downloader | app | one-click PSP `cheat.db` updater |
 | PICO-8 | app | needs your own PICO-8: `pico8_64` and `pico8.dat` (Raspberry Pi version from lexaloffle.com) in `/Bios/PICO`; carts in `/Roms/PICO8`; quit via START → *shutdown pico-8* |
 

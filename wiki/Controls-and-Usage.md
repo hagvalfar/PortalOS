@@ -1,25 +1,87 @@
-# Controls & Daily Usage
+# Controls, Shortcuts & Daily Usage
 
-PortalOS is designed around the physical Nintendo-style diamond layout of the **Trimui Smart Pro S** (`A` East, `B` South, `X` North, `Y` West), with an optional PlayStation icon mode (`✕ / ○ / △ / □`) in **Settings**.
+PortalOS is designed around the Nintendo-style diamond layout of the Trimui handhelds (`A` East, `B` South, `X` North, `Y` West), with an optional PlayStation icon mode (`✕ / ○ / △ / □`) under **Settings → Controls → Button Prompt Icons**. Confirm and Back can be swapped, and every menu action can be remapped in the **Button Remapper**.
+
+The same keys work in both home screens, the **XMB** and **[PortalRetro](PortalRetro)**.
 
 ---
 
-## 1. Button Mapping (Trimui Smart Pro S)
+## Shortcut overview
+
+### Everywhere (menu and games)
+
+| Keys | Action |
+|---|---|
+| **Power** (short press) | **Standby:** screen, lights and Wi-Fi off, the device sleeps. Press again to wake; Wi-Fi reconnects on its own. |
+| **Power** (hold 2.5 s) | **Clean shutdown**, also out of a game that hangs. |
+| **Vol + / Vol −** | Volume in 20 steps with an on-screen bar, remembered across reboots. |
+| **START + Vol + / Vol −** | Brightness in 10 steps. |
+| **FN switch** (Smart Pro S / Smart Pro) | Your quick action (mute, performance, RGB off, …), set under **Controls**. |
+
+### In the menu (XMB and PortalRetro)
+
+| Keys | XMB | PortalRetro |
+|---|---|---|
+| **D-pad / left stick** | Move through categories and items | Move; in long lists **Left / Right** jump a page |
+| **A** / **B** | Confirm / back | Confirm / back |
+| **L1 / R1** | Previous / next category | Previous / next tab |
+| **X** | Options: reload cover, refresh store, set wallpaper, app menu | Options: app menu, delete a song, reload cover |
+| **Y** | Secondary action | Sort the music list |
+| **SELECT** / **MENU** | **VSH quick menu** from any screen | **Quick menu** (MENU) from any tab |
+| **START** | Quick launch / play-pause | — |
+| **HOME** (Smart Pro S) | Back to the home screen | — |
+| **SELECT + START** (hold) | Leave the input tester | Leave the input tester |
+
+### Music player (both home screens)
+
+| Keys | Action |
+|---|---|
+| **L1 / R1** | Previous / next track |
+| **Left / Right** | Seek −10 s / +10 s |
+| **X** | Repeat / shuffle |
+| **Y** | EQ preset (5 presets) |
+| **Up / Down** | Change the visualizer |
+| **SELECT** | Key lock with the screen off (pocket mode) |
+
+### Photo viewer
+
+| Keys | Action |
+|---|---|
+| **L1 / R1** | Zoom out / in (PortalRetro) |
+| **D-pad** | Pan |
+| **X** | Set as wallpaper (XMB) |
+
+### In games and apps
+
+| Where | Keys | Action |
+|---|---|---|
+| **PSP (PPSSPP)** | **MENU** | PPSSPP pause menu |
+| **PSP (PPSSPP)** | **MENU** (hold 1.5 s) | Save a state and return to PortalOS |
+| **PSP (PPSSPP)** | **HOME** (Smart Pro S) | PPSSPP pause / exit menu |
+| **Ports (PortMaster, OldBits)** | **MENU** | End the port and return to PortalOS |
+| **Ports (PortMaster)** | **SELECT + START** | Quits most ports; other buttons depend on the port |
+| **RPG Maker XP/VX/Ace ([mkxp-z](MKXP-Z))** | **START** / **SELECT** | Game menu / F5 |
+| **RPG Maker (mkxp-z, EasyRPG)** | **MENU** | End the game and return to PortalOS |
+| **RetroArch (PortalRetro games)** | — | RetroArch's own hotkeys and menu; PortalOS does not change `retroarch.cfg` |
+| **Pocket Controller** | **SELECT + START** | Quit |
+| **PICO-8** | **START** → *shutdown pico-8* | Quit |
+
+---
+
+## 1. Button Mapping in the XMB (Trimui Smart Pro S)
 
 | Trimui Button | XMB Action | In-Game (PPSSPP) |
 |---|---|---|
 | **D-Pad / Left Stick** | Navigate categories & items | PSP D-Pad / Analog Stick |
 | **A** (East) | Confirm / Launch Game / Play | PSP Circle / Confirm (respects `Swap X/O`) |
 | **B** (South) | Back / Cancel / Close Overlay | PSP Cross / Back |
-| **X** (North) | Options (Scrape Cover / Refresh Store / Set Wallpaper) | PSP Triangle |
+| **X** (North) | Options (Reload Cover / Refresh Store / Set Wallpaper) | PSP Triangle |
 | **Y** (West) | Secondary action | PSP Square |
 | **L1 / R1** | Switch XMB Category | PSP L / R Triggers |
 | **SELECT** | Open **VSH Menu** (ARK-4 style) from any screen | PSP Select |
 | **START** | Quick Launch / Play-Pause | PSP Start |
-| **MENU** | Open **VSH Menu** from any screen | Open PPSSPP Pause / Settings Menu |
+| **MENU** | Open **VSH Menu** from any screen | PPSSPP pause menu; hold 1.5 s: save state and quit |
 | **HOME** | Return to Home Screen (`OK` / `Cancel` popup) | Open PPSSPP Pause / Exit Menu (`--pause-menu-exit`) |
-
-**Ports (PortMaster):** **MENU** ends a running port and returns to PortalOS. Most ports also quit with **SELECT + START**; the other buttons depend on the port.
 | **FN Switch** | Configurable quick action (Mute, Performance, RGB Off, etc.) | Configurable quick action |
 | **Power (Short Press)** | **Standby / Suspend** (blanks screen, turns off RGB rings and Wi-Fi, suspends SoC; press again to wake) | **Standby / Suspend** |
 | **Power (Hold ≥ 2.5s)** | **Clean Shutdown** | **Clean Shutdown** |
@@ -39,13 +101,13 @@ PortalOS uses a streamlined 6-category PSP XMB layout with zero legacy PSN/UMD c
    - **Performance & PPSSPP** *(page)* — CPU profile, fan mode, PPSSPP graphics backend & render resolution, automatic cover scraper
    - **RGB Lighting** *(page)* — joystick ring mode, color preset and brightness
    - **Wi-Fi** (with On-Screen Keyboard), **Bluetooth**, **System Update**, **Storage**
-   - **System** *(page)* — language (`English` / `Deutsch`), **USB File Transfer (MTP)**, System Information (version, IP, MAC, storage), rescan media & games, run the first-time setup again
+   - **System** *(page)* — language (8 languages: English, Deutsch, Español, Français, Italiano, Português, Polski, 日本語), **Boot Interface** (XMB or PortalRetro), **USB File Transfer (MTP)**, System Information (version, IP, MAC, storage), rescan media & games, run the first-time setup again
    - **Restart** and **Shut Down**
 2. **Photo** — Browse `/Pictures/` with thumbnails, fullscreen viewer with zoom/pan, and press **`X`** to **Set as Wallpaper**.
 3. **Music** — Browse `/Music/` with folder/ID3 `APIC` album art, live spectrum visualizer, and background playback while navigating the XMB.
 4. **Video** — Fullscreen hardware-accelerated video playback via `mpv` from `/Videos/`.
-5. **Game** — Your PSP library (`/ISO` and `/PSP/GAME`), followed by installed PortMaster ports (`/Data/ports`).
-6. **Store** — Built-in **Theme Store** (including 12 themes in the original PSP monthly colors), **App Store** (online catalog, `X` refreshes), **My Apps** (installed apps and services, Input Tester, Button Remapper; `X` opens the options of an app), and **Bootscreens** to choose the screen shown during the coldboot (*Emblem*, *Silhouette*, *Glass*, *Wave*, *Classic*).
+5. **Game** — Your PSP library (`/ISO` and `/PSP/GAME`), followed by installed ports (`/Data/ports`: PortMaster, OldBits Hub, RPG Maker games, Dreamcast and NDS stubs).
+6. **Store** — Built-in **Theme Store** (including 12 themes in the original PSP monthly colors), **App Store** (online catalog, `X` refreshes), **My Apps** (installed apps and services, Input Tester, Button Remapper; `X` opens the options of an app), and **Bootscreens** to choose the screen shown during the coldboot (21 designs, from *Emblem*, *Silhouette*, *Glass*, *Wave* and *Classic* to *CRT Scanline Rainbow*, *80s Synthwave*, *Pocket Olive* and *Arcade Neon*).
 
 | | |
 |---|---|

@@ -1,6 +1,6 @@
 # PortalOS Sync
 
-**PortalOS Sync `v1.1.0`** is an official App Store app for the **Trimui Smart Pro S (`TG5050`)**, **Trimui Smart Pro (`TG5040`)**, and **Trimui Brick (`TG3040`)** that lets you synchronize **PSP saves & states, RPG Maker saves (`XP`/`VX`/`VXAce`/`2000`/`2003`), music, pictures, themes, and PSP games/ISOs** directly between two PortalOS handhelds — or from a USB flash drive — with **no PC required**.
+**PortalOS Sync `v1.1.1`** is an official App Store app for the **Trimui Smart Pro S (`TG5050`)**, **Trimui Smart Pro (`TG5040`)**, and **Trimui Brick (`TG3040`)** that lets you synchronize **PSP saves & states, RPG Maker saves (`XP`/`VX`/`VXAce`/`2000`/`2003`), music, pictures, themes, and PSP games/ISOs** directly between two PortalOS handhelds — or from a USB flash drive — with **no PC required**.
 
 | Main Menu | Category Selection |
 |---|---|
@@ -12,7 +12,7 @@
 
 1. Open **Store → App Store** on both PortalOS devices.
 2. Select **PortalOS Sync** and install it.
-3. Launch it anytime from **Store → My Apps → PortalOS Sync**.
+3. Launch it anytime from **Store → My Apps → PortalOS Sync** (PortalRetro: **Apps → PortalOS Sync**). With PortalRetro it uses the colours of your PortalRetro theme.
 
 ---
 

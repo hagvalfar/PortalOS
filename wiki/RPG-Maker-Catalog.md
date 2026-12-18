@@ -1,6 +1,6 @@
 # RPG Maker Game Catalog (`rpgmaker-store`)
 
-The **RPG Maker Game Catalog** is a native PortalOS App Store utility for **Trimui Smart Pro S (`TG5050`)**, **Trimui Smart Pro (`TG5040`)**, and **Trimui Brick (`TG3040`)** that lets you browse and download **65 curated, deduplicated RPG Maker games** directly onto your SD card — ready to play with **[mkxp-z](MKXP-Z)** and **[EasyRPG](EasyRPG)**.
+The **RPG Maker Game Catalog** is a native PortalOS App Store utility for **Trimui Smart Pro S (`TG5050`)**, **Trimui Smart Pro (`TG5040`)**, and **Trimui Brick (`TG3040`)** that lets you browse and download **65 curated, deduplicated RPG Maker games** directly onto your SD card — ready to play with **[mkxp-z](MKXP-Z)** *(experimental)* and **[EasyRPG](EasyRPG)**. Version `1.3.3` adds an **RTP tab** that installs the official runtime packages, and uses the PortalRetro look when PortalOS runs PortalRetro.
 
 ![PortalOS RPG Maker Game Catalog](https://raw.githubusercontent.com/hagvalfar/PortalOS/main/docs/img/rpgmaker-catalog.png)
 
@@ -18,7 +18,7 @@ The **RPG Maker Game Catalog** is a native PortalOS App Store utility for **Trim
 
 ## 2. What's in the Catalog (65 Unique Games, 0 Duplicates)
 
-Switch between the three categories using **`L1` / `R1`** (or **`←` / `→`**):
+Switch between the tabs using **`L1` / `R1`** (or **`←` / `→`**):
 
 ### Tab 1: RM XP / VX / VX Ace (25 Games)
 - **18 Popular Pokémon Essentials Fangames** (curated & deduplicated from PokeHarbor, Eevee Expo & PokemonCoders):
@@ -33,6 +33,9 @@ Switch between the three categories using **`L1` / `R1`** (or **`←` / `→`**)
 *Yume Nikki*, *OFF*, *Ib*, *.flow*, *Wadanohara and the Great Blue Sea*, *The Gray Garden*, *Mogeko Castle*, *Gingiva*, *A Blurred Line*, *Space Funeral*, *Yume 2kki*, *The Way (Episodes 1–6)*, *Sunset Over Imdahl*, *Seraphic Blue*, *Middens*, *End Roll*, *LISA: The First*, *Legion Saga*, *Dhux's Scar*, *Alter A.I.L.A. Genesis*.
 
 ---
+
+### Tab 4: RTP (Run Time Packages)
+The official RTPs for **RPG Maker 2000, 2003, XP, VX and VX Ace** download from rpgmakerweb.com and install in one step into `/Bios/RPGMaker/RTP/<version>`, where EasyRPG and mkxp-z find them (7-Zip and innoextract are included). Many games, Ao Oni for example, need the XP RTP; mkxp-z tells you when a game needs one that is missing.
 
 ## 3. Direct Download vs. External Web Links
 
@@ -49,8 +52,8 @@ Switch between the three categories using **`L1` / `R1`** (or **`←` / `→`**)
 | Button | Action |
 |---|---|
 | **D-Pad Up / Down** | Browse games |
-| **L1 / R1** or **Left / Right** | Switch category (*RM XP/VX/Ace*, *RM 2000/2003 DE*, *RM 2000/2003 EN*) |
-| **A (Confirm)** | Download & install (`[Direct DL]`) or show official link (`[Web]`) |
+| **L1 / R1** or **Left / Right** | Switch tab (*RM XP/VX/Ace*, *RM 2000/2003 DE*, *RM 2000/2003 EN*, *RTP*) |
+| **A (Confirm)** | Download & install (`[Direct DL]`), show official link (`[Web]`), or install an RTP |
 | **X (Square)** | Remove an installed game |
 | **B / START** | Exit back to PortalOS |
 

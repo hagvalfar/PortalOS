@@ -2,33 +2,45 @@
 
 # Welcome to the PortalOS Wiki
 
-<p align="center"><img src="https://hagvalfar.github.io/PortalOS/img/screenshots/game.png" alt="PortalOS XMB" width="720"></p>
+<p align="center"><img src="https://hagvalfar.github.io/PortalOS/img/screenshots/retro-wide-games.png" alt="PortalRetro" width="360"> <img src="https://hagvalfar.github.io/PortalOS/img/screenshots/game.png" alt="PortalOS XMB" width="360"></p>
 
 🌐 **[PortalOS website](https://hagvalfar.github.io/PortalOS/)**
 
-**PortalOS** is a lightweight, native C++20 / OpenGL ES **PSP-style XMB (XrossMediaBar)** operating environment built for the **Trimui Smart Pro S (`TG5050`)**, **Trimui Smart Pro (`TG5040`)**, and **Trimui Brick (`TG3040`)**.
+**PortalOS** is a lightweight, native C++20 / OpenGL ES system for the **Trimui Smart Pro S (`TG5050`)**, **Trimui Smart Pro (`TG5040`)** and **Trimui Brick (`TG3040`)**. It replaces the stock menu with **two home screens**, keeps Trimui's official Linux kernel and drivers, and runs from the SD card (take the card out and the device boots its stock system).
 
-It transforms Trimui handhelds into sleek, dedicated retro, PSP & DAP media consoles while keeping Trimui's official Linux kernels and hardware drivers.
+- **PSP-style XMB (XrossMediaBar):** PSP games with PPSSPP, music, photos, video, 16 wave themes. Default on the Smart Pro S and Smart Pro.
+- **[PortalRetro](PortalRetro)** 🆕: a tabbed retro console launcher with one tile per console, covers for 12 systems, a retro music player and 15 themes. Default on the Brick, optional on the Smart Pro.
+- **App Store with 25 apps:** [PortalOS Sync](PortalOS-Sync), [OldBits Hub](OldBits-Hub), PortMaster, RetroArch, Flycast, DraStic, [mkxp-z](MKXP-Z) *(experimental)*, [EasyRPG](EasyRPG), the [RPG Maker Game Catalog](RPG-Maker-Catalog), JukaHub, Moonlight and more.
+- **Every shortcut on one page:** [Controls & Shortcuts](Controls-and-Usage).
 
 ---
 
-## Official Editions (`v0.51.2`)
+## Editions (`v0.52.0`)
 
-PortalOS ships as ready-to-flash SD card images and BusyBox-verified OTA updates for all three devices:
+`v0.52.0` is being tested on the devices. Until its release, the latest published version is `v0.51.2`.
 
-| Device | Edition | Image Asset | Highlights |
+| Device | Home screen | Image (`v0.52.0`) | Highlights |
 |---|---|---|---|
-| **Trimui Brick (`TG3040`)** | **Brick Retro Edition (4:3)** | `PortalOS-v0.51.1-TG3040-Brick-SD.img.xz` (+ `v0.51.2` OTA) | 1024×768 4:3, classic retro focus, pre-installed **PortMaster & RetroArch**, DAP Music Player, **optional JukaHub Boot-UI Switch**, retro Brick bootlogo |
-| **Trimui Smart Pro (`TG5040`)** | **PPSSPP 2.0 PowerVR** | `PortalOS-v0.51.0-TG5040-PPSSPP-2.0.img.xz` (+ `v0.51.2` OTA) | Tuned for Allwinner A133P / PowerVR GE8300 (Vulkan + OpenGL fallback), GPU devfreq boost, retro bootlogo |
-| **Trimui Smart Pro S (`TG5050`)** | **PPSSPP Edition** | `PortalOS-v0.51.0-TG5050-SD.img.xz` (+ `v0.51.2` OTA) | Allwinner A523 / Mali-G57, active fan, Wi-Fi 6, GPU devfreq boost, retro bootlogo |
+| **Trimui Brick (`TG3040`)** | PortalRetro | `PortalOS-v0.52.0-TG3040-Brick-SD.img.xz` | 1024×768 (4:3), 13 retro systems with RetroArch, PortMaster preinstalled, Brick lights, boots in about 12 s; PPSSPP and JukaHub from the App Store |
+| **Trimui Smart Pro (`TG5040`)** | XMB (PortalRetro optional) | `PortalOS-v0.52.0-TG5040-PPSSPP-2.0.img.xz` | A133P / PowerVR GE8300, PPSSPP 2.0 PowerVR, GPU boost |
+| **Trimui Smart Pro S (`TG5050`)** | XMB (PortalRetro optional) | `PortalOS-v0.52.0-TG5050-SD.img.xz` | A523 / Mali-G57, active fan, Wi-Fi 6 |
 
-> **Important:** Match the image and OTA package to your device (`TG5050`, `TG5040`, or `TG3040`). PortalOS strictly rejects wrong-device OTA packages.
+> **Important:** Match the image and OTA package to your device (`TG5050`, `TG5040` or `TG3040`). PortalOS refuses OTA packages for another device.
 
-Download all editions from **[GitHub Releases](https://github.com/hagvalfar/PortalOS/releases)**.
+Download from **[GitHub Releases](https://github.com/hagvalfar/PortalOS/releases)**.
 
 ---
 
 ## What's New
+
+**v0.52.0 (in testing):**
+- **PortalRetro**, the new home screen: tabs *Recent, Games, Music, Pictures, Apps, System*; one tile per console; covers for Game Boy, GBC, GBA, NES, SNES, PlayStation, Mega Drive, Master System, Game Gear, Mega-CD, Amiga and PC Engine; own loading screen with a chiptune jingle; 15 themes with live preview. Default on the Brick, selectable on the Smart Pro (*Settings → Display → Boot Interface*).
+- **Brick:** boots about twice as fast, no speaker pop, runs cooler in the menu, *Performance & RetroArch* settings, Brick lights, PSP with the new **PPSSPP (PSP)** app.
+- **RPG Maker XP support for Windows-era games:** [mkxp-z](MKXP-Z) `2.4.2.22` adapts Ruby 1.8 scripts, emulates Win32 calls and runs older Pokémon Essentials games (tested: Pokémon Uranium on the Smart Pro, 45–49 FPS). **Experimental:** not every game runs, or runs well.
+- **RPG Maker Game Catalog `1.3.3`** with an **RTP tab** (official 2000/2003/XP/VX/VX Ace runtimes in one step).
+- **[OldBits Hub](OldBits-Hub)** in the App Store; stand-alone ports start without PortMaster.
+- **15 new bootscreens** (21 in total), boot logo fixed on the Brick and Smart Pro, Wi-Fi reconnects on its own, firmware SSH can be turned off, App Store shows MB and percent.
+- Full list: **[PATCHNOTES.md](https://github.com/hagvalfar/PortalOS/blob/main/docs/PATCHNOTES.md)**.
 
 **v0.51.2:** **Trimui Brick (`TG3040`) Boot-UI Switch** (*Settings → Display → Boot Interface*: boot directly into **JukaHub** or **PortalOS XMB**, press `Select + Start` in JukaHub to return to XMB); plus **23 apps** in the App Store including **JukaHub `v1.0.0`** (native `1024×768` / `1280×720` alternative UI & Media Hub), **Flycast Standalone `v2.7.0`** (Dreamcast / NAOMI / Atomiswave, tuned for A133P/A523), and **DraStic `v1.0.0`** (NDS Optimized).
 
@@ -69,16 +81,18 @@ See **[docs/PATCHNOTES.md](https://github.com/hagvalfar/PortalOS/blob/main/docs/
 | ![Settings](https://hagvalfar.github.io/PortalOS/img/screenshots/settings.png) | ![VSH menu](https://hagvalfar.github.io/PortalOS/img/screenshots/vsh.png) | ![Music](https://hagvalfar.github.io/PortalOS/img/screenshots/music.png) |
 | ![Theme Store](https://hagvalfar.github.io/PortalOS/img/screenshots/themestore.png) | ![Bootscreens](https://hagvalfar.github.io/PortalOS/img/screenshots/bootscreens.png) | ![Coldboot](https://hagvalfar.github.io/PortalOS/img/screenshots/coldboot.png) |
 | ![App Store](https://hagvalfar.github.io/PortalOS/img/screenshots/appstore.png) | ![My Apps](https://hagvalfar.github.io/PortalOS/img/screenshots/myapps.png) | ![Store](https://hagvalfar.github.io/PortalOS/img/screenshots/store.png) |
+| ![PortalRetro Recent](https://hagvalfar.github.io/PortalOS/img/screenshots/retro-recent.png) | ![PortalRetro music player](https://hagvalfar.github.io/PortalOS/img/screenshots/retro-player.png) | ![PortalRetro themes](https://hagvalfar.github.io/PortalOS/img/screenshots/retro-themes.png) |
 
 ---
 
-## Supported Hardware (`TG5050` & `TG5040`)
+## Supported Hardware
 
 - **Trimui Smart Pro S (`TG5050`):** Allwinner A523 (8× Cortex-A55) + ARM Mali-G57 MC1 (Vulkan & OpenGL ES), Wi-Fi 6, Bluetooth 5.4, active fan, L3/R3 & Home button.
 - **Trimui Smart Pro (`TG5040`):** Allwinner A133P (4× Cortex-A53) + PowerVR GE8300 (Vulkan & OpenGL ES), 2.4 GHz Wi-Fi (XR829), Bluetooth, passive cooling.
-- **Display:** 4.96" IPS, 1280×720 (exact 16:9 PSP aspect ratio) on both devices.
+- **Trimui Brick (`TG3040`):** Allwinner A133P (4× Cortex-A53) + PowerVR GE8300, 3.2" 1024×768 (4:3) IPS, F1/F2 key light, top and back LEDs.
+- **Display (Smart Pro S / Smart Pro):** 4.96" IPS, 1280×720 (exact 16:9 PSP aspect ratio).
 - **Memory:** 1 GB LPDDR4X + **512 MiB LZ4/ZSTD zRAM Swap** (PortalOS unloads itself when launching PPSSPP so games get maximum RAM).
-- *Do not flash `TG5040` images on a `TG5050` (Smart Pro S) or vice versa!*
+- *Only flash the image made for your device.*
 
 ---
 
@@ -86,15 +100,18 @@ See **[docs/PATCHNOTES.md](https://github.com/hagvalfar/PortalOS/blob/main/docs/
 
 1. **[Installation & Flashing](Installation-and-Flashing)** — eMMC recovery (if your TSPS has no OS), flashing `.img.xz` with balenaEtcher, Setup Wizard, automatic SD resize, folder structure, and custom bootlogo.
 2. **[Supported File Formats](Supported-File-Formats)** — Complete list of supported PSP ROM formats (`.iso`, `.cso`, `.chd`, `EBOOT.PBP`), media formats (Photo, Music, Video), themes, and apps.
-3. **[Controls & Daily Usage](Controls-and-Usage)** — Trimui Smart Pro S button mapping (`A / B / X / Y` & PlayStation icons), XMB categories, VSH Menu, Standby/Power, volume, USB file transfer (MTP), date & time, Input Tester, Button Remapper, Media Players, Wi-Fi, Bluetooth, and OTA Updates.
+3. **[Controls & Shortcuts](Controls-and-Usage)** — Shortcut overview for menus, music player and games, Trimui Smart Pro S button mapping (`A / B / X / Y` & PlayStation icons), XMB categories, VSH Menu, Standby/Power, volume, USB file transfer (MTP), date & time, Input Tester, Button Remapper, Media Players, Wi-Fi, Bluetooth, and OTA Updates.
 4. **[Theme Creation Guide](Theme-Creation-Guide)** — Creating custom `.ptheme` packs (`theme.json`), wave colors, local testing, and publishing to the Theme Store.
 5. **[App Store & App Packaging](App-Store-and-Packaging)** — Installing PortMaster, RetroArch, Moonlight, Grout, PICO-8, Cheat Downloader, FTP/SSH servers & more, plus packaging your own apps and `.pak.zip` bundles.
 6. **[PortalOS Sync](PortalOS-Sync)** — Sync PSP saves, music, pictures, themes & ROMs between two PortalOS handhelds over Wi-Fi, USB-C (`HOST` ↔ `DC`), or a USB flash drive.
-7. **[mkxp-z (RPG Maker XP/VX)](MKXP-Z)** — Run RPG Maker XP, VX & VX Ace games natively with OpenGL ES 2.0, RTP support, and direct *Game*-tab integration.
+7. **[mkxp-z (RPG Maker XP/VX)](MKXP-Z)** *(experimental)* — Run RPG Maker XP, VX & VX Ace games natively with OpenGL ES 2.0, a Ruby 1.8 / Win32 compatibility layer, RTP support, and direct *Game*-tab integration.
+   - **[PortalRetro](PortalRetro)** — The retro home screen: tabs, systems and folders, covers, themes, controls.
+   - **[OldBits Hub](OldBits-Hub)** — Installing the OldBits Hub and its games.
+   - **[RPG Maker Game Catalog](RPG-Maker-Catalog)** / **[EasyRPG](EasyRPG)** / **[DAP Music Player](DAP-Music-Player)**.
 8. **[Building from Source](Building-from-Source)** — Ubuntu PC preview, Docker TG5050/TG5040 cross-compilation, building PPSSPP v2.0 (SDL3), building SD images, and troubleshooting with `portal.log`.
-9. **[Roadmap](Roadmap)** — Milestones to `v1.0`: `TG5050`, `TG5040`, and the Trimui Brick (`TG3040`) Brick Edition.
+9. **[Roadmap](Roadmap)** — Milestones to `v1.0` for all three devices, plus PortalRetro and RPG Maker plans.
 10. **[Credits & Sources](Credits-and-Sources)** — Upstream open-source repositories, credits, and AI-assisted development note.
 
 ---
 
-> **Development Note:** PortalOS was developed collaboratively with AI assistance and tested directly on real Trimui Smart Pro S (`TG5050`) and Trimui Smart Pro (`TG5040`) hardware. Contributions, bug reports, translations, and custom themes are welcome!
+> **Development Note:** PortalOS was developed collaboratively with AI assistance and tested directly on real Trimui Smart Pro S (`TG5050`), Smart Pro (`TG5040`) and Brick (`TG3040`) hardware. Contributions, bug reports, translations, and custom themes are welcome!

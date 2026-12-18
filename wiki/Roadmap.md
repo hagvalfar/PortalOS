@@ -1,6 +1,6 @@
 # PortalOS Roadmap
 
-PortalOS focuses on **Trimui handhelds**: the **Trimui Smart Pro S (`TG5050`)**, the **Trimui Smart Pro (`TG5040`)**, and now the **Trimui Brick (`TG3040`)**. Ports to other devices are optional ideas for after `v1.0` (see the end of this page).
+PortalOS focuses on **Trimui handhelds**: the **Trimui Smart Pro S (`TG5050`)**, the **Trimui Smart Pro (`TG5040`)**, and the **Trimui Brick (`TG3040`)**. Since `v0.52.0` PortalOS has two home screens: the PSP-style **XMB** and the retro launcher **[PortalRetro](PortalRetro)**. Ports to other devices are optional ideas for after `v1.0` (see the end of this page).
 
 Community feedback, bug reports, translations and pull requests are always welcome!
 
@@ -13,13 +13,50 @@ Community feedback, bug reports, translations and pull requests are always welco
 1. **Three Trimui devices:** `TG5050`, `TG5040`, and `TG3040` (Brick Edition) are fully supported, each with its own SD images and OTA packages. An OTA package for one device is strictly refused by the others.
 2. **All hardware verified** on every device: audio including headphone switching, volume and brightness keys, standby and wake with Wi-Fi reconnect, MTP, clock sync, SD resize, OTA.
 3. **Safe updates:** every release is built and tested automatically from its tag. An update can be rolled back completely if it fails.
-4. **Everyday comfort & media features:** recently played, favorites, playtime, auto-sleep, brightness hotkeys, compressed `.cso` metadata, and a strong built-in Music Player (DAP mode).
+4. **Everyday comfort & media features:** recently played, favorites, playtime, auto-sleep, brightness hotkeys, compressed `.cso` metadata, and a strong built-in Music Player (DAP mode), in both home screens.
 5. **Community-ready translations:** UI texts live in per-language files that can be translated without touching C++.
 6. **Complete documentation:** installation, updating, themes, apps, building — all up to date.
 
 ---
 
-## Done (`v0.2.1` → `v0.51.2`)
+## In testing: `v0.52.0` — PortalRetro
+
+All of this is built and committed; it waits for the device tests before the release.
+
+### PortalRetro, the second home screen
+- ✅ **Tabs** *Recent, Games, Music, Pictures, Apps, System*; one tile per console, game lists with covers, extra tiles for RPG Maker, Dreamcast, Nintendo DS, PSP and Ports.
+- ✅ **Default on the Brick** (native 1024×768), **optional on the Smart Pro / Smart Pro S** (full 16:9 width, *Settings → Display → Boot Interface*).
+- ✅ **Covers for 12 consoles** from the libretro-thumbnails archive on GitHub (also for names without a region tag); PSP covers moved there too.
+- ✅ **Own loading screen and chiptune jingle** instead of the PSP gameboot.
+- ✅ **Retro music player** (5 visualizers, EQ, key lock) and **picture viewer** with zoom.
+- ✅ **15 themes** with live preview; every sub-page, the setup and the quick menu follow the theme; the RPG Maker Catalog, PortalOS Sync and PortMaster switch to the PortalRetro look.
+- ✅ **Per-game statistics** for retro games (favourite, play time, last played).
+
+### Brick (`TG3040`)
+- ✅ Boots about **twice as fast** (first frame after about 12 s instead of 24 s), no speaker pop, about 12 FPS in the idle menu so it stays cool.
+- ✅ **Performance & RetroArch** settings (CPU for games, show FPS, picture size, filter, rewind, auto resume) without touching `retroarch.cfg`.
+- ✅ **Brick lights** (F1/F2 key light, top and back LEDs), **PPSSPP (PSP)** as a Brick-only Store app, launch freeze fixed, boot logo fixed.
+
+### RPG Maker
+- ✅ **mkxp-z `2.4.2.22`** *(experimental)*: Ruby 1.8 / Win32 compatibility layer (byte regexes, `Thread.critical`, `GetAsyncKeyState` from the gamepad, RGSS Linker / FmodEx fallback, case-insensitive file names with a per-folder cache), older Pokémon Essentials games (512×384, name entry, speech bubbles, GPU map view), performance governor while playing, no vsync wait, memory use in the log. **Pokémon Uranium is playable on the Smart Pro** (45–49 FPS on the map, about 107 MB RAM).
+- ✅ **RPG Maker Game Catalog `1.3.3`** with an **RTP tab** for 2000, 2003, XP, VX and VX Ace.
+
+### Everything else
+- ✅ **OldBits Hub** in the App Store (25 apps in total); stand-alone ports start without PortMaster.
+- ✅ **15 new bootscreens** (21 in total).
+- ✅ Wi-Fi reconnects without asking for the password again (verified on the Smart Pro); a check every 30 s.
+- ✅ Firmware SSH server can be turned off; App Store shows MB and percent; apps can be limited to devices.
+- ✅ Website, README and wiki rewritten for both home screens, with a full shortcut overview.
+
+### Still open before the `v0.52.0` release
+- 🚧 **Device test of PortalRetro on the Brick:** Music/Pictures tabs, player, status bar icons, cover scraper for all consoles, loading screen and jingle, Wi-Fi reconnect.
+- 🚧 **Device test of PortalRetro on the Smart Pro / Smart Pro S:** switching the boot interface, 16:9 layout, PSP tile, music player and picture viewer.
+- 🚧 **RTP 2000/2003/VX/VX Ace** from the catalog on the device; **Ao Oni** with the XP RTP installed.
+- 🚧 Fresh SD images and OTA packages for all three devices; release only after the device tests.
+
+---
+
+## Done (`v0.2.1` → `v0.51.3`)
 
 ### Core OS & Hardware (`TG5050`, `TG5040` & `TG3040`)
 - ✅ **Trimui Brick (`TG3040`) Brick Edition** (`v0.51.0`–`v0.51.2`): 4:3 (`1024×768`) viewport, classic multi-system retro library (`GB`, `GBC`, `GBA`, `NES`, `SNES`, `PSX`, `MD`, `MS`, `GG`, `SEGACD`, `AMIGA`, `PCE`, `ARCADE`) via RetroArch (`launch_retro.sh`), pre-installed **PortMaster & RetroArch**, optional **JukaHub Boot-UI Switch** (*Settings → Display → Boot Interface*), optional PPSSPP, and dedicated `TG3040` SD image & BusyBox-verified OTA.
@@ -61,27 +98,38 @@ Community feedback, bug reports, translations and pull requests are always welco
 
 ---
 
-## Next Up — Brick UI Polish & `v0.7` – `v0.9` Beta
+## Next up after `v0.52.0`
 
-- 🚧 **Hardware verification on a real Trimui Brick (`TG3040`):** verify 4:3 scaling, FN switch hold mapping, audio & Wi-Fi on real Brick hardware.
-- 🚧 **Optional PPSSPP App Store package (`ppsspp-powervr`):** installable PPSSPP for Brick users who want PSP on demand.
-- 🚧 **DAP library extras:** `.m3u` playlist support, sleep timer, and resume-from-last-position persistence.
+### PortalRetro
+- **Quick resume:** start straight back into the last game from *Recent* with RetroArch's auto save state.
+- **Per-game options** (`X` on a game): favourite, core, CPU profile, reload cover, delete.
+- **Collections and favourites tile**, plus a search over all consoles.
+- **More systems:** Neo Geo Pocket, WonderSwan, Atari Lynx, Virtual Boy, MSX, with covers.
+- **Screenshot hotkey** saved straight to *Pictures*.
+- **Theme packs for PortalRetro** in the Theme Store (own colours and fonts).
+
+### RPG Maker (mkxp-z, experimental)
+- **Compatibility list** in the wiki with results reported by users.
+- **More Ruby 1.8 / Win32 gaps:** save folders from `SHGetKnownFolderPath`, `GetPrivateProfileString`, the BOM check with `String#[]`, Windows-only DLLs such as `KleinBitmap.dll`.
+- **MIDI music** through a bundled SoundFont.
+- **Performance:** more Pokémon Essentials scenes on the GPU, and checking where other XP games spend their time.
+
+### Media
+- **DAP library extras:** `.m3u` playlists, sleep timer, resume from the last position.
+- **Speaker / headphone switching fix** across Trimui devices.
 
 ---
 
-## Upcoming Milestones on the way to `v1.0`
+## Upcoming milestones on the way to `v1.0`
 
 ### `v0.7` – `v0.9` — Polish and Beta
-- **Speaker / headphone switching fix** across Trimui devices.
-- **Quick resume:** start straight back into the last game with a savestate.
-- **Per-game options** (`X` on a game): favorite, resolution, graphics backend, CPU profile, rescrape cover.
 - **PSP Saved Data Utility:** view, delete and back up saves.
-- **Screenshot hotkey** saved straight to *Photo*.
-- **More languages:** Spanish, French, Italian, Portuguese, Polish, Japanese (plus font coverage check for Chinese).
+- **Quick resume for PSP** with a savestate.
+- **Font coverage check** for Chinese and Korean titles.
 - **Public beta across `TG5050`, `TG5040`, and `TG3040`** and a fix round for the `v1.0` criteria.
 
 ### `v1.0` — Stable on all three Trimui handhelds
-All six goals at the top of this page are met.
+All six goals at the top of this page are met, in both home screens.
 
 ---
 
@@ -92,6 +140,9 @@ All six goals at the top of this page are met.
 - **Bluetooth controllers:** depend on the stock Bluetooth stack, which does not run while PortalOS replaces the stock launcher.
 - **XMB background music** in theme packs.
 - **More theme colors** and community theme packs in the Theme Store.
+- **RetroAchievements for RetroArch games** in PortalRetro (login flow in the System tab).
+- **Netplay / local link** between two PortalOS handhelds for Game Boy and GBA games.
+- **Cloud save sync** through Syncthing presets or a WebDAV target in PortalOS Sync.
 
 ---
 
@@ -107,7 +158,8 @@ These devices run a different base system (mostly ROCKNIX or another Linux), not
 ---
 
 ## Want to contribute?
-- See community-requested apps in **[User wanted apps](User-wanted-apps)** (DraStic ✅, Flycast ✅, JukaHub ✅, Oldbits Hub).
+- See community-requested apps in **[User wanted apps](User-wanted-apps)** (DraStic ✅, Flycast ✅, JukaHub ✅, OldBits Hub ✅).
 - Report bugs or suggest features in **[GitHub Issues](https://github.com/hagvalfar/PortalOS/issues)**.
 - Submit translations, `.ptheme` packs or App Store entries.
 - `TG5040` and `TG3040` (Brick) owners: testing help and feedback are especially welcome!
+- Tried an RPG Maker XP/VX/Ace game with mkxp-z? Tell us whether it runs, with the device and `PortalOS/logs/ports.log`.
