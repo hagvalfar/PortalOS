@@ -93,7 +93,9 @@ setup_audio() {
   for ctl in 26 27 28 29; do            # dmix path (stock)
     tinymix set "${ctl}" 1 >/dev/null 2>&1
   done
-  [ -w /sys/class/speaker/mute ] && echo 0 > /sys/class/speaker/mute
+  # The speaker amplifier is switched by portal-powerd (headphone jack),
+  # and kept off while portal-xmb starts (speaker_hold_until_first_frame):
+  # switched on here, the codec's power-up popped before the UI appeared.
   return 0
 }
 
@@ -139,6 +141,9 @@ start_system_daemons() {
   fi
 }
 
+# Speaker off until portal-xmb has opened the audio device (see
+# speaker_hold_until_first_frame); portal-powerd reads this when it starts.
+touch /tmp/portal_speaker_hold
 start_system_daemons
 boot_mark "daemons started"
 
@@ -478,10 +483,29 @@ apply_pending_ota || true
 [ -z "${PORTAL_OTA_RESTART:-}" ] && { start_autostart_services || true; }
 boot_mark "starting portal-xmb"
 
+# portal-xmb powers up the audio codec when it opens the audio device; with
+# the speaker amplifier on, that pops. portal-powerd keeps the amplifier off
+# while ${SPEAKER_HOLD} exists: from before portal-xmb starts until 0.3 s
+# after its first frame (at most 10 s), when the codec already plays silence.
+SPEAKER_HOLD=/tmp/portal_speaker_hold
+speaker_hold_until_first_frame() {
+  rm -f /tmp/portal_first_frame
+  touch "${SPEAKER_HOLD}"
+  ( i=0
+    while [ ! -f /tmp/portal_first_frame ] && [ "${i}" -lt 40 ]; do
+      sleep 0.25 2>/dev/null || sleep 1
+      i=$((i + 1))
+    done
+    sleep 0.3 2>/dev/null
+    rm -f "${SPEAKER_HOLD}" ) </dev/null >/dev/null 2>&1 &
+}
+
 EXTRA_ARGS=""
 while true; do
+  speaker_hold_until_first_frame
   "${BIN}" --data-root "${SDCARD}" --assets "${ASSETS}" --fullscreen ${EXTRA_ARGS}
   rc=$?
+  rm -f "${SPEAKER_HOLD}"
   echo "[PortalOS] portal-xmb exited with code ${rc}"
 
   # Exit code 42 signals that portal-xmb unloaded itself to free RAM for PPSSPP.

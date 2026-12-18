@@ -494,9 +494,13 @@ bool suspend_to_ram() {
 }
 
 // Blanks screen, LEDs and Wi-Fi, suspends, and restores everything on resume.
-// Returns the monotonic time until which power key events must be ignored.
-long enter_standby(const std::vector<int>& fds) {
+// `speaker_on`: whether the speaker amplifier is on now (no headphones, no
+// hold). Returns the monotonic time until which power key events must be ignored.
+long enter_standby(const std::vector<int>& fds, bool speaker_on) {
   drain_events(fds);
+  // The amplifier stays off across suspend: with it on, the audio codec's
+  // power-down and power-up on resume popped in the speaker.
+  if (speaker_on) set_speaker_muted(true);
   const auto saved_bl = blank_backlights();
   const LedBackup saved_leds = blank_led_rings();
   const bool wifi_was_up = wifi_link_down();
@@ -509,6 +513,10 @@ long enter_standby(const std::vector<int>& fds) {
   restore_backlights(saved_bl);
   restore_led_rings(saved_leds);
   if (wifi_was_up) wifi_link_up();
+  if (speaker_on) {
+    usleep(250000);  // the codec plays silence again before the amplifier comes on
+    set_speaker_muted(false);
+  }
   drain_events(fds);
   return monotonic_ms() + kResumeGraceMs;
 }
@@ -842,7 +850,7 @@ int main(int argc, char** argv) {
       const std::string cmd = read_trimmed("/tmp/portal_power_cmd");
       unlink("/tmp/portal_power_cmd");
       if (cmd == "suspend" && access("/tmp/portal_mtp_active", F_OK) != 0) {
-        ignore_until = enter_standby(fds);
+        ignore_until = enter_standby(fds, !(speaker_held || headphones));
         apply_brightness(brightness, false);
       } else if (cmd == "poweroff") {
         trigger_poweroff();
@@ -998,7 +1006,7 @@ int main(int argc, char** argv) {
           // corrupt files the PC is writing over MTP.
           if (now - key_down_since < kPoweroffHoldMs &&
               access("/tmp/portal_mtp_active", F_OK) != 0) {
-            ignore_until = enter_standby(fds);
+            ignore_until = enter_standby(fds, !(speaker_held || headphones));
           }
         }
       }
