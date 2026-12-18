@@ -3,11 +3,11 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>PortalOS · PSP-style XMB for Trimui Smart Pro &amp; Smart Pro S</title>
-<meta name="description" content="PortalOS turns the Trimui Smart Pro S (TG5050), Trimui Smart Pro (TG5040), and Trimui Brick (TG3040) into dedicated PSP, retro & DAP handhelds: XMB in 8 languages, DAP Music Player, RPG Maker ecosystem (mkxp-z, EasyRPG & Catalog), PortalOS Sync, themes, MTP and Wi-Fi updates.">
+<title>PortalOS · PSP-style XMB and PortalRetro for Trimui handhelds</title>
+<meta name="description" content="PortalOS turns the Trimui Smart Pro S (TG5050), Smart Pro (TG5040) and Brick (TG3040) into dedicated game and media handhelds. Two home screens (the PSP-style XMB and the new retro launcher PortalRetro), covers for 12 consoles, native RPG Maker XP/VX/Ace and 2000/2003, PortalOS Sync, OldBits Hub, PortMaster, 25 apps, 31 themes, Wi-Fi updates.">
 <meta property="og:title" content="PortalOS">
-<meta property="og:description" content="A PSP-style XMB home screen for the Trimui Smart Pro S (TG5050), Trimui Smart Pro (TG5040), and Trimui Brick (TG3040).">
-<meta property="og:image" content="img/screenshots/game.png">
+<meta property="og:description" content="Two home screens for Trimui handhelds: the PSP-style XMB and PortalRetro, a retro console launcher. Native RPG Maker, PortalOS Sync, OldBits Hub, PortMaster and 25 apps.">
+<meta property="og:image" content="img/screenshots/retro-wide-games.png">
 <link rel="icon" href="img/emblem.svg" type="image/svg+xml">
 <style>
 @font-face { font-family: "Portal"; src: url("fonts/PortalSans.ttf") format("truetype"); font-weight: 400; font-display: swap; }
@@ -22,7 +22,10 @@
   --muted: #9fb0c8;
   --blue: #58b4ff;
   --ice: #9fd3ff;
-  --deep: #0012bd;
+  --red: #e63946;
+  --amber: #f4a261;
+  --teal: #2a9d8f;
+  --cobalt: #4895ef;
   --radius: 14px;
   --max: 1160px;
 }
@@ -49,10 +52,11 @@ header.top {
 .top .wrap { display: flex; align-items: center; justify-content: space-between; height: 64px; }
 .brand { display: flex; align-items: center; gap: 12px; color: #fff; font-weight: 700; font-size: 19px; letter-spacing: .3px; }
 .brand img { width: 46px; height: auto; }
-nav.links { display: flex; gap: 26px; font-size: 15px; }
+nav.links { display: flex; gap: 22px; font-size: 15px; }
 nav.links a { color: var(--muted); }
 nav.links a:hover { color: #fff; }
-@media (max-width: 720px) { nav.links a:not(.gh) { display: none; } }
+@media (max-width: 980px) { nav.links a.opt { display: none; } }
+@media (max-width: 620px) { nav.links a:not(.gh) { display: none; } }
 
 /* ---------- waves ---------- */
 .waves { position: absolute; inset: 0; overflow: hidden; pointer-events: none; z-index: 0; }
@@ -60,7 +64,8 @@ nav.links a:hover { color: #fff; }
   content: ""; position: absolute; inset: 0;
   background:
     radial-gradient(1100px 520px at 50% -10%, rgba(0, 46, 190, 0.55), transparent 70%),
-    radial-gradient(800px 400px at 85% 30%, rgba(47, 160, 254, 0.14), transparent 70%);
+    radial-gradient(800px 400px at 85% 30%, rgba(47, 160, 254, 0.14), transparent 70%),
+    radial-gradient(700px 380px at 10% 40%, rgba(230, 57, 70, 0.10), transparent 70%);
 }
 .waves svg { position: absolute; left: 0; width: 200%; height: 340px; bottom: 6%; }
 .waves .w1 { animation: drift 26s linear infinite; opacity: .55; }
@@ -75,49 +80,131 @@ nav.links a:hover { color: #fff; }
 .eyebrow { display: inline-flex; gap: 10px; align-items: center; padding: 6px 14px; border: 1px solid var(--line);
   border-radius: 999px; font-size: 13px; color: var(--muted); background: var(--panel); letter-spacing: .4px; }
 .eyebrow b { color: var(--ice); font-weight: 700; }
-h1 { font-size: clamp(36px, 5.6vw, 64px); line-height: 1.08; margin: 22px auto 16px; max-width: 900px; letter-spacing: -0.5px; }
+h1 { font-size: clamp(36px, 5.6vw, 64px); line-height: 1.08; margin: 22px auto 16px; max-width: 960px; letter-spacing: -0.5px; }
 h1 .glow { background: linear-gradient(90deg, #fff, var(--ice) 45%, var(--blue)); -webkit-background-clip: text; background-clip: text; color: transparent; }
-.lead { max-width: 690px; margin: 0 auto; color: var(--muted); font-size: 19px; }
+h1 .retro { background: linear-gradient(90deg, var(--red), var(--amber) 35%, var(--teal) 70%, var(--cobalt)); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.lead { max-width: 760px; margin: 0 auto; color: var(--muted); font-size: 19px; }
 .cta { display: flex; gap: 14px; justify-content: center; flex-wrap: wrap; margin: 32px 0 14px; }
 .btn { display: inline-flex; align-items: center; gap: 10px; padding: 13px 22px; border-radius: 12px; font-weight: 700; font-size: 16px;
   border: 1px solid var(--line); color: #fff; background: var(--panel); transition: transform .15s, background .15s, border-color .15s; }
 .btn:hover { transform: translateY(-1px); border-color: rgba(255,255,255,.25); color: #fff; }
 .btn.primary { background: linear-gradient(180deg, #2f8dff, #1559e6); border-color: transparent; box-shadow: 0 10px 30px rgba(28, 110, 255, .35); }
+.btn.retro { background: linear-gradient(180deg, #ef4b57, #b8232f); border-color: transparent; box-shadow: 0 10px 30px rgba(230, 57, 70, .30); }
 .small { font-size: 14px; color: var(--muted); }
 
-/* device mockup */
+/* device mockups */
 .device { position: relative; width: min(980px, 100%); margin: 46px auto 0; filter: drop-shadow(0 40px 60px rgba(0, 40, 140, .45)); }
+.device.brick { width: min(520px, 100%); margin: 0 auto; filter: drop-shadow(0 30px 50px rgba(120, 20, 30, .35)); }
 .device svg { width: 100%; height: auto; display: block; }
 .device .shots image { transition: opacity .9s ease; }
-.dots { display: flex; gap: 8px; justify-content: center; margin-top: 18px; }
+.dots { display: flex; gap: 8px; justify-content: center; margin-top: 18px; flex-wrap: wrap; }
 .dots button { width: 9px; height: 9px; border-radius: 50%; border: 0; padding: 0; background: rgba(255,255,255,.22); cursor: pointer; }
 .dots button.on { background: var(--ice); }
-.caption { margin-top: 10px; color: var(--muted); font-size: 14px; min-height: 22px; }
+.brick .dots button.on { background: var(--amber); }
+.caption { margin-top: 10px; color: var(--muted); font-size: 14px; min-height: 22px; text-align: center; }
 
 /* ---------- stats ---------- */
-.stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 1px; background: var(--line); border: 1px solid var(--line);
+.stats { display: grid; grid-template-columns: repeat(6, 1fr); gap: 1px; background: var(--line); border: 1px solid var(--line);
   border-radius: var(--radius); overflow: hidden; margin: 70px auto 0; }
-.stats div { background: var(--bg-2); padding: 26px 18px; text-align: center; }
-.stats b { display: block; font-size: 34px; line-height: 1.1; color: #fff; }
-.stats span { color: var(--muted); font-size: 14px; }
-@media (max-width: 760px) { .stats { grid-template-columns: repeat(2, 1fr); } }
+.stats div { background: var(--bg-2); padding: 24px 14px; text-align: center; }
+.stats b { display: block; font-size: 32px; line-height: 1.1; color: #fff; }
+.stats span { color: var(--muted); font-size: 13px; }
+@media (max-width: 900px) { .stats { grid-template-columns: repeat(3, 1fr); } }
+@media (max-width: 520px) { .stats { grid-template-columns: repeat(2, 1fr); } }
 
 /* ---------- sections ---------- */
 section { padding: 96px 0 0; }
 .kicker { color: var(--blue); font-size: 13px; letter-spacing: 3px; text-transform: uppercase; font-weight: 700; }
+.kicker.retro { color: var(--amber); }
 h2 { font-size: clamp(28px, 3.6vw, 42px); line-height: 1.15; margin: 10px 0 14px; letter-spacing: -.3px; }
-.intro { color: var(--muted); max-width: 680px; margin: 0 0 40px; }
+h3 .new, h2 .new { font-size: 11px; font-weight: 700; letter-spacing: .06em; vertical-align: middle; padding: 2px 7px; margin-left: 6px; border-radius: 99px; border: 1px solid rgba(159, 211, 255, .45); color: #9fd3ff; }
+.new.warm { border-color: rgba(244, 162, 97, .55); color: var(--amber); }
+.intro { color: var(--muted); max-width: 720px; margin: 0 0 40px; }
+
+/* two interfaces */
+.duo { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; }
+@media (max-width: 860px) { .duo { grid-template-columns: 1fr; } }
+.ui-card { border: 1px solid var(--line); border-radius: 18px; overflow: hidden; background: var(--panel); display: flex; flex-direction: column; }
+.ui-card img { width: 100%; aspect-ratio: 16 / 9; object-fit: cover; border-bottom: 1px solid var(--line); }
+.ui-card .body { padding: 22px 24px 26px; }
+.ui-card h3 { margin: 0 0 6px; font-size: 24px; }
+.ui-card p { margin: 0 0 12px; color: var(--muted); font-size: 15px; }
+.ui-card ul { margin: 0; padding-left: 18px; color: var(--muted); font-size: 15px; }
+.ui-card li { margin: 3px 0; }
+.ui-card.retro { border-color: rgba(244, 162, 97, .28); }
+.tag { display: inline-block; font-size: 12px; font-weight: 700; letter-spacing: .05em; padding: 3px 9px; border-radius: 99px; margin-bottom: 10px; }
+.tag.blue { background: rgba(88, 180, 255, .14); color: var(--ice); }
+.tag.warm { background: rgba(244, 162, 97, .15); color: var(--amber); }
+.stripe { height: 4px; background: linear-gradient(90deg, var(--red) 0 25%, var(--amber) 25% 50%, var(--teal) 50% 75%, var(--cobalt) 75%); }
+
+/* retro section */
+.retro-hero { display: grid; grid-template-columns: 1fr 1.05fr; gap: 40px; align-items: center; }
+@media (max-width: 900px) { .retro-hero { grid-template-columns: 1fr; } }
+.ticks { list-style: none; padding: 0; margin: 0; display: grid; gap: 12px; }
+.ticks li { padding-left: 30px; position: relative; color: var(--muted); font-size: 16px; }
+.ticks li b { color: #fff; }
+.ticks li::before { content: ""; position: absolute; left: 0; top: 7px; width: 14px; height: 14px; border-radius: 3px;
+  background: linear-gradient(135deg, var(--red), var(--amber)); box-shadow: 0 0 0 3px rgba(244,162,97,.12); }
 
 .cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 22px; }
-@media (max-width: 960px) { .cards { grid-template-columns: repeat(2, 1fr); } }
-@media (max-width: 620px) { .cards { grid-template-columns: 1fr; } }
+.cards.four { grid-template-columns: repeat(4, 1fr); }
+@media (max-width: 1060px) { .cards.four { grid-template-columns: repeat(3, 1fr); } }
+@media (max-width: 960px) { .cards, .cards.four { grid-template-columns: repeat(2, 1fr); } }
+@media (max-width: 620px) { .cards, .cards.four { grid-template-columns: 1fr; } }
 .card { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; transition: border-color .2s, transform .2s; }
 .card:hover { border-color: rgba(159, 211, 255, .35); transform: translateY(-2px); }
+.card.warm:hover { border-color: rgba(244, 162, 97, .45); }
 .card img { aspect-ratio: 16 / 9; width: 100%; object-fit: cover; border-bottom: 1px solid var(--line); }
+.card img.four3 { aspect-ratio: 4 / 3; }
 .card div { padding: 18px 20px 22px; }
 .card h3 { margin: 0 0 6px; font-size: 19px; }
 .card p { margin: 0; color: var(--muted); font-size: 15px; }
-.card h3 .new { font-size: 11px; font-weight: 700; letter-spacing: .06em; vertical-align: middle; padding: 2px 7px; margin-left: 6px; border-radius: 99px; border: 1px solid rgba(159, 211, 255, .45); color: #9fd3ff; }
+
+.swatches { display: grid; grid-template-columns: repeat(5, 1fr); gap: 12px; margin-top: 30px; }
+@media (max-width: 860px) { .swatches { grid-template-columns: repeat(3, 1fr); } }
+.sw { border-radius: 12px; border: 1px solid var(--line); overflow: hidden; font-size: 13px; }
+.sw .bg { height: 58px; position: relative; }
+.sw .bg i { position: absolute; bottom: 10px; width: 14px; height: 14px; border-radius: 3px; }
+.sw p { margin: 0; padding: 8px 10px 10px; background: var(--bg-2); color: var(--muted); }
+.sw p b { display: block; color: #fff; font-size: 14px; }
+
+/* rpg maker */
+.rpg { display: grid; grid-template-columns: 1.1fr 1fr; gap: 34px; align-items: start; }
+@media (max-width: 900px) { .rpg { grid-template-columns: 1fr; } }
+.rpg .shot { border-radius: 14px; border: 1px solid var(--line); box-shadow: 0 24px 50px rgba(0,0,0,.5); }
+.warn { border: 1px solid rgba(244, 162, 97, .45); background: rgba(244, 162, 97, .08); border-radius: 12px; padding: 14px 18px; color: #ffd9b8; font-size: 15px; margin: 0 0 22px; }
+.warn b { color: #fff; }
+.engines { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin: 22px 0 0; }
+@media (max-width: 700px) { .engines { grid-template-columns: 1fr; } }
+.engine { border: 1px solid var(--line); border-radius: 12px; padding: 16px 18px; background: var(--panel); }
+.engine h3 { margin: 0 0 4px; font-size: 17px; }
+.engine p { margin: 0; color: var(--muted); font-size: 14px; }
+.engine .eng-tag { font-size: 12px; color: var(--amber); font-weight: 700; letter-spacing: .04em; }
+
+/* apps */
+.apps { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; }
+@media (max-width: 960px) { .apps { grid-template-columns: repeat(2, 1fr); } }
+@media (max-width: 520px) { .apps { grid-template-columns: 1fr; } }
+.app { border: 1px solid var(--line); border-radius: 12px; padding: 16px 18px; background: var(--panel); }
+.app h3 { margin: 0 0 2px; font-size: 16px; }
+.app small { color: var(--blue); font-size: 12px; letter-spacing: .05em; text-transform: uppercase; font-weight: 700; }
+.app p { margin: 6px 0 0; color: var(--muted); font-size: 14px; }
+.app.star { border-color: rgba(244, 162, 97, .35); background: linear-gradient(180deg, rgba(244,162,97,.07), rgba(255,255,255,.02)); }
+.app.star small { color: var(--amber); }
+
+/* controls */
+.keys { width: 100%; border-collapse: collapse; font-size: 15px; }
+.keys th, .keys td { text-align: left; padding: 11px 14px; border-bottom: 1px solid var(--line); vertical-align: top; }
+.keys th { color: var(--muted); font-weight: 700; font-size: 13px; letter-spacing: .06em; text-transform: uppercase; }
+.keys td:first-child { white-space: nowrap; width: 1%; }
+.keys td.wrapcell { white-space: normal; width: auto; }
+.keys td { color: var(--muted); }
+.keys td b { color: #fff; }
+kbd { display: inline-block; font: 700 12px/1 "Portal", system-ui, sans-serif; padding: 5px 8px; border-radius: 6px; border: 1px solid rgba(255,255,255,.22);
+  border-bottom-width: 3px; background: rgba(255,255,255,.06); color: #fff; margin: 1px 2px 1px 0; }
+.keys-wrap { border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; overflow-x: auto; background: var(--bg-2); }
+.keys-wrap + .keys-wrap { margin-top: 22px; }
+.keys caption { text-align: left; padding: 14px 14px 4px; font-weight: 700; color: #fff; font-size: 17px; }
 
 /* themes */
 .themes { display: grid; grid-template-columns: 1.1fr 1fr; gap: 28px; align-items: center; }
@@ -131,11 +218,12 @@ h2 { font-size: clamp(28px, 3.6vw, 42px); line-height: 1.15; margin: 10px 0 14px
 .stack img:nth-child(1) { left: 0; top: 0; }
 .stack img:nth-child(2) { right: 0; bottom: 0; }
 
-.boots { display: grid; grid-template-columns: repeat(5, 1fr); gap: 14px; margin-top: 28px; }
-@media (max-width: 860px) { .boots { grid-template-columns: repeat(2, 1fr); } }
+.boots { display: grid; grid-template-columns: repeat(7, 1fr); gap: 12px; margin-top: 28px; }
+@media (max-width: 960px) { .boots { grid-template-columns: repeat(4, 1fr); } }
+@media (max-width: 560px) { .boots { grid-template-columns: repeat(2, 1fr); } }
 .boots figure { margin: 0; }
-.boots img { border-radius: 10px; border: 1px solid var(--line); }
-.boots figcaption { font-size: 14px; color: var(--muted); margin-top: 8px; }
+.boots img { border-radius: 8px; border: 1px solid var(--line); }
+.boots figcaption { font-size: 12px; color: var(--muted); margin-top: 6px; }
 
 /* checklist */
 .checks { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px 28px; }
@@ -143,6 +231,16 @@ h2 { font-size: clamp(28px, 3.6vw, 42px); line-height: 1.15; margin: 10px 0 14px
 .checks div { border-top: 1px solid var(--line); padding-top: 18px; }
 .checks h3 { margin: 0 0 4px; font-size: 17px; }
 .checks p { margin: 0; color: var(--muted); font-size: 15px; }
+
+/* devices */
+.devices { display: grid; grid-template-columns: repeat(3, 1fr); gap: 22px; }
+@media (max-width: 900px) { .devices { grid-template-columns: 1fr; } }
+.dev { border: 1px solid var(--line); border-radius: var(--radius); padding: 24px; background: var(--panel); }
+.dev h3 { margin: 0 0 2px; font-size: 21px; }
+.dev .code { color: var(--blue); font-size: 13px; font-weight: 700; letter-spacing: .06em; }
+.dev dl { margin: 14px 0 0; display: grid; grid-template-columns: auto 1fr; gap: 6px 14px; font-size: 14px; }
+.dev dt { color: var(--muted); }
+.dev dd { margin: 0; }
 
 /* install */
 .steps { display: grid; grid-template-columns: repeat(3, 1fr); gap: 22px; counter-reset: s; }
@@ -158,7 +256,7 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: .
 
 footer { margin-top: 110px; border-top: 1px solid var(--line); padding: 34px 0 50px; color: var(--muted); font-size: 14px; }
 footer .wrap { display: flex; justify-content: space-between; gap: 24px; flex-wrap: wrap; }
-footer nav { display: flex; gap: 22px; }
+footer nav { display: flex; gap: 22px; flex-wrap: wrap; }
 .legal { max-width: 720px; }
 </style>
 </head>
@@ -169,10 +267,13 @@ footer nav { display: flex; gap: 22px; }
   <div class="wrap">
     <a class="brand" href="#"><img src="img/emblem.svg" alt="" width="46" height="20">PortalOS</a>
     <nav class="links" aria-label="Main">
-      <a href="#features">Features</a>
-      <a href="#themes">Themes</a>
+      <a href="#portalretro">PortalRetro</a>
+      <a class="opt" href="#xmb">XMB</a>
+      <a class="opt" href="#rpgmaker">RPG Maker</a>
+      <a class="opt" href="#apps">Apps</a>
+      <a class="opt" href="#controls">Controls</a>
       <a href="#install">Install</a>
-      <a href="https://github.com/hagvalfar/PortalOS/wiki">Wiki</a>
+      <a class="opt" href="https://github.com/hagvalfar/PortalOS/wiki">Wiki</a>
       <a class="gh" href="https://github.com/hagvalfar/PortalOS">GitHub</a>
     </nav>
   </div>
@@ -190,16 +291,17 @@ footer nav { display: flex; gap: 22px; }
     </svg>
   </div>
   <div class="wrap">
-    <span class="eyebrow"><b>v0.51.2</b> Open source · Trimui Smart Pro S (TG5050), Smart Pro (TG5040) &amp; Brick (TG3040)</span>
-    <h1>The <span class="glow">PSP-style home screen</span> your Trimui Smart Pro deserves.</h1>
-    <p class="lead">PortalOS replaces the stock menu with a fast XrossMediaBar: games, music, photos, video and settings in one familiar row, with PPSSPP built in and nothing in the way.</p>
+    <span class="eyebrow"><b>v0.53.2</b> New: PortalRetro · Open source · Trimui Smart Pro S, Smart Pro &amp; Brick</span>
+    <h1>Two home screens. <span class="glow">A PSP-style XMB</span> and a <span class="retro">retro console launcher</span>.</h1>
+    <p class="lead">PortalOS replaces the stock menu of Trimui handhelds with a fast, native system: the PSP-style XrossMediaBar for PSP games and media, and <b>PortalRetro</b>, a light, tabbed launcher for 8-, 16- and 32-bit consoles with covers, themes and its own music player. Add native RPG Maker, device-to-device sync, OldBits Hub, PortMaster and an App Store with 25 apps.</p>
     <div class="cta">
       <a class="btn primary" href="#install">Download</a>
+      <a class="btn retro" href="#portalretro">Meet PortalRetro</a>
       <a class="btn" href="https://github.com/hagvalfar/PortalOS">View on GitHub</a>
     </div>
-    <p class="small">Free and open source. Runs from the SD card; remove it to boot the stock system.</p>
+    <p class="small">Free and open source (MIT). Runs from the SD card; take it out and the device boots its stock system.</p>
 
-    <div class="device" role="img" aria-label="PortalOS running on a stylised Trimui Smart Pro S">
+    <div class="device" id="dev-wide" role="img" aria-label="PortalOS running on a stylised Trimui Smart Pro S">
       <svg viewBox="-20 -20 1040 460" xmlns="http://www.w3.org/2000/svg">
         <defs>
           <linearGradient id="body" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1b2230"/><stop offset="1" stop-color="#07090e"/></linearGradient>
@@ -224,50 +326,270 @@ footer nav { display: flex; gap: 22px; }
     </div>
 
     <div class="stats">
-      <div><b>3</b><span>Trimui handhelds: Smart Pro S, Smart Pro &amp; Brick</span></div>
-      <div><b>8</b><span>UI languages, synced with PPSSPP</span></div>
-      <div><b>16</b><span>wave themes, incl. 12 PSP month colours</span></div>
-      <div><b>0</b><span>cables needed for updates (Wi-Fi OTA)</span></div>
+      <div><b>3</b><span>Trimui handhelds</span></div>
+      <div><b>2</b><span>home screens: XMB &amp; PortalRetro</span></div>
+      <div><b>13</b><span>retro systems, plus PSP, NDS &amp; Dreamcast</span></div>
+      <div><b>25</b><span>apps in the App Store</span></div>
+      <div><b>31</b><span>themes (16 XMB, 15 PortalRetro)</span></div>
+      <div><b>8</b><span>UI languages</span></div>
     </div>
   </div>
 </div>
 
-<section id="features">
+<section id="choose">
   <div class="wrap">
-    <div class="kicker">Features</div>
+    <div class="kicker">Two interfaces</div>
+    <h2>Pick the home screen that fits your handheld.</h2>
+    <p class="intro">Both run on the same fast base: the same settings, App Store, Wi-Fi updates, standby, MTP and game library. Switch between them under <b>Display &amp; Clock → Boot Interface</b>; the change applies at once.</p>
+    <div class="duo">
+      <article class="ui-card">
+        <img src="img/screenshots/game.png" alt="PortalOS XMB with the Game category" loading="lazy">
+        <div class="body">
+          <span class="tag blue">Default on Smart Pro S &amp; Smart Pro</span>
+          <h3>The PSP-style XMB</h3>
+          <p>The familiar cross of categories, flowing wave background, coldboot and gameboot. Built around PSP games with PPSSPP, plus music, photos and video.</p>
+          <ul>
+            <li>Six categories: Settings, Photo, Music, Video, Game, Store</li>
+            <li>PSP titles, icons and backgrounds read straight from ISO and CSO images</li>
+            <li>VSH quick menu, 16 wave themes incl. the 12 PSP month colours</li>
+          </ul>
+        </div>
+      </article>
+      <article class="ui-card retro">
+        <div class="stripe"></div>
+        <img src="img/screenshots/retro-wide-games.png" alt="PortalRetro on a 16:9 screen with one tile per console" loading="lazy">
+        <div class="body">
+          <span class="tag warm">New · Default on the Brick, optional on Smart Pro</span>
+          <h3>PortalRetro</h3>
+          <p>A light launcher in the style of classic consoles: tabs instead of a cross, one tile per console, big covers. Drawn natively at 1024×768 on the Brick and across the full width of 16:9 screens.</p>
+          <ul>
+            <li>Tabs: Recent, Games, Music, Pictures, Apps, System</li>
+            <li>Covers for 12 consoles, fetched automatically</li>
+            <li>15 themes with live preview, a pixel font with <i>Pixel 16</i></li>
+          </ul>
+        </div>
+      </article>
+    </div>
+  </div>
+</section>
+
+<section id="portalretro">
+  <div class="wrap retro-hero">
+    <div>
+      <div class="kicker retro">PortalRetro · New in v0.53</div>
+      <h2>A retro console launcher, drawn for the Brick.</h2>
+      <p class="intro">PortalRetro is the new home screen of the Trimui Brick and a second interface on the Smart Pro. It starts in under a second, does no work in the background, and drops to about 12 frames per second when you are not pressing anything, so the Brick stays cool and the battery lasts.</p>
+      <ul class="ticks">
+        <li><b>Recent:</b> a cover carousel of the games you played last, with play time and the day you played.</li>
+        <li><b>Games:</b> one tile per console (Game Boy, GBA, NES, SNES, PlayStation, Mega Drive, Game Gear, PC Engine and more), then a list with the cover of each game. RPG Maker games, Dreamcast, Nintendo DS and ports get their own tiles.</li>
+        <li><b>Covers for every console:</b> missing box art for 12 systems is fetched in the background from the libretro-thumbnails archive, also for file names without a region tag and for German, French, Spanish or Italian titles (<i>Pokémon Blaue Edition</i> finds <i>Pokemon - Blue Version</i>).</li>
+        <li><b>Background music:</b> 20 calm 16-bit style tracks of its own play in random order; on/off, volume and next track under <i>Display &amp; Clock</i>.</li>
+        <li><b>Music &amp; Pictures:</b> your songs with search, sorting and delete; a thumbnail grid with a zooming viewer.</li>
+        <li><b>Apps &amp; System:</b> App Store, apps and services in one list; Wi-Fi, Bluetooth, themes, settings, update and power.</li>
+        <li><b>Its own game start:</b> a loading screen in your theme's colours with cover, title and a block progress bar, and a short chiptune jingle instead of the PSP sound.</li>
+      </ul>
+    </div>
+    <div>
+      <div class="device brick" id="dev-brick" role="img" aria-label="PortalRetro running on a stylised Trimui Brick">
+        <svg viewBox="0 0 520 760" xmlns="http://www.w3.org/2000/svg">
+          <defs>
+            <linearGradient id="bbody" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2a2f3a"/><stop offset="1" stop-color="#0d1016"/></linearGradient>
+            <linearGradient id="brim" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#e63946" stop-opacity=".3"/><stop offset=".35" stop-color="#f4a261" stop-opacity=".8"/><stop offset=".7" stop-color="#2a9d8f" stop-opacity=".8"/><stop offset="1" stop-color="#4895ef" stop-opacity=".3"/></linearGradient>
+            <clipPath id="bscr"><rect x="72" y="70" width="376" height="282" rx="8"/></clipPath>
+          </defs>
+          <rect x="10" y="10" width="500" height="740" rx="46" fill="url(#bbody)" stroke="url(#brim)" stroke-width="4"/>
+          <rect x="52" y="50" width="416" height="322" rx="18" fill="#000" stroke="#3a4252" stroke-width="2"/>
+          <g class="shots" clip-path="url(#bscr)"></g>
+          <rect x="72" y="70" width="376" height="282" rx="8" fill="none" stroke="#3a4252" stroke-width="2"/>
+          <g fill="none" stroke="#56607a" stroke-width="3">
+            <path d="M118,450 h34 v34 h34 v34 h-34 v34 h-34 v-34 h-34 v-34 h34 z" stroke-linejoin="round"/>
+            <circle cx="392" cy="452" r="22"/><circle cx="438" cy="498" r="22"/><circle cx="392" cy="544" r="22"/><circle cx="346" cy="498" r="22"/>
+          </g>
+          <g font-family="Portal, sans-serif" font-size="16" fill="#56607a" text-anchor="middle">
+            <text x="392" y="458">X</text><text x="438" y="504">A</text><text x="392" y="550">B</text><text x="346" y="504">Y</text>
+          </g>
+          <rect x="196" y="610" width="48" height="12" rx="6" fill="#56607a"/><rect x="276" y="610" width="48" height="12" rx="6" fill="#56607a"/>
+          <rect x="60" y="680" width="60" height="10" rx="5" fill="#e63946" opacity=".75"/><rect x="400" y="680" width="60" height="10" rx="5" fill="#4895ef" opacity=".75"/>
+        </svg>
+        <div class="dots" role="tablist" aria-label="PortalRetro screenshots"></div>
+        <div class="caption" aria-live="polite"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="wrap" style="margin-top:56px">
+    <div class="cards four">
+      <article class="card warm"><img class="four3" src="img/screenshots/retro-recent.png" alt="PortalRetro Recent tab with a cover carousel" loading="lazy">
+        <div><h3>Recent</h3><p>Jump back into your last games with one press. Play time and last day per game; favourites are kept per game.</p></div></article>
+      <article class="card warm"><img class="four3" src="img/screenshots/retro-games.png" alt="PortalRetro Games tab in the Pixel 16 theme" loading="lazy">
+        <div><h3>One tile per console</h3><p>Every console with games on your card gets a tile with its game count; empty systems stay hidden.</p></div></article>
+      <article class="card warm"><img class="four3" src="img/screenshots/retro-list.png" alt="Game list with cover in the Green LCD theme" loading="lazy">
+        <div><h3>Lists with covers</h3><p>Scroll through a console's games with the cover of the selected one; Left and Right jump a page.</p></div></article>
+      <article class="card warm"><img class="four3" src="img/screenshots/retro-gameboot.png" alt="PortalRetro loading screen with cover and progress bar" loading="lazy">
+        <div><h3>Own loading screen <span class="new warm">New</span></h3><p>Cover, title and console in your theme's colours, a block progress bar and a short chiptune jingle.</p></div></article>
+      <article class="card warm"><img class="four3" src="img/screenshots/retro-music.png" alt="PortalRetro Music tab in the Outrun theme" loading="lazy">
+        <div><h3>Music tab</h3><p>Search with the on-screen keyboard, sort with Y, delete with X. Album art from tags or folders.</p></div></article>
+      <article class="card warm"><img class="four3" src="img/screenshots/retro-player.png" alt="PortalRetro music player with the pulse visualizer" loading="lazy">
+        <div><h3>A retro music player</h3><p>Cover or spinning record, LED progress bar, EQ and repeat badges, five visualizers and a key lock with the screen off.</p></div></article>
+      <article class="card warm"><img class="four3" src="img/screenshots/retro-photos.png" alt="PortalRetro Pictures tab in the Woodgrain theme" loading="lazy">
+        <div><h3>Pictures</h3><p>A thumbnail grid of your photos; the viewer zooms with L1/R1 and pans with the D-pad.</p></div></article>
+      <article class="card warm"><img class="four3" src="img/screenshots/retro-apps.png" alt="PortalRetro Apps tab" loading="lazy">
+        <div><h3>Apps tab</h3><p>App Store, installed apps and services with their state; X opens update, autostart and uninstall.</p></div></article>
+      <article class="card warm"><img class="four3" src="img/screenshots/retro-system.png" alt="PortalRetro System tab in the Super Lilac theme" loading="lazy">
+        <div><h3>System</h3><p>Wi-Fi, Bluetooth, themes, display, controls, performance, lights, storage, update, restart and power off.</p></div></article>
+      <article class="card warm"><img class="four3" src="img/screenshots/retro-themes.png" alt="PortalRetro theme picker with live preview" loading="lazy">
+        <div><h3>15 themes, live preview</h3><p>From the dark <i>Portal</i> to <i>Green LCD</i>, <i>CRT Amber</i> and <i>Woodgrain</i>; <i>Pixel 16</i> switches to a pixel font.</p></div></article>
+      <article class="card warm"><img class="four3" src="img/screenshots/retro-store.png" alt="App Store in the CRT Amber theme" loading="lazy">
+        <div><h3>Every page in the theme</h3><p>App Store, Wi-Fi with on-screen keyboard, Bluetooth, storage, update, key mapper, setup and toasts all follow your theme.</p></div></article>
+      <article class="card warm"><img class="four3" src="img/screenshots/retro-vsh.png" alt="Quick menu over PortalRetro" loading="lazy">
+        <div><h3>Quick menu</h3><p>MENU opens CPU profile, USB file transfer, restart and power off from any tab.</p></div></article>
+    </div>
+
+    <div class="swatches" id="swatches" aria-label="PortalRetro themes"></div>
+
+    <div class="checks" style="margin-top:48px">
+      <div><h3>Performance &amp; RetroArch</h3><p>CPU for games (power saving, auto by system, performance, maximum), show FPS, picture size (original aspect, pixel-perfect, fill), sharp or smooth filter, rewind and resume where you left off: set once for every RetroArch game; <code>retroarch.cfg</code> stays untouched.</p></div>
+      <div><h3>Boots twice as fast on the Brick</h3><p>First frame after about 12 instead of 24 seconds: logs go to RAM, Wi-Fi starts after the first frame, and the speaker stays muted until the menu is up, so there is no pop.</p></div>
+      <div><h3>Status at a glance</h3><p>Wi-Fi signal bars (crossed out when offline), Bluetooth in the accent colour while a device is connected, battery and clock.</p></div>
+      <div><h3>Brick lights</h3><p>The F1/F2 key light and the top and back LEDs: mode, colour and brightness. Standby turns all of them off.</p></div>
+      <div><h3>Frames for old consoles <span class="new warm">New</span></h3><p>Game Boy, GBA, NES, SNES, Mega Drive and more appear pixel-exact in a PortalOS frame in the console's colours. Also on the Smart Pro and Smart Pro S at 1280×720. One switch turns them off.</p></div>
+      <div><h3>Background music <span class="new warm">New</span></h3><p>20 calm 16-bit style tracks, composed for PortalOS, play in random order in the menu. On/off, volume and next track; it pauses for games, apps and the music player.</p></div>
+      <div><h3>RetroArch hotkeys <span class="new warm">New</span></h3><p>MENU opens the RetroArch menu. SELECT + START quits, SELECT + R1/L1 saves and loads a state, SELECT + R2 fast forward, SELECT + L2 rewind.</p></div>
+      <div><h3>PSP on demand</h3><p>The Brick focuses on 8- to 32-bit systems. Install <b>PPSSPP (PSP)</b> from the App Store and a PSP tile appears.</p></div>
+      <div><h3>JukaHub stays available</h3><p>Prefer JukaHub? Install it from the App Store and make it the start screen; PortalOS apps show up in its Apps screen.</p></div>
+    </div>
+  </div>
+</section>
+
+<section id="xmb">
+  <div class="wrap">
+    <div class="kicker">PSP-style XMB</div>
     <h2>Everything in one bar.</h2>
-    <p class="intro">Six categories, one row, the D-pad does the rest. PortalOS is a small native C++ / OpenGL ES program and steps aside completely while a game is running, so PPSSPP gets the whole device.</p>
+    <p class="intro">Six categories, one row, the D-pad does the rest. PortalOS is a small native C++ / OpenGL ES program and steps aside completely while a game runs, so PPSSPP gets the whole device.</p>
     <div class="cards">
       <article class="card"><img src="img/screenshots/game.png" alt="Game category with a list of games" loading="lazy">
-        <div><h3>Your PSP library</h3><p>Scans <code>/ISO</code> and <code>/PSP/GAME</code>, reads titles, icons and backgrounds from the images and fetches missing covers in the background.</p></div></article>
+        <div><h3>Your PSP library</h3><p>Scans <code>/ISO</code> and <code>/PSP/GAME</code>, reads titles, icons and backgrounds from the images (also CSO) and fetches missing covers in the background.</p></div></article>
       <article class="card"><img src="img/screenshots/settings.png" alt="Settings category" loading="lazy">
         <div><h3>Settings that make sense</h3><p>Display, controls, performance, RGB lighting, Wi-Fi, Bluetooth, storage and updates, each a single list you change with ← and →.</p></div></article>
       <article class="card"><img src="img/screenshots/vsh.png" alt="VSH quick menu over the XMB" loading="lazy">
-        <div><h3>VSH quick menu</h3><p>Press MENU or SELECT on any screen for CPU profile, fan, PPSSPP backend, USB file transfer, restart and power off.</p></div></article>
+        <div><h3>VSH quick menu</h3><p>Press MENU or SELECT on any screen for CPU profile, fan, PPSSPP backend and preset, USB file transfer, restart and power off.</p></div></article>
       <article class="card"><img src="img/screenshots/music.png" alt="Music category" loading="lazy">
-        <div><h3>Music, photos and video</h3><p>A built-in music player, a photo viewer and video playback, all browsed the XMB way.</p></div></article>
+        <div><h3>A real music player</h3><p>MP3, FLAC, M4A, OGG and WAV with album art, five visualizers, a 5-preset EQ, seek ±10 s, repeat/shuffle and a pocket mode with the screen off.</p></div></article>
       <article class="card"><img src="img/screenshots/themestore.png" alt="Theme Store list" loading="lazy">
         <div><h3>Theme Store</h3><p>Wave themes in one press, including the twelve original PSP month colours. New themes appear without an update.</p></div></article>
       <article class="card"><img src="img/screenshots/bootscreens.png" alt="Bootscreen selection" loading="lazy">
-        <div><h3>Pick your bootscreen</h3><p>Five startup screens built around the PortalOS handheld emblem, with a preview for each.</p></div></article>
-      <article class="card"><img src="img/screenshots/appstore.png" alt="App Store list" loading="lazy">
-        <div><h3>App Store <span class="new">New</span></h3><p>Apps in PortalOS's own package format, installed in the background with a checksum check. Developers publish through the <a href="https://github.com/hagvalfar/PortalOS-Apps">PortalOS-Apps</a> catalog.</p></div></article>
-      <article class="card"><img src="img/screenshots/myapps.png" alt="My Apps list with a running service" loading="lazy">
-        <div><h3>My Apps and services <span class="new">New</span></h3><p>23 apps in the store: <b>Flycast Standalone</b> (Dreamcast/NAOMI), <b>DraStic</b> (NDS Optimized), <b>JukaHub</b> (alternative UI &amp; Media Hub, optional Boot-UI on Brick TG3040), RetroArch, PortMaster, <b>mkxp-z</b>, <b>EasyRPG</b>, Moonlight, PICO-8, Pocket Controller, Syncthing, SSH and file servers — with autostart and updates.</p></div></article>
-      <article class="card"><img src="img/screenshots/store.png" alt="Store column" loading="lazy">
-        <div><h3>One Store column</h3><p>Theme Store, App Store, My Apps and Bootscreens sit side by side in the Store category.</p></div></article>
-      <article class="card"><img src="img/screenshots/portalsync-home.png" alt="PortalOS Sync app" loading="lazy">
-        <div><h3>PortalOS Sync <span class="new">New</span></h3><p>Sync PSP saves, music, pictures, themes and ROMs directly between two PortalOS handhelds over Wi-Fi (auto-discovery) or USB-C (<code>HOST ↔ DC</code>), or from a USB drive. Available in the App Store — <a href="https://github.com/hagvalfar/PortalOS/wiki/PortalOS-Sync">how it works</a>.</p></div></article>
+        <div><h3>21 bootscreens</h3><p>From the PortalOS emblem to <i>CRT Scanline Rainbow</i>, <i>Pocket Olive</i> and <i>Arcade Neon</i>, in 8 languages, with a preview for each.</p></div></article>
     </div>
+  </div>
+</section>
+
+<section id="rpgmaker">
+  <div class="wrap">
+    <div class="kicker retro">RPG Maker</div>
+    <h2>RPG Maker games, natively on your handheld.</h2>
+    <p class="intro">No Windows, no Wine: PortalOS runs RPG Maker games with native players built for the Trimui hardware. Games are folders in <code>/Roms/RPGMaker/</code> (XP/VX/Ace) or <code>/Roms/RPG2000/</code> (2000/2003) and appear under their own <i>RPG Maker</i> tile.</p>
+    <div class="rpg">
+      <div>
+        <p class="warn"><b>mkxp-z is experimental.</b> Not every RPG Maker XP/VX/Ace game runs, and some run slowly or with glitches. Games that need Windows-only DLLs may not start at all. Tell us which games work in the <a href="https://github.com/hagvalfar/PortalOS/issues">issue tracker</a>.</p>
+        <ul class="ticks">
+          <li><b>RPG Maker XP support with a compatibility layer:</b> games written for the Ruby 1.8 of RPG Maker XP are adapted on the fly for the Ruby 3.1 of mkxp-z: byte strings and regexes, <code>Thread.critical</code>, Windows temp paths, <code>return</code> inside event handlers, and file names whose case differs from the files on the card.</li>
+          <li><b>Windows calls emulated:</b> Win32API is built in; key input through <code>GetAsyncKeyState</code> reads the gamepad with the game's own key settings (START opens the menu), and DLL loaders such as RGSS Linker and FmodEx fall back to the built-in audio.</li>
+          <li><b>Older Pokémon Essentials fan games:</b> their 512×384 screen, their on-screen keyboard for names, speech bubbles and a fast GPU map renderer. Exactly the kind of game that never ran outside Windows before.</li>
+          <li><b>Tuned for the A133P:</b> CPU and GPU switch to the performance governor while a game runs, games do not wait for the display refresh, and the log shows errors and memory use.</li>
+          <li><b>RTP in one step:</b> only the RTP of the game's engine is loaded from <code>/Bios/RPGMaker/RTP/XP</code>, <code>VX</code> or <code>VXAce</code>; a game that needs the RTP says so.</li>
+        </ul>
+      </div>
+      <div>
+        <img class="shot" src="img/rpgmaker-catalog.png" alt="RPG Maker Game Catalog" loading="lazy">
+        <div class="engines">
+          <div class="engine"><span class="eng-tag">EXPERIMENTAL</span><h3>mkxp-z</h3><p>RPG Maker XP, VX and VX Ace (RGSS 1/2/3), OpenGL ES, gamepad, RTP per engine.</p></div>
+          <div class="engine"><span class="eng-tag">PLAYER</span><h3>EasyRPG Player</h3><p>RPG Maker 2000 and 2003 with MIDI, OGG/WAV and RTP support.</p></div>
+          <div class="engine"><span class="eng-tag">CATALOG</span><h3>Game Catalog</h3><p>65 curated games, 32 direct downloads, and an RTP tab that installs the official runtime packages.</p></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="apps">
+  <div class="wrap">
+    <div class="kicker">App Store</div>
+    <h2>25 apps, one press away.</h2>
+    <p class="intro">Apps in PortalOS's own package format, installed in the background with a checksum check and shown in MB and percent while they download. Services such as SSH or Syncthing switch on in <i>Apps</i> and can start with the system. Developers publish through the <a href="https://github.com/hagvalfar/PortalOS-Apps">PortalOS-Apps</a> catalog.</p>
+    <div class="apps">
+      <div class="app star"><small>Sync</small><h3>PortalOS Sync</h3><p>PSP and RPG Maker saves, music, pictures, themes and ROMs between two PortalOS handhelds over Wi-Fi (they find each other) or USB-C, or from a USB drive.</p></div>
+      <div class="app star"><small>Games</small><h3>OldBits Hub</h3><p>Installs the official OldBits Hub from oldbits.net (checksum-verified): native ports and recompilations, shown in the Games tab and in JukaHub.</p></div>
+      <div class="app star"><small>Games</small><h3>PortMaster</h3><p>Hundreds of native Linux ports. Installed ports start from the Games tab and MENU ends them. Themed for XMB and PortalRetro.</p></div>
+      <div class="app star"><small>RPG Maker</small><h3>mkxp-z · EasyRPG · Catalog</h3><p>The RPG Maker trio: two native players and a catalog with 65 games and the official RTPs.</p></div>
+      <div class="app"><small>Emulation</small><h3>RetroArch</h3><p>Libretro cores for PS1, GBA, SNES, arcade and more; PortalRetro starts games straight into it.</p></div>
+      <div class="app"><small>Emulation</small><h3>Flycast Standalone</h3><p>Dreamcast, NAOMI and Atomiswave, tuned for A133P and A523 with threaded rendering.</p></div>
+      <div class="app"><small>Emulation</small><h3>DraStic (NDS)</h3><p>Nintendo DS with threaded 3D, auto frameskip and 16:9 or 4:3 layouts.</p></div>
+      <div class="app"><small>Emulation</small><h3>PPSSPP for the Brick</h3><p>The PowerVR build of PPSSPP 2.0 brings PSP games to the Brick; plus PPSSPP game profiles.</p></div>
+      <div class="app"><small>Tools</small><h3>JukaHub</h3><p>A controller-first UI and media hub; can be the start screen and shows PortalOS apps.</p></div>
+      <div class="app"><small>Streaming</small><h3>Moonlight</h3><p>Stream games from your PC to the handheld.</p></div>
+      <div class="app"><small>Games</small><h3>PICO-8 · itch.io</h3><p>The fantasy console with its settings, and your itch.io library.</p></div>
+      <div class="app"><small>ROMs</small><h3>Grout (RomM) · Cheats</h3><p>Your RomM server on the go, and an up-to-date PSP <code>cheat.db</code>.</p></div>
+      <div class="app"><small>Media</small><h3>Audiobookshelf</h3><p>Audiobooks and podcasts from your own Audiobookshelf server.</p></div>
+      <div class="app"><small>Tools</small><h3>Pocket Controller</h3><p>Use the handheld as a game controller for your PC.</p></div>
+      <div class="app"><small>Services</small><h3>SSH · FTP · Web Terminal</h3><p>Dropbear SSH, an FTP server and a terminal in the browser.</p></div>
+      <div class="app"><small>Services</small><h3>Syncthing · File servers</h3><p>Keep saves in sync with your PC; upload files from any browser.</p></div>
+    </div>
+  </div>
+</section>
+
+<section id="controls">
+  <div class="wrap">
+    <div class="kicker">Controls</div>
+    <h2>The shortcuts worth knowing.</h2>
+    <p class="intro">The same keys work in both home screens. Confirm and Back can be swapped, and every button can be remapped in the key mapper.</p>
+    <div class="keys-wrap"><table class="keys">
+      <caption>Everywhere (menu and games)</caption>
+      <thead><tr><th>Keys</th><th>Action</th></tr></thead>
+      <tbody>
+        <tr><td><kbd>Power</kbd></td><td><b>Standby.</b> Screen, lights and Wi-Fi off, the device sleeps; press again to wake (Wi-Fi reconnects on its own).</td></tr>
+        <tr><td><kbd>Power</kbd> hold 2.5 s</td><td><b>Shut down cleanly</b>, also out of a game that hangs.</td></tr>
+        <tr><td><kbd>Vol +</kbd> <kbd>Vol −</kbd></td><td><b>Volume</b> in 20 steps with an on-screen bar, remembered across reboots.</td></tr>
+        <tr><td><kbd>START</kbd> + <kbd>Vol +</kbd>/<kbd>Vol −</kbd></td><td><b>Brightness</b> in 10 steps.</td></tr>
+        <tr><td><kbd>FN</kbd> switch</td><td>Your quick action (mute, performance, lights off, …), set under Controls.</td></tr>
+      </tbody>
+    </table></div>
+    <div class="keys-wrap"><table class="keys">
+      <caption>In the menu (XMB and PortalRetro)</caption>
+      <thead><tr><th>Keys</th><th>Action</th></tr></thead>
+      <tbody>
+        <tr><td><kbd>A</kbd> / <kbd>B</kbd></td><td>Confirm / back (swappable).</td></tr>
+        <tr><td><kbd>L1</kbd> <kbd>R1</kbd></td><td>Previous / next category (XMB) or tab (PortalRetro).</td></tr>
+        <tr><td><kbd>X</kbd></td><td>Options: app menu, delete a song, set as wallpaper, reload a cover.</td></tr>
+        <tr><td><kbd>Y</kbd></td><td>Sort the music list.</td></tr>
+        <tr><td><kbd>MENU</kbd> / <kbd>SELECT</kbd></td><td><b>Quick menu (VSH)</b> from any screen: CPU profile, USB file transfer, restart, power off.</td></tr>
+        <tr><td><kbd>Left</kbd> <kbd>Right</kbd></td><td>Change a setting; in long lists, jump a page.</td></tr>
+        <tr><td><kbd>SELECT</kbd> + <kbd>START</kbd> hold</td><td>Leave the input tester.</td></tr>
+      </tbody>
+    </table></div>
+    <div class="keys-wrap"><table class="keys">
+      <caption>In games and apps</caption>
+      <thead><tr><th>Keys</th><th>Action</th></tr></thead>
+      <tbody>
+        <tr><td><kbd>MENU</kbd></td><td><b>PSP (PPSSPP):</b> pause menu.</td></tr>
+        <tr><td><kbd>MENU</kbd> hold 1.5 s</td><td><b>PSP (PPSSPP):</b> save a state and return to PortalOS.</td></tr>
+        <tr><td><kbd>MENU</kbd></td><td><b>Ports, RPG Maker games, OldBits:</b> end the game and return to PortalOS.</td></tr>
+        <tr><td><kbd>SELECT</kbd> + <kbd>START</kbd></td><td>Quits most PortMaster ports.</td></tr>
+        <tr><td><kbd>START</kbd> / <kbd>SELECT</kbd></td><td><b>RPG Maker XP games:</b> START opens the game menu, SELECT is F5.</td></tr>
+        <tr><td><kbd>MENU</kbd></td><td><b>RetroArch games:</b> RetroArch menu.</td></tr>
+        <tr><td><kbd>SELECT</kbd> + <kbd>START</kbd></td><td><b>RetroArch games:</b> quit. <kbd>SELECT</kbd> + <kbd>R1</kbd>/<kbd>L1</kbd> save/load state, + <kbd>R2</kbd> fast forward, + <kbd>L2</kbd> rewind.</td></tr>
+        <tr><td colspan="2" class="wrapcell">Music player: <kbd>L1</kbd>/<kbd>R1</kbd> track, <kbd>Left</kbd>/<kbd>Right</kbd> ±10 s, <kbd>X</kbd> repeat/shuffle, <kbd>Y</kbd> EQ, <kbd>Up</kbd>/<kbd>Down</kbd> visualizer, <kbd>SELECT</kbd> key lock with the screen off.</td></tr>
+      </tbody>
+    </table></div>
+    <p class="note">The full list, per screen, is on the <a href="https://github.com/hagvalfar/PortalOS/wiki/Controls-and-Usage">Controls &amp; Shortcuts</a> wiki page.</p>
   </div>
 </section>
 
 <section id="themes">
   <div class="wrap themes">
     <div>
-      <div class="kicker">Themes</div>
+      <div class="kicker">XMB themes &amp; bootscreens</div>
       <h2>Every month, every colour.</h2>
-      <p class="intro">The XMB background follows the colour you pick, from January Silver to December Crimson, or changes with the calendar like the original.</p>
+      <p class="intro">The XMB background follows the colour you pick, from January Silver to December Crimson, or changes with the calendar like the original. 21 bootscreens greet you at power-on.</p>
       <div class="chips" id="chips"></div>
     </div>
     <div class="stack">
@@ -276,13 +598,7 @@ footer nav { display: flex; gap: 22px; }
     </div>
   </div>
   <div class="wrap">
-    <div class="boots">
-      <figure><img src="img/bootscreens/emblem_thumb.png" alt="" loading="lazy"><figcaption>Emblem (default)</figcaption></figure>
-      <figure><img src="img/bootscreens/silhouette_thumb.png" alt="" loading="lazy"><figcaption>Silhouette</figcaption></figure>
-      <figure><img src="img/bootscreens/glass_thumb.png" alt="" loading="lazy"><figcaption>Glass</figcaption></figure>
-      <figure><img src="img/bootscreens/wave_thumb.png" alt="" loading="lazy"><figcaption>Wave</figcaption></figure>
-      <figure><img src="img/bootscreens/classic_thumb.png" alt="" loading="lazy"><figcaption>Classic</figcaption></figure>
-    </div>
+    <div class="boots" id="boots"></div>
   </div>
 </section>
 
@@ -292,19 +608,33 @@ footer nav { display: flex; gap: 22px; }
     <h2>The small things, done.</h2>
     <p class="intro">The parts you notice when they are missing.</p>
     <div class="checks">
-      <div><h3>Standby that works</h3><p>Short press on Power sleeps, the next press wakes. Hold for a clean shutdown.</p></div>
-      <div><h3>Volume everywhere</h3><p>20 steps, remembered across reboots, with the same volume bar in the menu and in games.</p></div>
+      <div><h3>Standby that works</h3><p>Short press on Power sleeps, the next press wakes and Wi-Fi comes back on its own. Hold for a clean shutdown.</p></div>
+      <div><h3>Wi-Fi that reconnects</h3><p>A check every 30 seconds brings Wi-Fi back if it went down; saved networks never ask for their password again.</p></div>
       <div><h3>USB file transfer</h3><p>Plug into a PC and copy games, music and themes over MTP while PortalOS keeps running.</p></div>
-      <div><h3>Fast boot, big libraries <span class="new">New</span></h3><p>The menu is up right away while games and media load in the background; each game is read only once. Settings survive a sudden power loss.</p></div>
-      <div><h3>Updates over Wi-Fi</h3><p>New versions install from Settings, verified by checksum, with a rollback if anything fails.</p></div>
+      <div><h3>Updates over Wi-Fi</h3><p>New versions install from Settings, verified by checksum, with a full rollback if anything fails.</p></div>
+      <div><h3>Fast boot, big libraries</h3><p>The menu is up right away while games and media load in the background; each game is read only once.</p></div>
       <div><h3>Correct time, automatically</h3><p>The clock syncs over the internet as soon as you are online, with time zones and daylight saving.</p></div>
       <div><h3>Uses the whole card</h3><p>The SD card is expanded to its full size after the first-time setup.</p></div>
-      <div><h3>Input tester and remapper</h3><p>Check every button and stick, and remap them if you like. Both live in My Apps.</p></div>
-      <div><h3>8 languages built in</h3><p>English, Deutsch, Español, Français, Italiano, Português, Polski and 日本語 — file-based and synced to PPSSPP.</p></div>
-      <div><h3>Native RPG Maker &amp; Game Catalog <span class="new">New</span></h3><p>Install <b>mkxp-z</b> (XP/VX/Ace), <b>EasyRPG</b> (2000/2003) and the <b>RPG Maker Game Catalog</b> (65 curated games) from the App Store — <a href="https://github.com/hagvalfar/PortalOS/wiki/RPG-Maker-Catalog">catalog</a> · <a href="https://github.com/hagvalfar/PortalOS/wiki/MKXP-Z">mkxp-z</a> · <a href="https://github.com/hagvalfar/PortalOS/wiki/EasyRPG">EasyRPG</a>.</p></div>
-      <div><h3>DAP Music Player &amp; Pocket Hold <span class="new">New</span></h3><p>Native MP3/FLAC/M4A streaming with 5 real-time visualizers, 5-preset software EQ, seek ±10s, repeat/shuffle and screen-off pocket hold — <a href="https://github.com/hagvalfar/PortalOS/wiki/DAP-Music-Player">DAP guide</a>.</p></div>
-      <div><h3>Dreamcast, NDS &amp; JukaHub UI <span class="new">New</span></h3><p>Install <b>Flycast Standalone v2.7</b> (Dreamcast/NAOMI), <b>DraStic</b> (NDS Optimized) and <b>JukaHub</b> from the App Store — Trimui Brick (<code>TG3040</code>) users can even toggle <b>Boot Interface: JukaHub</b> right in Settings.</p></div>
+      <div><h3>Your own boot logo</h3><p>The power-on logo shows PortalOS instead of the stock logo on all three devices, with a backup of the original.</p></div>
+      <div><h3>8 languages built in</h3><p>English, Deutsch, Español, Français, Italiano, Português, Polski and 日本語, synced to PPSSPP.</p></div>
+      <div><h3>Input tester and key mapper</h3><p>Check every button and stick, and remap them if you like.</p></div>
+      <div><h3>Firmware SSH off</h3><p>One switch stops the stock SSH server at once and at every boot.</p></div>
       <div><h3>Stock system stays</h3><p>PortalOS lives on the SD card. Take it out and the device boots its original software.</p></div>
+    </div>
+  </div>
+</section>
+
+<section id="devices">
+  <div class="wrap">
+    <div class="kicker">Devices</div>
+    <h2>Made for three Trimui handhelds.</h2>
+    <div class="devices">
+      <div class="dev"><span class="code">TG5050</span><h3>Trimui Smart Pro S</h3>
+        <dl><dt>Chip</dt><dd>Allwinner A523, Mali-G57</dd><dt>Screen</dt><dd>4.96" 1280×720</dd><dt>Home screen</dt><dd>XMB (PortalRetro optional)</dd><dt>Focus</dt><dd>PSP with PPSSPP, fan control</dd></dl></div>
+      <div class="dev"><span class="code">TG5040</span><h3>Trimui Smart Pro</h3>
+        <dl><dt>Chip</dt><dd>Allwinner A133P, PowerVR GE8300</dd><dt>Screen</dt><dd>4.96" 1280×720</dd><dt>Home screen</dt><dd>XMB (PortalRetro optional)</dd><dt>Focus</dt><dd>PSP with PPSSPP 2.0 PowerVR, RPG Maker</dd></dl></div>
+      <div class="dev"><span class="code">TG3040</span><h3>Trimui Brick</h3>
+        <dl><dt>Chip</dt><dd>Allwinner A133P, PowerVR GE8300</dd><dt>Screen</dt><dd>3.2" 1024×768 (4:3)</dd><dt>Home screen</dt><dd>PortalRetro</dd><dt>Focus</dt><dd>8-, 16- and 32-bit consoles with RetroArch</dd></dl></div>
     </div>
   </div>
 </section>
@@ -312,76 +642,119 @@ footer nav { display: flex; gap: 22px; }
 <section id="install">
   <div class="wrap">
     <div class="kicker">Install</div>
-    <h2>Three steps to the XMB.</h2>
+    <h2>Three steps to your new home screen.</h2>
     <div class="steps">
-      <div class="step"><h3>Download</h3><p>Pick your device from the releases: <code>TG5050</code> (Smart Pro S), <code>TG5040</code> (Smart Pro, PPSSPP 2.0 PowerVR), or <code>TG3040</code> (Trimui Brick 4:3 Retro Edition).</p></div>
+      <div class="step"><h3>Download</h3><p>Pick the image for your device from the releases: <code>TG5050</code> (Smart Pro S), <code>TG5040</code> (Smart Pro, PPSSPP 2.0 PowerVR) or <code>TG3040</code> (Brick with PortalRetro).</p></div>
       <div class="step"><h3>Flash the SD card</h3><p>Write the <code>.img.xz</code> file to a microSD card with balenaEtcher or Raspberry Pi Imager. No unpacking needed.</p></div>
       <div class="step"><h3>Boot and set up</h3><p>Insert the card and switch on. The setup wizard asks for language, Wi-Fi, time and theme, then expands the card.</p></div>
     </div>
     <div class="downloads">
       <a class="btn primary" href="https://github.com/hagvalfar/PortalOS/releases">Get the latest release</a>
       <a class="btn" href="https://github.com/hagvalfar/PortalOS/wiki/Installation-and-Flashing">Installation guide</a>
+      <a class="btn" href="https://github.com/hagvalfar/PortalOS/wiki/PortalRetro">PortalRetro guide</a>
       <a class="btn" href="https://github.com/hagvalfar/PortalOS/blob/main/docs/PATCHNOTES.md">Patch notes</a>
       <script type='text/javascript' src='https://storage.ko-fi.com/cdn/widget/Widget_2.js'></script><script type='text/javascript'>kofiwidget2.init('Support me on Ko-fi', '#72a4f2', 'A3T32CK6UE');kofiwidget2.draw();</script>
     </div>
-    <p class="note">Already on PortalOS v0.43.2 or later? Use <b>Settings → System Update</b> instead (or extract the matching <code>PortalOS-TG5050-OTA.tar.gz</code>, <code>PortalOS-TG5040-OTA.tar.gz</code>, or <code>PortalOS-TG3040-OTA.tar.gz</code>). No games, BIOS files or cover art are included.</p>
+    <p class="note">Already on PortalOS? Use <b>Settings → System Update</b> (or extract the matching <code>PortalOS-TG5050-OTA.tar.gz</code>, <code>PortalOS-TG5040-OTA.tar.gz</code> or <code>PortalOS-TG3040-OTA.tar.gz</code>). No games, BIOS files or cover art are included.</p>
   </div>
 </section>
 </main>
 
 <footer>
   <div class="wrap">
-    <p class="legal">PortalOS is free software. PPSSPP and mkxp-z are licensed under the GPL v2+, uMTP-Responder under the GPL v3, the M PLUS 1p font under the SIL Open Font License. PortalOS is not affiliated with or endorsed by Sony Interactive Entertainment or Trimui. “PSP” and “XMB” are trademarks of their respective owners.</p>
+    <p class="legal">PortalOS is free software under the MIT license. PPSSPP and mkxp-z are licensed under the GPL v2+, uMTP-Responder under the GPL v3, the M PLUS 1p font under the SIL Open Font License. OldBits Hub is proprietary and is downloaded from its author. Game covers come from the libretro-thumbnails project. PortalOS is not affiliated with or endorsed by Sony Interactive Entertainment, Trimui, Nintendo or any other console maker. “PSP” and “XMB” are trademarks of their respective owners. The games shown in the PortalRetro screenshots are made up.</p>
     <nav aria-label="Footer"><a href="https://github.com/hagvalfar/PortalOS">GitHub</a><a href="https://github.com/hagvalfar/PortalOS/releases">Releases</a><a href="https://github.com/hagvalfar/PortalOS/wiki">Documentation</a><a href="https://github.com/hagvalfar/PortalOS/wiki/Roadmap">Roadmap</a><a href="https://ko-fi.com/A3T32CK6UE">Ko-fi</a></nav>
   </div>
 </footer>
 
 <script>
 (() => {
-  const shots = [
-    ["game", "Your games, read straight from the ISO images"],
-    ["settings", "Settings, grouped the way the PSP did"],
+  const ns = "http://www.w3.org/2000/svg";
+  function carousel(root, shots, x, y, w, h, period) {
+    const g = root.querySelector(".shots");
+    const dots = root.querySelector(".dots");
+    const cap = root.querySelector(".caption");
+    const imgs = shots.map(([name], i) => {
+      const im = document.createElementNS(ns, "image");
+      im.setAttribute("href", `img/screenshots/${name}.png`);
+      im.setAttribute("x", x); im.setAttribute("y", y);
+      im.setAttribute("width", w); im.setAttribute("height", h);
+      im.setAttribute("preserveAspectRatio", "xMidYMid slice");
+      im.style.opacity = i === 0 ? 1 : 0;
+      g.appendChild(im);
+      const b = document.createElement("button");
+      b.setAttribute("aria-label", shots[i][1]);
+      b.addEventListener("click", () => { show(i); restart(); });
+      dots.appendChild(b);
+      return im;
+    });
+    let cur = 0, timer = null;
+    function show(i) {
+      imgs[cur].style.opacity = 0; dots.children[cur].classList.remove("on");
+      cur = i;
+      imgs[cur].style.opacity = 1; dots.children[cur].classList.add("on");
+      cap.textContent = shots[cur][1];
+    }
+    function restart() {
+      clearInterval(timer);
+      if (!matchMedia("(prefers-reduced-motion: reduce)").matches) {
+        timer = setInterval(() => show((cur + 1) % shots.length), period);
+      }
+    }
+    show(0); restart();
+  }
+
+  carousel(document.getElementById("dev-wide"), [
+    ["retro-wide-games", "PortalRetro on the Smart Pro: one tile per console"],
+    ["game", "The XMB: your PSP games, read straight from the ISO images"],
+    ["retro-wide-recent", "PortalRetro Recent tab in the Red & Cream theme"],
+    ["settings", "XMB settings, grouped the way the PSP did"],
     ["music", "Music, photos and video in the same bar"],
     ["vsh", "The VSH quick menu, one press away"],
     ["theme-december", "PSP December Crimson theme"],
-    ["themestore", "Theme Store with the twelve PSP month colours"],
     ["appstore", "The App Store"],
-    ["myapps", "My Apps with a running service"],
-    ["portalsync-home", "PortalOS Sync — device-to-device & USB sync"],
+    ["portalsync-home", "PortalOS Sync: device-to-device and USB sync"],
     ["coldboot", "The PortalOS coldboot"],
+  ], 245, 62, 510, 287, 3800);
+
+  carousel(document.getElementById("dev-brick"), [
+    ["retro-recent", "Recent: your last games with play time"],
+    ["retro-games", "Games: one tile per console (Pixel 16 theme)"],
+    ["retro-list", "A console's games with covers (Green LCD theme)"],
+    ["retro-gameboot", "The new loading screen (Swirl Orange theme)"],
+    ["retro-music", "Music with search and sorting (Outrun theme)"],
+    ["retro-player", "The retro music player (Arcade Neon theme)"],
+    ["retro-photos", "Pictures (Woodgrain theme)"],
+    ["retro-apps", "Apps, services and the App Store"],
+    ["retro-system", "System (Super Lilac theme)"],
+    ["retro-themes", "15 themes with live preview"],
+  ], 72, 70, 376, 282, 3200);
+
+  const retroThemes = [
+    ["Portal", "#0A0D14", "#121826", ["#E63946", "#F4A261", "#2A9D8F", "#4895EF"]],
+    ["Pixel 16", "#1A1C2C", "#29366F", ["#B13E53", "#EF7D57", "#38B764", "#41A6F6"]],
+    ["Green LCD", "#9BBC0F", "#8BAC0F", ["#0F380F", "#306230", "#0F380F", "#306230"]],
+    ["Pocket Grey", "#CBCBC3", "#B2B2AA", ["#8B1E3F", "#3A3A8C", "#202020", "#6E6E6E"]],
+    ["Red & Cream", "#F1E9D2", "#E4D9BC", ["#B22222", "#C9A227", "#3A2A1E", "#7A1F1F"]],
+    ["Super Lilac", "#2B2540", "#3D3359", ["#D2322D", "#F5C518", "#2E9E4B", "#3C5EC9"]],
+    ["Mega Black", "#0B0B0B", "#1A1A1A", ["#E4002B", "#FFB81C", "#B8B8B8", "#1E64C8"]],
+    ["Grey Disc", "#2E3138", "#3B3F48", ["#3EB489", "#E0443E", "#5B8DEF", "#E68FC2"]],
+    ["Swirl Orange", "#0E1A2B", "#14263D", ["#F57C20", "#FFB067", "#E85D04", "#4AA3DF"]],
+    ["Red Vision", "#000000", "#0C0000", ["#FF0000", "#B00000", "#FF5050", "#800000"]],
+    ["Arcade Neon", "#07010F", "#12021F", ["#FF2BD6", "#00E5FF", "#FFE600", "#7CFF4F"]],
+    ["Outrun", "#1B0B3A", "#4A1450", ["#FF3D7F", "#FF9E3D", "#FFD23F", "#3DD9FF"]],
+    ["CRT Amber", "#0D0700", "#150B00", ["#FFB000", "#CC8C00", "#FFCC4D", "#996900"]],
+    ["CRT Phosphor", "#000A02", "#001405", ["#33FF66", "#22CC52", "#99FFB3", "#117A33"]],
+    ["Woodgrain", "#2A1A10", "#3A2416", ["#D9542B", "#E8A33C", "#C08040", "#F3E6D3"]],
   ];
-  const ns = "http://www.w3.org/2000/svg";
-  const g = document.querySelector(".device .shots");
-  const dots = document.querySelector(".device .dots");
-  const cap = document.querySelector(".device .caption");
-  const imgs = shots.map(([name], i) => {
-    const im = document.createElementNS(ns, "image");
-    im.setAttribute("href", `img/screenshots/${name}.png`);
-    im.setAttribute("x", 245); im.setAttribute("y", 62);
-    im.setAttribute("width", 510); im.setAttribute("height", 287);
-    im.setAttribute("preserveAspectRatio", "xMidYMid slice");
-    im.style.opacity = i === 0 ? 1 : 0;
-    g.appendChild(im);
-    const b = document.createElement("button");
-    b.setAttribute("aria-label", shots[i][1]);
-    b.addEventListener("click", () => { show(i); restart(); });
-    dots.appendChild(b);
-    return im;
-  });
-  let cur = 0, timer = null;
-  function show(i) {
-    imgs[cur].style.opacity = 0; dots.children[cur].classList.remove("on");
-    cur = i;
-    imgs[cur].style.opacity = 1; dots.children[cur].classList.add("on");
-    cap.textContent = shots[cur][1];
+  const sw = document.getElementById("swatches");
+  for (const [n, a, b, acc] of retroThemes) {
+    const d = document.createElement("div");
+    d.className = "sw";
+    const dots = acc.map((c, i) => `<i style="left:${12 + i * 20}px;background:${c}"></i>`).join("");
+    d.innerHTML = `<div class="bg" style="background:linear-gradient(180deg, ${a}, ${b})">${dots}</div><p><b>${n}</b>PortalRetro theme</p>`;
+    sw.appendChild(d);
   }
-  function restart() {
-    clearInterval(timer);
-    if (!matchMedia("(prefers-reduced-motion: reduce)").matches) {
-      timer = setInterval(() => show((cur + 1) % shots.length), 3800);
-    }
-  }
-  show(0); restart();
 
   const months = [
     ["January", "Silver", "#cdd7e1"], ["February", "Gold", "#e1c341"], ["March", "Spring Green", "#73c34b"],
@@ -395,6 +768,20 @@ footer nav { display: flex; gap: 22px; }
     d.className = "chip";
     d.innerHTML = `<i style="background:linear-gradient(135deg, ${c}, ${c}66)"></i><b>${m}</b>${n}`;
     chips.appendChild(d);
+  }
+
+  const boots = [
+    ["emblem", "PortalOS Emblem"], ["silhouette", "Silhouette"], ["glass", "Glass"], ["wave", "Wave"], ["classic", "Classic"],
+    ["retro", "Retro"], ["starfield", "Warp"], ["brick_minimal", "Brick Minimal"], ["brick_neon_grid", "Brick Neon Grid"],
+    ["brick_lcd", "Brick Dot Matrix"], ["brick_glass", "Brick Glass"], ["smartpro_wave", "Smart Pro Wave"], ["smartpro_cyber", "Cyber Glow"],
+    ["smartpro_carbon", "Matte Carbon"], ["smartpro_horizon", "Horizon"], ["crt_rainbow", "CRT Scanline Rainbow"], ["outrun", "80s Synthwave"],
+    ["polygon", "Polygon Era"], ["quad_stripe", "Quad Stripe"], ["pocket_olive", "Pocket Olive"], ["arcade_neon", "Arcade Neon"],
+  ];
+  const bootsEl = document.getElementById("boots");
+  for (const [f, n] of boots) {
+    const fig = document.createElement("figure");
+    fig.innerHTML = `<img src="img/bootscreens/${f}_thumb.png" alt="" loading="lazy"><figcaption>${n}</figcaption>`;
+    bootsEl.appendChild(fig);
   }
 })();
 </script>
