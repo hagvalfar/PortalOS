@@ -91,7 +91,7 @@ BIOS files go where RetroArch expects them (`/Bios`). PortalOS ships no games an
 
 ## 5. Covers
 
-Missing box art is fetched in the background (needs Wi-Fi; switch: *Auto Boxart Scraper*) from the [libretro-thumbnails](https://github.com/libretro-thumbnails) archive on GitHub, for Game Boy, Game Boy Color, Game Boy Advance, NES, SNES, PlayStation, Mega Drive, Master System, Game Gear, Mega-CD, Amiga and PC Engine. Covers are saved to `/Imgs/<console>/`. Titles without a region tag are tried as USA, Europe, World and Japan. Arcade games have no covers. **X → Reload Cover** on a game looks it up again.
+Missing box art is fetched in the background (needs Wi-Fi; switch: *Auto Boxart Scraper*) from the [libretro-thumbnails](https://github.com/libretro-thumbnails) archive on GitHub, for Game Boy, Game Boy Color, Game Boy Advance, NES, SNES, PlayStation, Mega Drive, Master System, Game Gear, Mega-CD, Amiga and PC Engine. Covers are saved to `/Imgs/<console>/`. The scraper loads the archive's full list of names once per console (cached for 14 days) and picks the closest one, in any language: *Pokemon Blaue Edition* finds *Pokemon - Blaue Edition (Germany)*, *Pokemon - Version Bleue (France)* its French cover. Accents, region tags (also GoodTools codes like `(G)`), and the words for "Edition"/"Version" are taken into account; Game Boy and Game Boy Color games are looked up in both archives. Arcade games have no covers. **X → Reload Cover** on a game looks it up again.
 
 You can also copy your own covers into `/Imgs/<console>/<rom name without extension>.png`.
 

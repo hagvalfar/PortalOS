@@ -28,6 +28,9 @@ Alles **lokal committet, nicht gepusht, nichts veröffentlicht** (Website nicht 
 | Version | `0.51.3` → **`0.52.0`** in `CMakeLists.txt` und `src/core/network.hpp` (für die SD-Images) | siehe Commit „Version 0.52.0“ |
 | SD-Images | lokal nach `dist/` gebaut (nicht committet, nicht hochgeladen), siehe unten | — |
 
+### Cover-Scraper mehrsprachig (2026-12-18 nachmittags)
+Problem (Gerätetest): deutsche ROM-Namen bekamen kein Cover. Jetzt (`src/media/psp_scanner.cpp`): `thumbnail_index()` lädt per GitHub-API (2 Requests/System: Root-Tree → `Named_Boxarts`-Tree) alle Namen, Cache `cache/thumb-index/<repo>.txt` 14 Tage; `best_thumbnail_name()` vergleicht Wortlisten (Akzente/Umlaute weg, ()/[] weg, edition/edicion/versione/… = version; 2. Durchgang übersetzt Farbwörter DE/FR/ES/IT/PL → EN), Bonus für Region aus dem ROM-Namen (auch GoodTools `(G)` …), Abzug für Beta/Proto/Hack. GB↔GBC werden beide durchsucht. Danach alte Rate-Kandidaten als Fallback. Not-found-Marker umbenannt (`.notfound2`, `.notfound-gh2`) → alte Fehlschläge werden einmal neu versucht. Tests in `tests/test_core.cpp`; PC-Abgleich mit den echten ROM-Namen der Brick (33 Stück) alle korrekt. `portal-xmb` (tg3040) per MTP kopiert + `cmp`; Gerätetest steht aus. GitHub-API-Limit ohne Login: 60 Requests/Stunde (13 Systeme × 2 = 26).
+
 ### Vorschlag GitHub-„About“-Text (lokal nicht setzbar, Nutzer muss ihn auf GitHub eintragen)
 > PSP-style XMB and PortalRetro retro launcher for Trimui Smart Pro S, Smart Pro and Brick. Native RPG Maker (experimental mkxp-z, EasyRPG), PortalOS Sync, OldBits Hub, PortMaster and 25 apps.
 

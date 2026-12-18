@@ -59,6 +59,11 @@ std::vector<PspGameEntry> scan_ports(const std::string& data_root);
 // Normalizes a game title for Libretro Thumbnails naming conventions.
 std::string normalize_libretro_title(const std::string& title);
 
+// The libretro-thumbnails name in `names` that fits a ROM or game name best
+// (any language and region; accents, tags and "Edition"/"Version" ignored),
+// or "" when none is close enough.
+std::string best_thumbnail_name(const std::vector<std::string>& names, const std::string& rom_name);
+
 // Scrapes boxart/title image from Libretro Thumbnails into <data_root>/cache/<id>/boxart.png.
 // Returns true if game.icon_path was populated (either from cache or newly downloaded).
 // Marks a game as "no cover" only when the server answered 404 for every

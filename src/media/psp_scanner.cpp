@@ -17,6 +17,9 @@
 #include <functional>
 #include <sstream>
 #include <unordered_map>
+#include <mutex>
+#include <chrono>
+#include <atomic>
 #include <zlib.h>
 
 namespace portal {
@@ -746,6 +749,266 @@ void push_unique(std::vector<std::string>& v, const std::string& s) {
   if (!s.empty() && std::find(v.begin(), v.end(), s) == v.end()) v.push_back(s);
 }
 
+// ---------------------------------------------------------------------------
+// Matching ROM names against the box art names of a libretro-thumbnails
+// repository. ROMs are often named by hand ("Pokemon Blaue Edition.gb"); the
+// archive uses No-Intro names with every regional release
+// ("Pokemon - Blaue Edition (Germany) (SGB Enhanced)"). Guessing
+// "<title> (USA)" found only English names, so the list of all names is
+// loaded once per system and the closest one is picked.
+
+// One lower-case ASCII word list: accents and umlauts lose their marks, tags
+// in () and [] go, punctuation splits words, and the words for "edition" /
+// "version" of the supported languages count as one.
+std::vector<std::string> title_words(const std::string& in, bool translate) {
+  std::string flat;
+  flat.reserve(in.size());
+  int depth = 0;
+  for (size_t i = 0; i < in.size(); ++i) {
+    const unsigned char c = static_cast<unsigned char>(in[i]);
+    if (c == '(' || c == '[') { ++depth; continue; }
+    if (c == ')' || c == ']') { if (depth > 0) --depth; flat.push_back(' '); continue; }
+    if (depth > 0) continue;
+    if (c == 0xC3 && i + 1 < in.size()) {  // Latin-1 letters in UTF-8
+      const unsigned char d = static_cast<unsigned char>(in[++i]);
+      static const char* kMap = "AAAAAAACEEEEIIIIDNOOOOOxOUUUUYTsaaaaaaaceeeeiiiidnooooo/ouuuuyty";
+      if (d >= 0x80 && d <= 0xBF) {
+        const unsigned char m = static_cast<unsigned char>(kMap[d - 0x80]);
+        if (d == 0x9F) flat += "ss";
+        else flat.push_back(std::isalpha(m) ? static_cast<char>(std::tolower(m)) : ' ');
+      }
+      continue;
+    }
+    if (c >= 0x80) { flat.push_back(' '); continue; }
+    flat.push_back(std::isalnum(c) ? static_cast<char>(std::tolower(c)) : ' ');
+  }
+  static const std::unordered_map<std::string, std::string> kSame = {
+      {"edition", "version"}, {"edicion", "version"}, {"edizione", "version"},
+      {"versione", "version"}, {"versao", "version"}, {"ed", "version"}};
+  // Fallback only: colour and common words of the other UI languages.
+  static const std::unordered_map<std::string, std::string> kEnglish = {
+      {"blaue", "blue"}, {"rote", "red"}, {"gelbe", "yellow"}, {"grune", "green"},
+      {"gruene", "green"}, {"goldene", "gold"}, {"silberne", "silver"}, {"kristall", "crystal"},
+      {"bleue", "blue"}, {"rouge", "red"}, {"jaune", "yellow"}, {"verte", "green"},
+      {"argent", "silver"}, {"cristal", "crystal"}, {"azul", "blue"}, {"roja", "red"},
+      {"rojo", "red"}, {"amarilla", "yellow"}, {"verde", "green"}, {"oro", "gold"},
+      {"plata", "silver"}, {"blu", "blue"}, {"rossa", "red"}, {"rosso", "red"},
+      {"gialla", "yellow"}, {"argento", "silver"}, {"cristallo", "crystal"},
+      {"niebieska", "blue"}, {"czerwona", "red"}, {"zolta", "yellow"}};
+  std::vector<std::string> words;
+  std::istringstream ss(flat);
+  std::string w;
+  while (ss >> w) {
+    if (w == "the" || w == "a") continue;
+    if (auto it = kSame.find(w); it != kSame.end()) w = it->second;
+    if (translate) {
+      if (auto it = kEnglish.find(w); it != kEnglish.end()) w = it->second;
+    }
+    words.push_back(w);
+  }
+  return words;
+}
+
+// How well box art `cand` fits the ROM's words (0 = not at all).
+int title_score(const std::vector<std::string>& rom, const std::vector<std::string>& cand) {
+  if (rom.empty() || cand.empty()) return 0;
+  if (rom == cand) return 100;
+  const int diff = static_cast<int>(cand.size()) - static_cast<int>(rom.size());
+  if (diff > 0 && std::equal(rom.begin(), rom.end(), cand.begin())) return 90 - std::min(diff, 20);
+  if (diff < 0 && std::equal(cand.begin(), cand.end(), rom.begin())) return 80 + std::max(diff, -20);
+  size_t common = 0;
+  for (const auto& w : rom) {
+    if (std::find(cand.begin(), cand.end(), w) != cand.end()) ++common;
+  }
+  const double jac = static_cast<double>(common) / static_cast<double>(rom.size() + cand.size() - common);
+  if (common == rom.size() && rom.size() >= 2 && diff <= 3) return 70 - std::abs(diff);
+  return jac >= 0.75 ? static_cast<int>(40 + 30 * jac) : 0;
+}
+
+// Small tie-breaks between releases of the same game: regions of the
+// supported languages before the rest, finished games before betas.
+int release_bonus(const std::string& name, const std::string& rom_name) {
+  int bonus = 0;
+  // A region written in the ROM's own name wins, also as a GoodTools code.
+  static const std::pair<const char*, const char*> kRegions[] = {
+      {"Germany", "(G)"}, {"France", "(F)"}, {"Spain", "(S)"}, {"Italy", "(I)"}, {"Japan", "(J)"},
+      {"USA", "(U)"}, {"Europe", "(E)"}, {"Poland", "(Pl)"}, {"Brazil", "(B)"}, {"Portugal", "(Pt)"}};
+  for (const auto& [region, code] : kRegions) {
+    const bool in_rom = rom_name.find(region) != std::string::npos || rom_name.find(code) != std::string::npos;
+    if (in_rom && name.find(region) != std::string::npos) bonus += 8;
+  }
+  static const std::pair<const char*, int> kRegion[] = {
+      {"(World", 6}, {"(USA, Europe", 6}, {"(Europe", 5}, {"(USA", 5}, {"(Germany", 4},
+      {"(France", 4}, {"(Spain", 4}, {"(Italy", 4}, {"(Japan", 2}};
+  for (const auto& [tag, b] : kRegion) {
+    if (name.find(tag) != std::string::npos) { bonus += b; break; }
+  }
+  for (const char* bad : {"(Beta", "(Proto", "(Demo", "(Sample", "(Kiosk", "(Pirate", "(Unl", "(Hack", "(Aftermarket"}) {
+    if (name.find(bad) != std::string::npos) bonus -= 12;
+  }
+  if (name.find("(Rev") != std::string::npos) bonus -= 1;
+  return bonus;
+}
+
+// Returns the next JSON string value after `key` at or after `pos`.
+bool json_string_after(const std::string& js, const std::string& key, size_t& pos, std::string& out) {
+  const std::string needle = "\"" + key + "\"";
+  size_t k = js.find(needle, pos);
+  if (k == std::string::npos) return false;
+  size_t q = js.find('"', js.find(':', k + needle.size()) + 1);
+  if (q == std::string::npos) return false;
+  out.clear();
+  size_t i = q + 1;
+  for (; i < js.size() && js[i] != '"'; ++i) {
+    if (js[i] == '\\' && i + 1 < js.size()) {
+      ++i;
+      if (js[i] == 'u') { i += 4; out.push_back('?'); continue; }
+    }
+    out.push_back(js[i]);
+  }
+  pos = i + 1;
+  return true;
+}
+
+// Names (without .png) of every box art of `repo`, from the GitHub API:
+// the repository's root tree gives the Named_Boxarts tree, which lists the
+// files. Cached for 14 days in cache/thumb-index; a stale list is used when
+// GitHub cannot be reached. Empty when there is no list at all.
+std::vector<std::string> thumbnail_index(const std::string& repo, const std::filesystem::path& data_root,
+                                         const std::atomic<bool>* stop) {
+  namespace fs = std::filesystem;
+  static std::mutex mu;
+  static std::unordered_map<std::string, std::vector<std::string>> mem;
+  std::lock_guard<std::mutex> lock(mu);
+  if (auto it = mem.find(repo); it != mem.end()) return it->second;
+
+  std::error_code ec;
+  const fs::path dir = data_root / "cache" / "thumb-index";
+  const fs::path file = dir / (repo + ".txt");
+  std::vector<std::string> names;
+  auto read_file = [&] {
+    names.clear();
+    std::ifstream in(file);
+    std::string line;
+    while (std::getline(in, line)) {
+      if (!line.empty()) names.push_back(line);
+    }
+  };
+  bool fresh = false;
+  if (fs::exists(file, ec)) {
+    const auto age = fs::file_time_type::clock::now() - fs::last_write_time(file, ec);
+    fresh = !ec && age < std::chrono::hours(24 * 14);
+  }
+  if (fresh) {
+    read_file();
+    if (!names.empty()) return mem[repo] = names;
+  }
+  if (stop && stop->load()) return {};
+
+  fs::create_directories(dir, ec);
+  auto fetch = [&](const std::string& url, std::string& body) {
+    const fs::path tmp = dir / (repo + "." + std::to_string(::getpid()) + ".json.tmp");
+    const std::string cmd = "curl -fsSL --connect-timeout 4 --max-time 30 -H 'Accept: application/vnd.github+json' -o " +
+                            shell_quote(tmp.string()) + " " + shell_quote(url) + " >/dev/null 2>&1";
+    const int status = std::system(cmd.c_str());
+    std::ifstream in(tmp, std::ios::binary);
+    std::stringstream buf;
+    buf << in.rdbuf();
+    body = buf.str();
+    fs::remove(tmp, ec);
+    return status == 0 && !body.empty();
+  };
+  const std::string api = "https://api.github.com/repos/libretro-thumbnails/" + repo + "/git/trees/";
+  std::string root, tree, sha;
+  bool ok = fetch(api + "master", root);
+  if (ok) {
+    ok = false;
+    size_t pos = 0;
+    std::string path;
+    while (json_string_after(root, "path", pos, path)) {
+      if (path == "Named_Boxarts") {
+        ok = json_string_after(root, "sha", pos, sha);
+        break;
+      }
+    }
+  }
+  if (ok && fetch(api + sha, tree)) {
+    std::vector<std::string> fetched;
+    size_t pos = 0;
+    std::string path;
+    while (json_string_after(tree, "path", pos, path)) {
+      if (path.size() > 4 && path.compare(path.size() - 4, 4, ".png") == 0) {
+        fetched.push_back(path.substr(0, path.size() - 4));
+      }
+    }
+    if (!fetched.empty()) {
+      const fs::path tmp = file.string() + ".tmp";
+      {
+        std::ofstream out(tmp, std::ios::trunc);
+        for (const auto& n : fetched) out << n << "\n";
+      }
+      fs::rename(tmp, file, ec);
+      return mem[repo] = fetched;
+    }
+  }
+  read_file();  // stale list, or nothing
+  if (!names.empty()) mem[repo] = names;
+  return names;
+}
+
+}  // namespace
+
+namespace {
+std::pair<std::string, int> best_thumbnail_match(const std::vector<std::string>& names,
+                                                 const std::string& rom_name) {
+  std::string best;
+  int best_score = 0;
+  for (int pass = 0; pass < 2 && best.empty(); ++pass) {
+    const bool translate = pass == 1;
+    const auto rom = title_words(rom_name, translate);
+    if (rom.empty()) return {};
+    for (const auto& n : names) {
+      const int base = title_score(rom, title_words(n, translate));
+      if (base < 60) continue;
+      const int score = base * 100 + release_bonus(n, rom_name);
+      if (score > best_score) {
+        best_score = score;
+        best = n;
+      }
+    }
+  }
+  return {best, best_score};
+}
+}  // namespace
+
+std::string best_thumbnail_name(const std::vector<std::string>& names, const std::string& rom_name) {
+  return best_thumbnail_match(names, rom_name).first;
+}
+
+namespace {
+
+// The archive name for a game and how well it fits, or {"", 0} (no list,
+// nothing close enough).
+std::pair<std::string, int> matched_thumbnail_scored(const std::string& system, const std::string& data_root,
+                                                     const std::vector<std::string>& rom_names,
+                                                     const std::atomic<bool>* stop) {
+  std::string repo = system;
+  std::replace(repo.begin(), repo.end(), ' ', '_');
+  const auto names = thumbnail_index(repo, data_root, stop);
+  if (names.empty()) return {};
+  for (const auto& r : rom_names) {
+    if (r.empty()) continue;
+    auto hit = best_thumbnail_match(names, r);
+    if (!hit.first.empty()) return hit;
+  }
+  return {};
+}
+
+std::string matched_thumbnail(const std::string& system, const std::string& data_root,
+                              const std::vector<std::string>& rom_names, const std::atomic<bool>* stop) {
+  return matched_thumbnail_scored(system, data_root, rom_names, stop).first;
+}
+
 }  // namespace
 
 bool scrape_psp_boxart(PspGameEntry& game, const std::string& data_root, bool force_retry,
@@ -763,7 +1026,7 @@ bool scrape_psp_boxart(PspGameEntry& game, const std::string& data_root, bool fo
   const fs::path boxart_path = game_cache / "boxart.png";
   // ".notfound" markers were written while thumbnails.libretro.com answered
   // 404 for everything; the GitHub source starts with a clean slate.
-  const fs::path notfound_marker = game_cache / ".notfound-gh";
+  const fs::path notfound_marker = game_cache / ".notfound-gh2";
 
   if (!force_retry && fs::exists(boxart_path, ec) && is_valid_png_file(boxart_path)) {
     game.icon_path = boxart_path.string();
@@ -778,7 +1041,9 @@ bool scrape_psp_boxart(PspGameEntry& game, const std::string& data_root, bool fo
   if (clean_title.empty()) return false;
 
   std::vector<std::string> candidates;
-  candidates.push_back(clean_title);
+  push_unique(candidates, matched_thumbnail("Sony - PlayStation Portable", data_root,
+                                            {game.title, fs::path(game.path).stem().string()}, stop));
+  push_unique(candidates, clean_title);
   // If title has no region tag like (USA) or (Europe), try common PSP regions
   if (clean_title.find('(') == std::string::npos) {
     candidates.push_back(clean_title + " (USA)");
@@ -819,7 +1084,7 @@ bool scrape_retro_boxart(PspGameEntry& game, const std::string& data_root, bool 
   const fs::path img_dir = fs::path(data_root) / "Imgs" / sys_folder;
   const fs::path dest = img_dir / (stem + ".png");
   const fs::path marker_dir = fs::path(data_root) / "cache" / "retro-covers" / sys_folder;
-  const fs::path notfound_marker = marker_dir / (sanitize_id(stem) + ".notfound");
+  const fs::path notfound_marker = marker_dir / (sanitize_id(stem) + ".notfound2");
 
   if (!force_retry && fs::exists(dest, ec) && is_valid_png_file(dest)) {
     game.icon_path = dest.string();
@@ -829,7 +1094,26 @@ bool scrape_retro_boxart(PspGameEntry& game, const std::string& data_root, bool 
 
   // ROM sets name files like the thumbnails (No-Intro: "Title (Region)"),
   // so the file name comes first; then the cleaned title with common regions.
+  // The closest name of the archive's list first (any language, any
+  // region), then the old guesses for when GitHub's API is out of reach.
+  // Game Boy games often sit in the GBC folder and the other way round:
+  // both archives are searched and the better match is tried first.
+  const char* sibling = nullptr;
+  if (std::string(system) == "Nintendo - Game Boy") sibling = "Nintendo - Game Boy Color";
+  if (std::string(system) == "Nintendo - Game Boy Color") sibling = "Nintendo - Game Boy";
+  const auto own = matched_thumbnail_scored(system, data_root, {stem, game.title}, stop);
+  std::pair<std::string, int> other;
+  if (sibling && own.second < 10000) other = matched_thumbnail_scored(sibling, data_root, {stem, game.title}, stop);
+  if (sibling && !other.first.empty() && other.second > own.second) {
+    fs::create_directories(img_dir, ec);
+    if (fetch_libretro_thumbnail(sibling, {other.first}, dest, img_dir, stop) == ThumbResult::Found) {
+      fs::remove(notfound_marker, ec);
+      game.icon_path = dest.string();
+      return true;
+    }
+  }
   std::vector<std::string> candidates;
+  push_unique(candidates, own.first);
   push_unique(candidates, normalize_libretro_title(stem));
   const std::string title = normalize_libretro_title(game.title);
   push_unique(candidates, title);

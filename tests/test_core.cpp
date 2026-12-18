@@ -204,6 +204,35 @@ void test_sfo_and_iso_scanner(const fs::path& tmp) {
   assert(restored.size() == 1 && restored[0].title == "Ridge Racer Portal");
 
   // Test Libretro title normalization & cached PNG boxart loading
+  {
+    // Cover names in any language (libretro-thumbnails, Game Boy).
+    const std::vector<std::string> gb = {
+        "Pokemon - Blaue Edition (Germany) (SGB Enhanced)",
+        "Pokemon - Blue Version (USA, Europe) (SGB Enhanced)",
+        "Pokemon - Edicion Azul (Spain) (SGB Enhanced)",
+        "Pokemon - Gelbe Edition - Special Pikachu Edition (Germany) (CGB+SGB Enhanced)",
+        "Pokemon - Rote Edition (Germany) (SGB Enhanced)",
+        "Pokemon - Red Version (USA, Europe) (SGB Enhanced)",
+        "Pokemon - Version Bleue (France) (SGB Enhanced)",
+        "Pokemon - Versione Blu (Italy) (SGB Enhanced)",
+        "Pokemon - Yellow Version - Special Pikachu Edition (USA, Europe) (CGB+SGB Enhanced)",
+        "Tetris (World) (Rev 1)", "Tetris (Japan) (En)", "Tetris (World) (Beta)",
+        "Legend of Zelda, The - Link's Awakening (USA, Europe) (Rev 2)"};
+    assert(portal::best_thumbnail_name(gb, "Pokemon Blaue Edition") == gb[0]);
+    assert(portal::best_thumbnail_name(gb, "Pokémon Blaue Edition") == gb[0]);
+    assert(portal::best_thumbnail_name(gb, "Pokemon Gelbe Edition") == gb[3]);
+    assert(portal::best_thumbnail_name(gb, "Pokemon Rote Edition") == gb[4]);
+    assert(portal::best_thumbnail_name(gb, "Pokemon Blue Edition") == gb[1]);
+    assert(portal::best_thumbnail_name(gb, "Pokemon - Version Bleue (France)") == gb[6]);
+    assert(portal::best_thumbnail_name(gb, "Pokemon Versione Blu") == gb[7]);
+    assert(portal::best_thumbnail_name(gb, "Tetris") == gb[9]);
+    assert(portal::best_thumbnail_name(gb, "Zelda Links Awakening").empty() ||
+           portal::best_thumbnail_name(gb, "Zelda Links Awakening") == gb[12]);
+    assert(portal::best_thumbnail_name(gb, "Super Mario Land").empty());
+    // Only the translation fallback knows "Blauer Diamant" is not here; a
+    // colour alone must not pick another game.
+    assert(portal::best_thumbnail_name(gb, "Blaue").empty());
+  }
   assert(portal::normalize_libretro_title("Ratchet & Clank: Size Matters") ==
          "Ratchet _ Clank_ Size Matters");
   const fs::path cache_dir = tmp / "cache" / "ULUS10491";
