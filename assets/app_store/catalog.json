@@ -3,33 +3,6 @@
   "apps": [
     {
       "schema": 1,
-      "id": "portmaster",
-      "version": "2026.12.20",
-      "type": "app",
-      "name": {
-        "en": "PortMaster",
-        "de": "PortMaster"
-      },
-      "description": {
-        "en": "Install native Linux ports (Stardew Valley, Celeste, Balatro & more). Installed ports appear under Game.",
-        "de": "Native Linux-Ports installieren (Stardew Valley, Celeste, Balatro & mehr). Installierte Ports erscheinen unter Spiel."
-      },
-      "author": "PortsMaster Team, set up by PortalOS",
-      "category": "Games",
-      "homepage": "https://portmaster.games",
-      "min_portalos": "0.45.5",
-      "launch": "launch.sh",
-      "license": "MIT (PortMaster GUI); ports have their own licenses",
-      "download": {
-        "url": "https://github.com/hagvalfar/PortalOS-Apps/releases/download/portmaster-v2026.12.20/portmaster-2026.12.20.zip",
-        "sha256": "7f73c11ae0034888d12c1db0416da2367c48839ecbdcc022c0c8218304a66dae",
-        "size": 25536170
-      },
-      "icon_url": "https://github.com/hagvalfar/PortalOS-Apps/releases/download/portmaster-v2026.12.20/icon-portmaster.png",
-      "featured": true
-    },
-    {
-      "schema": 1,
       "id": "retroarch",
       "version": "1.0.0",
       "type": "app",
@@ -122,7 +95,7 @@
     {
       "schema": 1,
       "id": "audiobookshelf",
-      "version": "0.4.1",
+      "version": "0.4.1.1",
       "type": "app",
       "name": {
         "en": "Audiobookshelf",
@@ -139,11 +112,11 @@
       "launch": "portal-launch.sh",
       "license": "Launcher MIT; the app is downloaded from its author",
       "download": {
-        "url": "https://github.com/hagvalfar/PortalOS-Apps/releases/download/audiobookshelf-v0.4.1/audiobookshelf-0.4.1.zip",
-        "sha256": "02b9527e354f5ae71529fb5b5c9617d6fa1fa90abadd0d1eca5d819db4b4187c",
-        "size": 15988
+        "url": "https://github.com/hagvalfar/PortalOS-Apps/releases/download/audiobookshelf-v0.4.1.1/audiobookshelf-0.4.1.1.zip",
+        "sha256": "0220bedbbd020e5a7ab5f96eef165486bbcbc8765a1edde03ed5304e8632a500",
+        "size": 16254
       },
-      "icon_url": "https://github.com/hagvalfar/PortalOS-Apps/releases/download/audiobookshelf-v0.4.1/icon-audiobookshelf.png"
+      "icon_url": "https://github.com/hagvalfar/PortalOS-Apps/releases/download/audiobookshelf-v0.4.1.1/icon-audiobookshelf.png"
     },
     {
       "schema": 1,
@@ -318,7 +291,7 @@
     {
       "schema": 1,
       "id": "grout",
-      "version": "5.4.1.0",
+      "version": "5.4.1.1",
       "type": "app",
       "name": {
         "en": "Grout (RomM)",
@@ -335,16 +308,16 @@
       "launch": "portal-launch.sh",
       "license": "MIT",
       "download": {
-        "url": "https://github.com/hagvalfar/PortalOS-Apps/releases/download/grout-v5.4.1.0/grout-5.4.1.0.zip",
-        "sha256": "c15dc6e4f98d9a5f1df824ee346bef1ddc52552c16145f9ae7fc7852b563f7f2",
-        "size": 24834761
+        "url": "https://github.com/hagvalfar/PortalOS-Apps/releases/download/grout-v5.4.1.1/grout-5.4.1.1.zip",
+        "sha256": "3e731580ee6579c3e7e1d005931cafd6edb6eb5b8a6289257a94ba4f899ad445",
+        "size": 24835039
       },
-      "icon_url": "https://github.com/hagvalfar/PortalOS-Apps/releases/download/grout-v5.4.1.0/icon-grout.png"
+      "icon_url": "https://github.com/hagvalfar/PortalOS-Apps/releases/download/grout-v5.4.1.1/icon-grout.png"
     },
     {
       "schema": 1,
       "id": "itchio",
-      "version": "1.1.1",
+      "version": "1.1.1.1",
       "type": "app",
       "name": {
         "en": "itch.io",
@@ -361,16 +334,16 @@
       "launch": "portal-launch.sh",
       "license": "MIT",
       "download": {
-        "url": "https://github.com/hagvalfar/PortalOS-Apps/releases/download/itchio-v1.1.1/itchio-1.1.1.zip",
-        "sha256": "f3e605d228040a5cb3b2d0dc00e10ac0aea75716b372ccde44c833d26f040829",
-        "size": 14919229
+        "url": "https://github.com/hagvalfar/PortalOS-Apps/releases/download/itchio-v1.1.1.1/itchio-1.1.1.1.zip",
+        "sha256": "868909efc272514fe380708b10d8e719044729f6023d8d37193df82bc25e70fc",
+        "size": 14919506
       },
-      "icon_url": "https://github.com/hagvalfar/PortalOS-Apps/releases/download/itchio-v1.1.1/icon-itchio.png"
+      "icon_url": "https://github.com/hagvalfar/PortalOS-Apps/releases/download/itchio-v1.1.1.1/icon-itchio.png"
     },
     {
       "schema": 1,
       "id": "jukahub",
-      "version": "1.0.0",
+      "version": "1.0.0.1",
       "type": "app",
       "name": {
         "en": "JukaHub (UI & Media Hub)",
@@ -388,24 +361,24 @@
         "launch": "launch.sh"
       },
       "download": {
-        "url": "https://github.com/hagvalfar/PortalOS-Apps/releases/download/jukahub-v1.0.0/jukahub-1.0.0.zip",
-        "sha256": "ebde39cdfc2c010c78ed279bb70748c2847a3dee756f947a8532961dc7883bdf",
-        "size": 42788858
+        "url": "https://github.com/hagvalfar/PortalOS-Apps/releases/download/jukahub-v1.0.0.1/jukahub-1.0.0.1.zip",
+        "sha256": "3e343f4a7c59490131f49bc30d780c3ad869ff1de7836449e9bd1a8e56e802c0",
+        "size": 42791000
       },
-      "icon_url": "https://github.com/hagvalfar/PortalOS-Apps/releases/download/jukahub-v1.0.0/icon-jukahub.png"
+      "icon_url": "https://github.com/hagvalfar/PortalOS-Apps/releases/download/jukahub-v1.0.0.1/icon-jukahub.png"
     },
     {
       "schema": 1,
       "id": "mkxp-z",
-      "version": "2.4.2",
+      "version": "2.4.2.22",
       "type": "app",
       "name": {
-        "en": "mkxp-z (RPG Maker XP/VX)",
-        "de": "mkxp-z (RPG Maker XP/VX)"
+        "en": "mkxp-z (RPG Maker XP/VX) · experimental",
+        "de": "mkxp-z (RPG Maker XP/VX) · experimentell"
       },
       "description": {
-        "en": "Native high-performance RPG Maker XP, VX and VX Ace player (RGSS 1/2/3) with OpenGL ES 2.0 and gamepad support. Put games in /Roms/RPGMaker/<Game>/ and optional RTP in /Bios/RPGMaker/RTP.",
-        "de": "Nativer High-Performance-Player für RPG Maker XP, VX und VX Ace (RGSS 1/2/3) mit OpenGL ES 2.0 und Gamepad-Steuerung. Spiele nach /Roms/RPGMaker/<Spiel>/ kopieren, optionales RTP nach /Bios/RPGMaker/RTP."
+        "en": "EXPERIMENTAL: not every game runs, and some run slowly or with glitches. Native RPG Maker XP, VX and VX Ace player (RGSS 1/2/3) with OpenGL ES and gamepad support; adapts older Pokémon Essentials games written for Windows. Put games in /Roms/RPGMaker/<Game>/ and the RTP in /Bios/RPGMaker/RTP (the RPG Maker Game Catalog installs it).",
+        "de": "EXPERIMENTELL: Nicht jedes Spiel läuft, manche laufen langsam oder mit Fehlern. Nativer Player für RPG Maker XP, VX und VX Ace (RGSS 1/2/3) mit OpenGL ES und Gamepad-Steuerung; passt ältere, für Windows geschriebene Pokémon-Essentials-Spiele an. Spiele nach /Roms/RPGMaker/<Spiel>/, das RTP nach /Bios/RPGMaker/RTP (installiert der RPG Maker Spielekatalog)."
       },
       "author": "mkxp-z / PortalOS",
       "category": "Emulation",
@@ -415,11 +388,11 @@
         "launch": "launch.sh"
       },
       "download": {
-        "url": "https://github.com/hagvalfar/PortalOS-Apps/releases/download/mkxp-z-v2.4.2/mkxp-z-2.4.2.zip",
-        "sha256": "a6e228d5cf78d6c7bc4c58f02baf165df5f1c0c24974db9ef4e7d4ffb16dc610",
-        "size": 9742310
+        "url": "https://github.com/hagvalfar/PortalOS-Apps/releases/download/mkxp-z-v2.4.2.22/mkxp-z-2.4.2.22.zip",
+        "sha256": "9b721afc18e62fec5f4fcce0e18d5df6e0dfce4f327fd56ffe425b0e6e0aa50c",
+        "size": 11273561
       },
-      "icon_url": "https://github.com/hagvalfar/PortalOS-Apps/releases/download/mkxp-z-v2.4.2/icon-mkxp-z.png"
+      "icon_url": "https://github.com/hagvalfar/PortalOS-Apps/releases/download/mkxp-z-v2.4.2.22/icon-mkxp-z.png"
     },
     {
       "schema": 1,
@@ -446,6 +419,33 @@
         "size": 11316
       },
       "icon_url": "https://github.com/hagvalfar/PortalOS-Apps/releases/download/moonlight-v1.0.0/icon-moonlight.png"
+    },
+    {
+      "schema": 1,
+      "id": "oldbits-hub",
+      "version": "1.0.1",
+      "type": "app",
+      "name": {
+        "en": "OldBits Hub",
+        "de": "OldBits Hub"
+      },
+      "description": {
+        "en": "Catalog and launcher for the native ports and recompilations of oldbits.net. On first start this app downloads the current OldBits Hub from oldbits.net (Wi-Fi needed, checked with its SHA-256) into /Data/ports; afterwards it is also in the Game tab and in JukaHub. Games go to /Data/oldbits. Most games need files from your own copy.",
+        "de": "Katalog und Starter für die nativen Ports und Recompilations von oldbits.net. Beim ersten Start lädt diese App den aktuellen OldBits Hub von oldbits.net (WLAN nötig, per SHA-256 geprüft) nach /Data/ports; danach steht er auch im Game-Tab und in JukaHub. Spiele landen in /Data/oldbits. Die meisten Spiele brauchen Dateien aus deiner eigenen Kopie."
+      },
+      "author": "OldBits (hub) / PortalOS (installer)",
+      "category": "Games",
+      "homepage": "https://oldbits.net",
+      "license": "Installer: MIT. OldBits Hub: proprietary, downloaded from oldbits.net, not included.",
+      "app": {
+        "launch": "launch.sh"
+      },
+      "download": {
+        "url": "https://github.com/hagvalfar/PortalOS-Apps/releases/download/oldbits-hub-v1.0.1/oldbits-hub-1.0.1.zip",
+        "sha256": "bd7f141b54105edb9ee21b6398e25e835ed558cc63561d1a358366206c4ddaca",
+        "size": 15946
+      },
+      "icon_url": "https://github.com/hagvalfar/PortalOS-Apps/releases/download/oldbits-hub-v1.0.1/icon-oldbits-hub.png"
     },
     {
       "schema": 1,
@@ -476,7 +476,7 @@
     {
       "schema": 1,
       "id": "pocket-controller",
-      "version": "0.3.0",
+      "version": "0.3.0.1",
       "type": "app",
       "name": {
         "en": "Pocket Controller",
@@ -493,16 +493,16 @@
       "launch": "launch.sh",
       "license": "AGPL-3.0",
       "download": {
-        "url": "https://github.com/hagvalfar/PortalOS-Apps/releases/download/pocket-controller-v0.3.0/pocket-controller-0.3.0.zip",
-        "sha256": "5a88554dfe3c9e5a534d89b4b131d108b17890e2be77dd40510818002e3ba79e",
-        "size": 641107
+        "url": "https://github.com/hagvalfar/PortalOS-Apps/releases/download/pocket-controller-v0.3.0.1/pocket-controller-0.3.0.1.zip",
+        "sha256": "c7491dc469b7fac426c5e2d854b6eb5f85698657f3d938486f1932e5ebf0ca14",
+        "size": 641368
       },
-      "icon_url": "https://github.com/hagvalfar/PortalOS-Apps/releases/download/pocket-controller-v0.3.0/icon-pocket-controller.png"
+      "icon_url": "https://github.com/hagvalfar/PortalOS-Apps/releases/download/pocket-controller-v0.3.0.1/icon-pocket-controller.png"
     },
     {
       "schema": 1,
       "id": "portal-sync",
-      "version": "1.1.0",
+      "version": "1.1.1",
       "type": "app",
       "name": {
         "en": "PortalOS Sync",
@@ -520,11 +520,66 @@
         "launch": "launch.sh"
       },
       "download": {
-        "url": "https://github.com/hagvalfar/PortalOS-Apps/releases/download/portal-sync-v1.1.0/portal-sync-1.1.0.zip",
-        "sha256": "24d6e978eb2ed48dd58d405bfcee33792b85eb2fd4b4227debdf818314a167b3",
-        "size": 970234
+        "url": "https://github.com/hagvalfar/PortalOS-Apps/releases/download/portal-sync-v1.1.1/portal-sync-1.1.1.zip",
+        "sha256": "2eb9b833493584e72ef878939e04e975eff1a52978ecfe164ad4f5e7a1f7dfb5",
+        "size": 974711
       },
-      "icon_url": "https://github.com/hagvalfar/PortalOS-Apps/releases/download/portal-sync-v1.1.0/icon-portal-sync.png"
+      "icon_url": "https://github.com/hagvalfar/PortalOS-Apps/releases/download/portal-sync-v1.1.1/icon-portal-sync.png"
+    },
+    {
+      "schema": 1,
+      "id": "portmaster",
+      "version": "2026.12.22",
+      "type": "app",
+      "name": {
+        "en": "PortMaster",
+        "de": "PortMaster"
+      },
+      "description": {
+        "en": "Install native Linux ports (Stardew Valley, Celeste, Balatro & more). Installed ports appear under Game.",
+        "de": "Native Linux-Ports installieren (Stardew Valley, Celeste, Balatro & mehr). Installierte Ports erscheinen unter Spiel."
+      },
+      "author": "PortsMaster Team, set up by PortalOS",
+      "category": "Games",
+      "homepage": "https://portmaster.games",
+      "min_portalos": "0.45.5",
+      "launch": "launch.sh",
+      "license": "MIT (PortMaster GUI); ports have their own licenses",
+      "download": {
+        "url": "https://github.com/hagvalfar/PortalOS-Apps/releases/download/portmaster-v2026.12.22/portmaster-2026.12.22.zip",
+        "sha256": "107f085bcdd9b5cfeae9810f7fbe96ca2893d31b26cc59db232207396bc9b718",
+        "size": 26672516
+      },
+      "icon_url": "https://github.com/hagvalfar/PortalOS-Apps/releases/download/portmaster-v2026.12.22/icon-portmaster.png"
+    },
+    {
+      "schema": 1,
+      "id": "ppsspp-powervr",
+      "version": "2.0.0",
+      "type": "app",
+      "name": {
+        "en": "PPSSPP (PSP)",
+        "de": "PPSSPP (PSP)"
+      },
+      "description": {
+        "en": "PSP emulator for the Brick: PPSSPP 2.0 for PowerVR handhelds. After installing, PortalRetro shows the games in /Roms/PSP (ISO, CSO, PBP).",
+        "de": "PSP-Emulator für den Brick: PPSSPP 2.0 für PowerVR-Handhelds. Nach der Installation zeigt PortalRetro die Spiele aus /Roms/PSP (ISO, CSO, PBP)."
+      },
+      "author": "PPSSPP team, PowerVR build by JuggyMcNutty, launcher by PortalOS",
+      "category": "Emulation",
+      "homepage": "https://github.com/JuggyMcNutty/ppsspp-powervr-handhelds",
+      "min_portalos": "0.52",
+      "devices": [
+        "tg3040"
+      ],
+      "launch": "launch.sh",
+      "license": "PPSSPP GPL-2.0-or-later (see licenses/SOURCE.txt); launcher MIT",
+      "download": {
+        "url": "https://github.com/hagvalfar/PortalOS-Apps/releases/download/ppsspp-powervr-v2.0.0/ppsspp-powervr-2.0.0.zip",
+        "sha256": "b7aa1c5b36b0f7d0cc7c26e9506e9c6c3a34925a228c69863b5d9e8a8c1c32a9",
+        "size": 22504726
+      },
+      "icon_url": "https://github.com/hagvalfar/PortalOS-Apps/releases/download/ppsspp-powervr-v2.0.0/icon-ppsspp-powervr.png"
     },
     {
       "schema": 1,
@@ -556,15 +611,15 @@
     {
       "schema": 1,
       "id": "rpgmaker-store",
-      "version": "1.2.2",
+      "version": "1.3.3",
       "type": "app",
       "name": {
         "en": "RPG Maker Game Catalog",
         "de": "RPG Maker Spiele-Katalog"
       },
       "description": {
-        "en": "Browse and download curated RPG Maker XP/VX/Ace (Pokémon fangames & classics) and 40 RPG Maker 2000/2003 classics (20 German + 20 English) directly onto your SD card for mkxp-z and EasyRPG.",
-        "de": "Durchstöbere und lade kuratierte RPG-Maker-XP/VX/Ace-Spiele (Pokémon-Fangames & Klassiker) sowie 40 RPG-Maker-2000/2003-Klassiker (20 Deutsch + 20 Englisch) direkt für mkxp-z & EasyRPG herunter."
+        "en": "Browse and download curated RPG Maker XP/VX/Ace (Pokémon fangames & classics) and 40 RPG Maker 2000/2003 classics (20 German + 20 English) directly onto your SD card for mkxp-z and EasyRPG. The RTP tab installs the official Run Time Packages (2000, 2003, XP, VX, VX Ace).",
+        "de": "Durchstöbere und lade kuratierte RPG-Maker-XP/VX/Ace-Spiele (Pokémon-Fangames & Klassiker) sowie 40 RPG-Maker-2000/2003-Klassiker (20 Deutsch + 20 Englisch) direkt für mkxp-z & EasyRPG herunter. Der RTP-Tab installiert die offiziellen Run Time Packages (2000, 2003, XP, VX, VX Ace)."
       },
       "author": "PortalOS",
       "category": "ROM Management",
@@ -574,11 +629,11 @@
         "launch": "launch.sh"
       },
       "download": {
-        "url": "https://github.com/hagvalfar/PortalOS-Apps/releases/download/rpgmaker-store-v1.2.2/rpgmaker-store-1.2.2.zip",
-        "sha256": "d7b2abf2237169b1588b3ed48530d00313c37912fbc60d3fb10bca5fde15a6b7",
-        "size": 110797
+        "url": "https://github.com/hagvalfar/PortalOS-Apps/releases/download/rpgmaker-store-v1.3.3/rpgmaker-store-1.3.3.zip",
+        "sha256": "2b150b50bd5fabdbe0e3c189f7211cc6fb68d4288341293217627c575fda623d",
+        "size": 2271195
       },
-      "icon_url": "https://github.com/hagvalfar/PortalOS-Apps/releases/download/rpgmaker-store-v1.2.2/icon-rpgmaker-store.png"
+      "icon_url": "https://github.com/hagvalfar/PortalOS-Apps/releases/download/rpgmaker-store-v1.3.3/icon-rpgmaker-store.png"
     },
     {
       "schema": 1,
