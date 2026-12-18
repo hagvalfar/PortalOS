@@ -21,7 +21,7 @@ mkdir -p "${OUT}/fonts" "${OUT}/img/screenshots" "${OUT}/img/bootscreens"
 cp "${ROOT_DIR}/site/index.html" "${OUT}/"
 cp "${ROOT_DIR}/assets/fonts/PortalSans.ttf" "${ROOT_DIR}/assets/fonts/PortalSans-Bold.ttf" \
    "${ROOT_DIR}/assets/fonts/OFL.txt" "${OUT}/fonts/"
-cp "${ROOT_DIR}/docs/img/emblem.svg" "${ROOT_DIR}/docs/img/logo-dark.png" "${OUT}/img/"
+cp "${ROOT_DIR}/docs/img/emblem.svg" "${ROOT_DIR}/docs/img/"*.png "${OUT}/img/"
 cp "${ROOT_DIR}/docs/screenshots/"*.png "${OUT}/img/screenshots/"
 cp "${ROOT_DIR}/assets/boot/bootscreens/"*_thumb.png "${OUT}/img/bootscreens/"
 touch "${OUT}/.nojekyll"
