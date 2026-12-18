@@ -92,8 +92,10 @@ APPEND_CFG="/tmp/portal_retro_append.cfg"
   echo "savestate_auto_save = \"$(on_off ra_autosave)\""
   echo "savestate_auto_load = \"$(on_off ra_autosave)\""
   # Frame (ra_frames): PortalOS's own overlay for the old consoles, drawn by
-  # scripts/gen-retro-frames.sh. The game goes into the frame's window at a
-  # whole-number scale (custom viewport); the window sizes must match there.
+  # scripts/gen-retro-frames.sh. RetroArch centres the game at a whole-number
+  # scale with square pixels, which is exactly the frame's window. (A custom
+  # viewport came out turned and cut off: TrimUI's RetroArch rotates the
+  # picture for the Brick's panel only on the normal path.)
   FRAME=""
   if [ "$(read_conf ra_frames true)" = "true" ]; then
     case "$(basename "$(dirname "${ROM_PATH}")" | tr '[:lower:]' '[:upper:]')" in
@@ -104,7 +106,6 @@ APPEND_CFG="/tmp/portal_retro_append.cfg"
       FC|NES)      FRAME="nes 128 24 768 720" ;;
       SFC|SNES)    FRAME="snes 128 48 768 672" ;;
       MD|GENESIS)  FRAME="md 32 48 960 672" ;;
-      MS|SMS)      FRAME="ms 128 96 768 576" ;;
       PCE)         FRAME="pce 128 24 768 720" ;;
     esac
     set -- ${FRAME}
@@ -124,12 +125,9 @@ APPEND_CFG="/tmp/portal_retro_append.cfg"
     echo 'input_overlay_show_inputs = "0"'
     echo 'input_overlay_hide_in_menu = "true"'
     echo 'input_overlay_auto_scale = "false"'
-    echo 'video_scale_integer = "false"'
-    echo 'aspect_ratio_index = "23"'          # custom
-    echo "custom_viewport_x = \"$2\""
-    echo "custom_viewport_y = \"$3\""
-    echo "custom_viewport_width = \"$4\""
-    echo "custom_viewport_height = \"$5\""
+    echo 'video_scale_integer = "true"'
+    echo 'video_scale_integer_overscale = "false"'
+    echo 'aspect_ratio_index = "21"'          # square pixels
   else
     case "$(read_conf ra_scaling core)" in
       integer)

@@ -156,7 +156,7 @@ PortalOS adds these settings for each start only (`--appendconfig`); `retroarch.
 
 ### Frames for the old consoles
 
-With *Performance & RetroArch → Frames for old consoles* (on by default), Game Boy, Game Boy Color, Game Gear, Game Boy Advance, NES, SNES, Mega Drive, Master System and PC Engine games are shown pixel-exact in a PortalOS frame in the console's colours. The frame then replaces *Picture size* for these systems. The frames are PortalOS's own designs (`assets/retro_frames/`, drawn by `scripts/gen-retro-frames.sh`).
+With *Performance & RetroArch → Frames for old consoles* (on by default), Game Boy, Game Boy Color, Game Gear, Game Boy Advance, NES, SNES, Mega Drive and PC Engine games are shown pixel-exact in a PortalOS frame in the console's colours. RetroArch then shows the game at a whole-number scale with square pixels, centred in the frame; this replaces *Picture size* for these systems. The frames are PortalOS's own designs (`assets/retro_frames/`, drawn by `scripts/gen-retro-frames.sh`).
 
 | System | Game area on the 1024×768 screen |
 |---|---|

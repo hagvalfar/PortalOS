@@ -2,8 +2,8 @@
 # Draws PortalOS's own RetroArch frames (overlays) for the old consoles on the
 # Trimui Brick (1024x768) into assets/retro_frames/: <sys>.png with a
 # transparent window where the game is drawn, and <sys>.cfg for RetroArch.
-# launch_retro.sh puts the game into exactly that window (custom viewport,
-# whole-number scale), see FRAMES there. Needs ImageMagick (convert).
+# launch_retro.sh lets RetroArch centre the game at a whole-number scale with
+# square pixels; the windows below are those sizes on 1024x768. Needs ImageMagick (convert).
 #
 #   scripts/gen-retro-frames.sh
 set -euo pipefail
@@ -24,7 +24,6 @@ FRAMES=(
   "nes  128 24 768 720 #c2bfb8 #8d8a84 #262626 #b22222 NES"
   "snes 128 48 768 672 #cdcadb #9f9bb6 #35304b #5b4a9c SNES"
   "md   32 48 960 672  #202020 #090909 #000000 #e4002b MD"
-  "ms   128 96 768 576 #232328 #0d0d0f #000000 #3c78d8 MS"
   "pce  128 24 768 720 #eeede8 #cbc9c1 #2a2a2a #f57c20 PCE"
 )
 
@@ -91,7 +90,6 @@ for spec in "${FRAMES[@]}"; do
 overlays = 1
 overlay0_overlay = "${sys}.png"
 overlay0_full_screen = true
-overlay0_normalized = true
 overlay0_descs = 0
 EOF
   echo "[frames] ${sys}: window ${w}x${h}+${x}+${y}"
