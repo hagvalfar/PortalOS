@@ -421,6 +421,19 @@ void XmbApp::open_preview_screen(const std::string& name) {
       screen_ = AppScreen::PhotoViewer;
     }
     brick_preview_list_ = name == "brick-list";
+    // brick-gameboot: the retro loading screen for the first game, frozen at
+    // PORTAL_PREVIEW_T seconds (default 0.9).
+    if (name == "brick-gameboot") {
+      for (int i = 0; i < 500 && games_loading_; ++i) {
+        SDL_Delay(10);
+        poll_library_scan();
+      }
+    }
+    if (name == "brick-gameboot" && !games_.empty()) {
+      trigger_gameboot(games_[0]);
+      const char* t = std::getenv("PORTAL_PREVIEW_T");
+      brick_preview_gameboot_t_ = t ? static_cast<float>(std::atof(t)) : 0.9f;
+    }
     if (name == "brick-themes") {
       brick_tab_ = BrickTab::System;
       brick_picker_open_ = true;
@@ -488,7 +501,7 @@ void XmbApp::launch_installed_app(const InstalledApp& app, XmbUpdateResult& res)
   }
   const std::string script =
       app.kind == InstalledKind::Package ? app.manifest.launch : app.legacy_launch;
-  play_sfx(sfx_launch_);
+  play_sfx(brick_mode() && sfx_retro_launch_ ? sfx_retro_launch_ : sfx_launch_);
 #ifndef PORTAL_TARGET_TRIMUI
   if (!std::getenv("PORTAL_RUNNER")) {
     // Desktop without scripts/build-pc.sh: run it right here.

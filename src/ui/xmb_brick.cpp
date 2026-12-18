@@ -473,16 +473,79 @@ void XmbApp::rebuild_brick_systems() {
   }
 }
 
+std::string XmbApp::brick_system_name(const PspGameEntry& g) const {
+  if (g.format == "Port") return port_kind_name(g.port_kind);
+  for (const auto& spec : retro_system_specs()) {
+    if (!g.retro_core.empty() && g.disc_id == spec.id) return spec.name;
+  }
+  return is_psp_format(g.format) ? "PlayStation Portable" : g.format;
+}
+
+void XmbApp::draw_brick_gameboot(Renderer& r) {
+  const BrickTheme& th = brick_theme(cfg_.brick_theme);
+  begin_brick(r);
+  draw_brick_background(r, th, g_w, kH);
+  const float t = state_timer_;
+  // In over 0.3 s, the bar fills until 1.3 s, then the screen goes black.
+  const float in = std::clamp(t / 0.3f, 0.0f, 1.0f);
+  const float ease = 1.0f - (1.0f - in) * (1.0f - in);
+  const float fill = std::clamp((t - 0.15f) / 1.15f, 0.0f, 1.0f);
+  const float out = std::clamp((t - 1.3f) / 0.3f, 0.0f, 1.0f);
+  const float a = ease;
+  const float cx = g_w * 0.5f;
+  const float rise = (1.0f - ease) * 24.0f;
+
+  // Cover card.
+  const float box = 300.0f;
+  const float card_x = cx - box * 0.5f - 14.0f, card_y = 150.0f + rise;
+  draw_card(r, th, card_x, card_y, box + 28.0f, box + 28.0f, true, a);
+  r.draw_rect(card_x, card_y, box + 28.0f, 6.0f, with_alpha(th.accent[3], a));
+  int iw = 0, ih = 0;
+  const GLuint tex = pending_game_icon_.empty() ? 0 : r.load_image_texture(pending_game_icon_, &iw, &ih);
+  if (tex && iw > 0 && ih > 0) {
+    const float sc = std::min(box / iw, box / ih);
+    r.draw_texture(tex, cx - iw * sc * 0.5f, card_y + 14.0f + (box - ih * sc) * 0.5f, iw * sc, ih * sc, a);
+  } else {
+    // No cover: the title's first letter, big.
+    std::string letter = "?";
+    if (!pending_game_title_.empty()) {  // one UTF-8 character
+      const unsigned char c0 = static_cast<unsigned char>(pending_game_title_[0]);
+      letter = pending_game_title_.substr(0, c0 >= 0xF0 ? 4 : c0 >= 0xE0 ? 3 : c0 >= 0xC0 ? 2 : 1);
+    }
+    for (char& c : letter) c = static_cast<char>(std::toupper(static_cast<unsigned char>(c)));
+    r.draw_text(letter, cx, card_y + box * 0.5f - 50.0f, 110, with_alpha(th.sub, a), true);
+  }
+
+  // Title and system.
+  const float ty = card_y + box + 52.0f;
+  r.draw_text(::portal::fit(r, pending_game_title_, 34, g_w - 2.0f * kMargin), cx, ty, 34, with_alpha(th.text, a), true);
+  if (!pending_game_system_.empty()) {
+    const std::string sys = upper(pending_game_system_);
+    const float pw = static_cast<float>(r.measure_text_width(sys, 17)) + 32.0f;
+    r.draw_rounded_rect(cx - pw * 0.5f, ty + 50.0f, pw, 30.0f, th.pixel ? 0.0f : 15.0f, with_alpha(th.accent[1], a));
+    r.draw_text(sys, cx, ty + 56.0f, 17, with_alpha(th.on_accent, a), true);
+  }
+
+  // Loading bar: a row of blocks, like the music player's.
+  constexpr int kSeg = 24;
+  const float bw = std::min(560.0f, g_w - 2.0f * kMargin), gap = 4.0f;
+  const float seg_w = (bw - gap * (kSeg - 1)) / kSeg, bx = cx - bw * 0.5f, by = ty + 112.0f;
+  const int lit = static_cast<int>(std::floor(fill * kSeg + 0.001f));
+  for (int i = 0; i < kSeg; ++i) {
+    const Color4 c = i < lit ? th.accent[i * 4 / kSeg] : with_alpha(th.card_hi, 0.55f);
+    r.draw_rect(bx + i * (seg_w + gap), by, seg_w, 14.0f, with_alpha(c, a));
+  }
+  const bool blink = th.pixel && std::fmod(t, 0.5f) < 0.25f;
+  r.draw_text(std::string(tr(cfg_.language, "empty.loading")) + (blink ? "_" : ""), cx, by + 28.0f, 17, with_alpha(th.dim, a), true);
+
+  if (out > 0.0f) r.draw_rect(0.0f, 0.0f, g_w, kH, {0.0f, 0.0f, 0.0f, out});
+  r.set_logical_size(Renderer::kWidth, Renderer::kHeight);
+}
+
 std::vector<XmbApp::BrickItem> XmbApp::brick_items(BrickTab tab) {
   const Language lang = cfg_.language;
   std::vector<BrickItem> items;
-  auto system_name = [](const PspGameEntry& g) -> std::string {
-    if (g.format == "Port") return port_kind_name(g.port_kind);
-    for (const auto& spec : retro_system_specs()) {
-      if (!g.retro_core.empty() && g.disc_id == spec.id) return spec.name;
-    }
-    return is_psp_format(g.format) ? "PlayStation Portable" : g.format;
-  };
+  auto system_name = [this](const PspGameEntry& g) { return brick_system_name(g); };
   switch (tab) {
     case BrickTab::Recent: {
       std::vector<std::pair<int64_t, int>> played;

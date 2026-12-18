@@ -276,6 +276,7 @@ XmbApp::~XmbApp() {
   free_sfx(sfx_select_);
   free_sfx(sfx_back_);
   free_sfx(sfx_launch_);
+  free_sfx(sfx_retro_launch_);
   Mix_CloseAudio();
 #endif
   if (storage_thread_.joinable()) {
@@ -343,6 +344,7 @@ void XmbApp::init() {
   sfx_select_ = Mix_LoadWAV((cfg_.assets_root + "/sounds/select.wav").c_str());
   sfx_back_ = Mix_LoadWAV((cfg_.assets_root + "/sounds/back.wav").c_str());
   sfx_launch_ = Mix_LoadWAV((cfg_.assets_root + "/sounds/launch.wav").c_str());
+  sfx_retro_launch_ = Mix_LoadWAV((cfg_.assets_root + "/sounds/retro_launch.wav").c_str());
 #endif
   // Themes first (a few small files): the first frame already has the
   // configured colours. Games, media and apps load in the background.
@@ -1440,7 +1442,8 @@ void XmbApp::handle_music_search_input(const InputState& input) {
 
 void XmbApp::trigger_gameboot(const PspGameEntry& game) {
   stop_music();
-  play_sfx(sfx_launch_);
+  play_sfx(brick_mode() && sfx_retro_launch_ ? sfx_retro_launch_ : sfx_launch_);
+  pending_game_system_ = brick_mode() ? brick_system_name(game) : std::string();
   pending_game_path_ = game.path;
   pending_game_title_ = game.title;
   pending_game_icon_ = game.icon_path;
@@ -2100,6 +2103,7 @@ XmbUpdateResult XmbApp::update_frame(float dt, const InputState& input) {
 
   if (screen_ == AppScreen::Gameboot) {
     state_timer_ += dt;
+    if (brick_preview_gameboot_t_ >= 0.0f) state_timer_ = brick_preview_gameboot_t_;  // PC preview
     if (state_timer_ >= 1.6f) {
 #ifndef PORTAL_TARGET_TRIMUI
       // On desktop PC without wrapper runner, check if PPSSPP is installed before closing window
@@ -4796,6 +4800,10 @@ void XmbApp::render_active_screen(Renderer& r) {
     return;
   }
 
+  if (screen_ == AppScreen::Gameboot && brick_mode()) {
+    draw_brick_gameboot(r);
+    return;
+  }
   if (screen_ == AppScreen::Gameboot) {
     // Classic PSP Gameboot: bright flash + sweeping wave + centered ICON0/Title -> white fade
     const float flash = std::max(0.0f, 1.0f - state_timer_ * 2.2f);

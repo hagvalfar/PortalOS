@@ -282,6 +282,7 @@ class XmbApp {
   bool brick_picker_open_ = false;
   int brick_picker_cursor_ = 0;
   std::string brick_picker_orig_;
+  float brick_preview_gameboot_t_ = -1.0f;  // PC preview "brick-gameboot": frozen timer
   bool brick_preview_list_ = false;  // PC preview "brick-list": open the first console
   BrickTab brick_tab_ = BrickTab::Recent;
   std::array<int, static_cast<int>(BrickTab::Count)> brick_cursor_{};
@@ -315,6 +316,11 @@ class XmbApp {
   // Draws the theme's background in the XMB's 1280x720 space (the Brick's
   // settings sub-screens, coldboot and setup wizard).
   void draw_brick_backdrop(Renderer& r);
+  // PortalRetro's own start screen for a game (instead of the PSP gameboot):
+  // cover card, title, system and a block loading bar, then a fade to black.
+  void draw_brick_gameboot(Renderer& r);
+  // "Game Boy Advance", "PlayStation Portable", "RPG Maker", ...
+  std::string brick_system_name(const PspGameEntry& g) const;
   XmbUpdateResult update_app_store(const InputState& input);
   XmbUpdateResult update_my_apps(const InputState& input);
   void render_app_store(Renderer& r);
@@ -465,6 +471,7 @@ class XmbApp {
   std::string pending_game_path_;
   std::string pending_game_title_;
   std::string pending_game_icon_;
+  std::string pending_game_system_;  // PortalRetro start screen
   std::string pending_retro_core_;
   bool pending_retro_high_perf_ = false;
   std::string toast_msg_;
@@ -607,6 +614,7 @@ class XmbApp {
   void* sfx_select_ = nullptr;
   void* sfx_back_ = nullptr;
   void* sfx_launch_ = nullptr;
+  void* sfx_retro_launch_ = nullptr;  // PortalRetro: game and app starts
 
   int item_count_for_category(XmbCategory cat) const;
   std::string item_label(XmbCategory cat, int idx) const;
