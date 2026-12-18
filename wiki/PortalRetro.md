@@ -1,6 +1,6 @@
 # PortalRetro
 
-**PortalRetro** is the second home screen of PortalOS (new in `v0.52.0`). It is a light, tabbed launcher in the style of classic consoles. It is the default on the **Trimui Brick (`TG3040`)** and an optional interface on the **Trimui Smart Pro (`TG5040`)** and **Smart Pro S (`TG5050`)**, where the PSP-style XMB stays the default.
+**PortalRetro** is the second home screen of PortalOS (new in `v0.53.2`). It is a light, tabbed launcher in the style of classic consoles. It is the default on the **Trimui Brick (`TG3040`)** and an optional interface on the **Trimui Smart Pro (`TG5040`)** and **Smart Pro S (`TG5050`)**, where the PSP-style XMB stays the default.
 
 | Brick (1024×768) | Smart Pro (1280×720) |
 |---|---|
@@ -129,7 +129,7 @@ Starting a game shows PortalRetro's own loading screen in the colours of your th
 
 ---
 
-## 8. Settings that only PortalRetro has (Brick)
+## 8. Settings that only PortalRetro has
 
 - **Performance & RetroArch** (replaces *Performance & PPSSPP*): *CPU for games* (Power saving, Auto by system, Performance, Maximum), *Show FPS*, *Picture size* (original aspect, pixel-perfect, fill the screen), *Picture filter* (sharp / smooth), *Rewind*, *Resume where you left off* (auto save state), *Frames for old consoles*, *SELECT hotkeys*. These apply to every RetroArch game; `retroarch.cfg` stays untouched.
 - **Background music** (*Display & Clock*): 20 calm 16-bit style tracks play in random order on the PortalRetro screens. *Background music* on/off, *Music volume* (10–100 %), *Next track*. The music stops while the music player, a game or an app runs and comes back afterwards. The tracks are PortalOS's own, composed by `scripts/retro-bgm/synth.c` (`scripts/gen-retro-bgm.sh` writes them to `assets/retro_bgm/`). Your own `.ogg`, `.mp3`, `.wav` or `.flac` files in `PortalOS/assets/retro_bgm/` join the rotation.
@@ -159,11 +159,11 @@ PortalOS adds these settings for each start only (`--appendconfig`); `retroarch.
 
 With *Performance & RetroArch → Frames for old consoles* (on by default), Game Boy, Game Boy Color, Game Gear, Game Boy Advance, NES, SNES, Mega Drive and PC Engine games are shown pixel-exact in a PortalOS frame in the console's colours. RetroArch then shows the game at a whole-number scale with square pixels, centred in the frame; this replaces *Picture size* for these systems. The frames are PortalOS's own designs (`assets/retro_frames/`, drawn by `scripts/gen-retro-frames.sh`).
 
-| System | Game area on the 1024×768 screen |
-|---|---|
-| GB, GBC, GG | 800×720 (5×) |
-| GBA | 960×640 (4×) |
-| NES, PC Engine | 768×720 (3×) |
-| SNES | 768×672 (3×) |
-| Mega Drive | 960×672 (3×) |
-| Master System | — (Smart Pro only: 768×576, 3×) | Ports, RPG Maker games and OldBits end with **MENU**. See **[Controls & Shortcuts](Controls-and-Usage#in-games-and-apps)**.
+| System | Brick (1024×768) | Smart Pro / Smart Pro S (1280×720) |
+|---|---|---|
+| GB, GBC, GG | 800×720 (5×) | 800×720 (5×) |
+| GBA | 960×640 (4×) | 960×640 (4×) |
+| NES, PC Engine | 768×720 (3×) | 768×720 (3×) |
+| SNES | 768×672 (3×) | 768×672 (3×) |
+| Mega Drive | 960×672 (3×) | 960×672 (3×) |
+| Master System | — (no room for a frame) | 768×576 (3×) |

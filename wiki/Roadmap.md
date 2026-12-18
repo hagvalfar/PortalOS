@@ -1,6 +1,6 @@
 # PortalOS Roadmap
 
-PortalOS focuses on **Trimui handhelds**: the **Trimui Smart Pro S (`TG5050`)**, the **Trimui Smart Pro (`TG5040`)**, and the **Trimui Brick (`TG3040`)**. Since `v0.52.0` PortalOS has two home screens: the PSP-style **XMB** and the retro launcher **[PortalRetro](PortalRetro)**. Ports to other devices are optional ideas for after `v1.0` (see the end of this page).
+PortalOS focuses on **Trimui handhelds**: the **Trimui Smart Pro S (`TG5050`)**, the **Trimui Smart Pro (`TG5040`)**, and the **Trimui Brick (`TG3040`)**. Since `v0.53.2` PortalOS has two home screens: the PSP-style **XMB** and the retro launcher **[PortalRetro](PortalRetro)**. Ports to other devices are optional ideas for after `v1.0` (see the end of this page).
 
 Community feedback, bug reports, translations and pull requests are always welcome!
 
@@ -19,7 +19,7 @@ Community feedback, bug reports, translations and pull requests are always welco
 
 ---
 
-## In testing: `v0.52.0` — PortalRetro
+## In testing: `v0.53.2` — PortalRetro
 
 All of this is built and committed; it waits for the device tests before the release.
 
@@ -31,6 +31,11 @@ All of this is built and committed; it waits for the device tests before the rel
 - ✅ **Retro music player** (5 visualizers, EQ, key lock) and **picture viewer** with zoom.
 - ✅ **15 themes** with live preview; every sub-page, the setup and the quick menu follow the theme; the RPG Maker Catalog, PortalOS Sync and PortMaster switch to the PortalRetro look.
 - ✅ **Per-game statistics** for retro games (favourite, play time, last played).
+- ✅ **Frames for old consoles** at 1024×768 (Brick) and 1280×720 (Smart Pro / Smart Pro S), integer scaling, square pixels.
+- ✅ **RetroArch hotkeys** (MENU = RetroArch menu, SELECT combos for quit, save/load state, slots, fast forward, rewind).
+- ✅ **Multilingual cover scraper**: full name lists of the archive, German/French/Spanish/Italian/Polish titles, GoodTools region codes.
+- ✅ **Background music**: 20 own 16-bit style tracks in random order, on/off, volume, next track.
+- ✅ **Smart Pro / Smart Pro S start retro games through RetroArch** in PortalRetro mode, like the Brick.
 
 ### Brick (`TG3040`)
 - ✅ Boots about **twice as fast** (first frame after about 12 s instead of 24 s), no speaker pop, about 12 FPS in the idle menu so it stays cool.
@@ -48,9 +53,9 @@ All of this is built and committed; it waits for the device tests before the rel
 - ✅ Firmware SSH server can be turned off; App Store shows MB and percent; apps can be limited to devices.
 - ✅ Website, README and wiki rewritten for both home screens, with a full shortcut overview.
 
-### Still open before the `v0.52.0` release
-- 🚧 **Device test of PortalRetro on the Brick:** Music/Pictures tabs, player, status bar icons, cover scraper for all consoles, loading screen and jingle, Wi-Fi reconnect.
-- 🚧 **Device test of PortalRetro on the Smart Pro / Smart Pro S:** switching the boot interface, 16:9 layout, PSP tile, music player and picture viewer.
+### Still open before the `v0.53.2` release
+- 🚧 **Device test of PortalRetro on the Brick:** Music/Pictures tabs, player, status bar icons, cover scraper for all consoles (now multilingual), loading screen and jingle, Wi-Fi reconnect, background music (does the firmware's SDL2_mixer play OGG?). Frames and hotkeys are confirmed on the Brick.
+- 🚧 **Device test of PortalRetro on the Smart Pro / Smart Pro S:** switching the boot interface, 16:9 layout, PSP tile, music player and picture viewer, RetroArch start with frames (1280×720) and hotkeys.
 - 🚧 **RTP 2000/2003/VX/VX Ace** from the catalog on the device; **Ao Oni** with the XP RTP installed.
 - 🚧 Fresh SD images and OTA packages for all three devices; release only after the device tests.
 
@@ -98,7 +103,7 @@ All of this is built and committed; it waits for the device tests before the rel
 
 ---
 
-## Next up after `v0.52.0`
+## Next up after `v0.53.2`
 
 ### PortalRetro
 - **Quick resume:** start straight back into the last game from *Recent* with RetroArch's auto save state.

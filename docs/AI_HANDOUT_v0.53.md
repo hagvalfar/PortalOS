@@ -1,14 +1,81 @@
-# PortalOS AI Handout — Stand `v0.52.0` (in Test) & Zielplan
+# PortalOS AI Handout — Stand `v0.53.2` (in Test) & Zielplan
 
-**Erstellt:** 2026-12-17  
-**Aktueller Release-Stand:** `v0.51.3` (Latest auf GitHub, OTAs für `TG3040`, `TG5040`, `TG5050`)  
-**App-Store-Katalog (`PortalOS-Apps`):** 25 Apps (Stand 2026-12-18 abends)  
-**Version im Code:** `0.52.0` (`CMakeLists.txt`, `src/core/network.hpp`), noch kein Tag/Release  
-**Lokaler Projektordner:** `/home/jack/Documents/PortalOS` (alle alten lokalen SD-Images aus `dist/` wurden gelöscht, ~15 GB freigeräumt)
+**Erstellt:** 2026-12-17, fortgeschrieben 2026-12-18 spätabends  
+**Aktueller Release-Stand:** `v0.51.3` (auf GitHub; *Latest* ist `v0.51.2`). `v0.52.0` wurde **nie veröffentlicht**, der Nutzer hat die Version auf **`0.53.2`** gesetzt.  
+**App-Store-Katalog (`PortalOS-Apps`):** 25 Apps  
+**Version im Code:** `0.53.2` (`CMakeLists.txt`, `src/core/network.hpp`), noch kein Tag/Release  
+**Lokaler Projektordner:** `/home/jack/Documents/PortalOS`
 
 ---
 
-## 000. Stand 2026-12-18 abends — hier weitermachen
+## 0000. Übergabe 2026-12-18 spätabends — hier weitermachen
+
+**Regeln (unverändert):** nur lokal committen; Push, Website-Veröffentlichung, Wiki-Sync, Tag und Release nur mit Freigabe des Nutzers; Release-Zips nie ersetzen (Version erhöhen); *Latest* erst nach Gerätetest; `dist/` und `build/` nie committen; keine persönlichen Daten an externe Dienste; **nie `gio mount -u`** auf dem Handheld (bei MTP-Problemen den Nutzer bitten, MTP am Gerät aus- und wieder einzuschalten). Antworten an den Nutzer auf Deutsch.
+
+**Letzte Anweisung des Nutzers:** „Nein, passe wieder alles lokal an (Repo, Webseite, Wiki), schreibe eine Übergabe, erstelle aber ein OTA-Paket; wir sind jetzt bei 0.53.2.“ → **Nichts auf Geräte kopiert**, nichts gepusht.
+
+### Stand der Geräte
+- **Brick:** hat das OTA 0.52.0 vom Nachmittag. Per MTP zusätzlich kopiert: der Launcher von Commit `1fdf663` (Rahmen auf Root-Ebene `PortalOS/assets/retro_frames/*.png`) und `portal-xmb` mit dem mehrsprachigen Scraper. Die Rahmen sind vom Nutzer bestätigt („Ja die Rahmen passen“), die Hotkeys auch. Der Scraper ist auf dem Gerät noch nicht getestet. Auf der Karte liegen alte Root-Rahmen; das neue OTA bringt `retro_frames/1024x768/` und den passenden Launcher mit (die alten Dateien schaden nicht).
+- **Smart Pro / Smart Pro S:** nichts Neues installiert.
+
+### OTA-Pakete 0.53.2 (lokal, `dist/`, nicht committet, nicht hochgeladen)
+| Datei | Größe | SHA-256 |
+|---|---|---|
+| `dist/PortalOS-TG3040-OTA.tar.gz` | 16 MB | `9f595fcb7175e0ca8c8b3c0eff980bc40aed74feae2734af267ab91b1e43776d` |
+| `dist/PortalOS-TG5040-OTA.tar.gz` | 16 MB | `709758303432d375f895e0fc5fd902f629c5ae62607c78d578c527b60e224ad8` |
+| `dist/PortalOS-TG5050-OTA.tar.gz` | 15 MB | `56cfa81b9ba248c168f0b903111b0afc3d1e2f176952ed25c5887485bc9ba538` |
+
+Alle drei bestehen `scripts/test-ota-package.sh`; `portal-xmb` meldet `0.53.2`. Sie enthalten die Musik (`assets/retro_bgm/`), die Rahmen pro Auflösung und den gemeinsamen `launch_retro.sh`. Gebaut mit `PORTAL_DEVICE=<tg3040|tg5040|tg5050> ./scripts/build-ota-package.sh`.
+
+**Installation ohne Release** (so lief es auf dem Brick): `<SD>/PortalOS/updates/pending_ota.tar.gz` und `pending_version.txt` (Inhalt `0.53.2`) per MTP sicher kopieren (`gio copy` nach `.new`, dann `gio remove` und `gio rename`, danach zurückkopieren und mit `cmp` prüfen); `runportal.sh` (`apply_pending_ota`) installiert beim nächsten Start. Für Releases die Dateien versioniert hochladen und nie vorhandene Assets ersetzen.
+
+**Die SD-Images in `dist/` sind veraltet** (0.52.0, ohne Rahmen, Hotkeys, Scraper und Musik) → vor einem Release neu bauen (`scripts/build-sd-image*.sh`) und als `v0.53.2` benennen.
+
+### Was seit Abschnitt 000 dazukam (alles committet)
+| Thema | Ergebnis | Commit |
+|---|---|---|
+| Rahmen + Hotkeys (Brick) | `scripts/gen-retro-frames.sh`; `launch_retro.sh` hängt pro Start ein Overlay an, schaltet TrimUI-Core-Overrides und Shader ab, nutzt Integer-Skalierung mit quadratischen Pixeln (eigener Viewport `aspect_ratio_index=23` wird auf dem Brick gedreht und abgeschnitten). Hotkeys: SELECT (btn 4) + START/R1/L1/Rechts/Links, R2/L2 über Achsen +5/+4. MENU öffnet das RetroArch-Menü (F1 von `trimui_inputd`). | `0f2b185`, `8a1e527`, `1fdf663` |
+| Mehrsprachiger Scraper | siehe Abschnitt „Cover-Scraper mehrsprachig“ unten | `329ea5a` |
+| Smart Pro / Smart Pro S | Rahmen in 1280×720 (auch Master System), Retro-Start über RetroArch in PortalRetro, RetroArch-Optionen auf der *Leistung*-Seite | `0ae40bd` |
+| Hintergrundmusik | 20 eigene Tracks, Zufall, an/aus, Lautstärke, nächster Titel | `cdc5f35` |
+| Version, Doku | 0.53.2 überall; Website-Karten (Musik, Hotkeys, Smart-Pro-Rahmen, mehrsprachige Cover), README, Wiki (Home, PortalRetro mit Rahmen-Tabelle für beide Auflösungen, Roadmap), Patchnotes, diese Übergabe | Commit „Version 0.53.2 …“ |
+
+### Recherche PS2- und Decomp-Ports (Frage des Nutzers, beantwortet)
+- Offizieller PortMaster-Katalog: `https://github.com/PortsMaster/PortMaster-New/releases/latest/download/ports.json` (1545 Ports). Einziger PS2-Port: **Need for Speed Hot Pursuit 2** (`nfshp2.zip`), **armhf** (32-Bit). Ob die TrimUI-Firmware 32-Bit-Bibliotheken hat, ist fraglich.
+- Decomps im Katalog als aarch64: Perfect Dark, Starship (Star Fox 64), Rez, Sonic 1/2/CD/Mania. Sie kommen über PortMaster (schon im App Store). Requirement-Tags enthalten teils `!trimui`. Ship of Harkinian ist nicht im Katalog.
+- Die Liste auf heldgames.com nennt keine Repos und hat keinen Feed. Inoffizielle H700-Ports (Sunshine, Galaxy …) haben keinen Katalog und sind rechtlich grau.
+- **Empfehlung an den Nutzer:** kein eigener Store. Möglich wäre, selbst beschaffte Port-Zips automatisch zu installieren (PortMasters `autoinstall`-Ordner). Der Nutzer hat dazu noch nicht entschieden.
+
+### Offen (Reihenfolge)
+1. **Gerätetest 0.53.2 auf dem Brick** (OTA aus `dist/`):
+   - Hintergrundmusik: Kann das Firmware-SDL2_mixer OGG? Wenn nicht, steht in `portal.log` die Zeile `[PortalOS] bgm: …`; dann die Tracks in `scripts/gen-retro-bgm.sh` als MP3 kodieren (`Mix_LoadMUS`) oder als WAV mit niedriger Rate.
+   - Lautstärke und *Nächster Titel*; Pause bei Musikplayer und Spielstart.
+   - Scraper mit deutschen Namen (WLAN, GitHub-Limit 60 Anfragen pro Stunde ohne Login).
+   - Rahmen aus `retro_frames/1024x768/` (Log-Zeile `[launch_retro] frame: …`).
+2. **Gerätetest Smart Pro / Smart Pro S:**
+   - PortalRetro als Boot-Interface.
+   - Retro-Spiel starten: läuft es über `launch_retro.sh` mit `PORTAL_SCREEN=1280x720`, sitzen die Rahmen?
+   - Hotkey-Button-IDs prüfen (auf dem Brick: SDL „Xbox 360 Controller“, BACK=4, START=6, LB=9, RB=10).
+   - Musik.
+3. RTP 2000/2003/VX/VX Ace aus dem Katalog; Ao Oni mit RTP XP.
+4. Neue SD-Images 0.53.2 bauen, flashen und auf allen drei Geräten booten.
+5. Erst danach und nur mit Freigabe:
+   - Push und Website (`scripts/build-site.sh --publish`).
+   - Wiki-Sync (das Wiki liegt unter `wiki/`).
+   - Tag `v0.53.2`, Release mit Images und OTAs; *Latest* erst nach dem Gerätetest.
+   - GitHub-About-Text eintragen.
+
+### Wichtige Dateien (neu in diesem Abschnitt)
+- `scripts/gen-retro-frames.sh` → `assets/retro_frames/{1024x768,1280x720}/<sys>.png|.cfg`
+- `target/tg3040/launch_retro.sh` (tg5040 und tg5050 sind Symlinks darauf)
+- `scripts/retro-bgm/synth.c` + `scripts/gen-retro-bgm.sh` → `assets/retro_bgm/retro_01..20.ogg`
+- `src/ui/xmb.cpp`: `update_bgm()`, `stop_bgm()`, Rahmen- und Hotkey-Zeilen, Musik-Zeilen in *Display & Clock*
+- `src/media/psp_scanner.cpp`: `best_thumbnail_name()`, `thumbnail_index()`
+- Config: `ra_frames`, `ra_hotkeys`, `retro_bgm`, `retro_bgm_volume`
+
+---
+
+## 000. Stand 2026-12-18 abends (überholt durch 0000)
 
 Alles **lokal committet, nicht gepusht, nichts veröffentlicht** (Website nicht nach `gh-pages`, kein Release). Regeln unverändert: nur lokal committen; Push/Release nur mit Freigabe; Release-Zips nie ersetzen (Version erhöhen); *Latest* erst nach Gerätetest; `dist/`/`build/` nie committen; keine persönlichen Daten an externe Dienste; **nie `gio mount -u`** auf dem Handheld (bei MTP-Problemen Nutzer bitten, MTP am Gerät aus/an zu schalten).
 
