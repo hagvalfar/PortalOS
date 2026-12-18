@@ -18,7 +18,7 @@
   <a href="https://ko-fi.com/A3T32CK6UE"><img src="https://ko-fi.com/img/githubbutton_sm.svg" alt="Support me on Ko-fi"></a>
 </p>
 
-> **`v0.52.0` is in testing:** PortalRetro, RPG Maker XP support, OldBits Hub and 15 new bootscreens. Until it is released, the latest published version is `v0.51.2`.
+> **`v0.52.0` is in testing:** PortalRetro, RPG Maker XP support, OldBits Hub and 15 new bootscreens. Until it is released, use the latest version from the releases page.
 
 ---
 

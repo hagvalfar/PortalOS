@@ -17,7 +17,7 @@
 
 ## Editions (`v0.52.0`)
 
-`v0.52.0` is being tested on the devices. Until its release, the latest published version is `v0.51.2`.
+`v0.52.0` is being tested on the devices. Until its release, use the latest version from the releases page.
 
 | Device | Home screen | Image (`v0.52.0`) | Highlights |
 |---|---|---|---|

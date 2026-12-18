@@ -1,13 +1,78 @@
-# PortalOS AI Handout — Stand `v0.51.3` & Zielplan für `v0.52.0`
+# PortalOS AI Handout — Stand `v0.52.0` (in Test) & Zielplan
 
 **Erstellt:** 2026-12-17  
 **Aktueller Release-Stand:** `v0.51.3` (Latest auf GitHub, OTAs für `TG3040`, `TG5040`, `TG5050`)  
-**App-Store-Katalog (`PortalOS-Apps`):** 23 Apps  
+**App-Store-Katalog (`PortalOS-Apps`):** 25 Apps (Stand 2026-12-18 abends)  
+**Version im Code:** `0.52.0` (`CMakeLists.txt`, `src/core/network.hpp`), noch kein Tag/Release  
 **Lokaler Projektordner:** `/home/jack/Documents/PortalOS` (alle alten lokalen SD-Images aus `dist/` wurden gelöscht, ~15 GB freigeräumt)
 
 ---
 
-## 00. Stand 2026-12-18 nachts — hier morgen weitermachen
+## 000. Stand 2026-12-18 abends — hier weitermachen
+
+Alles **lokal committet, nicht gepusht, nichts veröffentlicht** (Website nicht nach `gh-pages`, kein Release). Regeln unverändert: nur lokal committen; Push/Release nur mit Freigabe; Release-Zips nie ersetzen (Version erhöhen); *Latest* erst nach Gerätetest; `dist/`/`build/` nie committen; keine persönlichen Daten an externe Dienste; **nie `gio mount -u`** auf dem Handheld (bei MTP-Problemen Nutzer bitten, MTP am Gerät aus/an zu schalten).
+
+### Erledigt heute
+
+| Thema | Ergebnis | Commits |
+|---|---|---|
+| mkxp-z 2.4.2.12–2.4.2.22 | Uranium läuft auf dem Smart Pro: Grafik ok (Sandweg, keine Streifen), Sprechblasen ok, **45–49 FPS** auf der Karte, Peak **107 MB RSS**, ~690 MB frei, kein Swap, Menü (`portal-xmb`) läuft während des Spiels nicht. Vom Nutzer auf dem Gerät bestätigt („FPS war sehr gut“). | Apps `9395d8e`…`5f22d1f` |
+| mkxp-z experimentell | `app.json` 2.4.2.22: Name „mkxp-z (RPG Maker XP/VX) · experimental/experimentell“, Beschreibung beginnt mit „EXPERIMENTAL/EXPERIMENTELL: Nicht jedes Spiel läuft …“ | Apps `c007758` |
+| PortalRetro Cover-Scraper | 12 Systeme (GB, GBC, GBA, NES, SNES, PSX, MD, MS, GG, SEGACD, AMIGA, PCE) nach `/Imgs/<system>/`, Regionen USA/Europe/World/Japan probiert; Thumbnails jetzt aus dem libretro-thumbnails-Archiv auf GitHub (alter Server antwortet nicht). Arcade ohne Cover. | `22d0f4b` |
+| PortalRetro Gameboot + Jingle | Eigener Ladebildschirm (Cover, Titel, Konsole, Block-Fortschrittsbalken, Theme-Farben) + `assets/sounds/retro_launch.wav` (Lautstärke an `launch.wav` angeglichen). XMB behält PSP-Gameboot. PC-Preview `brick-gameboot`. | `bf94207` |
+| Patchnotes | v0.52.0-Entwurf: mkxp-z 2.4.2.22, Cover für alle Konsolen, eigener Ladebildschirm | `de15578` u. a. |
+| Neue Screenshots | 14 Stück in `docs/screenshots/retro-*.png` (12× Brick 1024×768, 2× 1280×720 `retro-wide-*`), alle Themes abwechselnd. **Spieletitel erfunden, Cover mit ImageMagick erzeugt** (keine Marken). | `8265feb` |
+| Website | `site/index.html` komplett neu: Hero „Two home screens“, Smart-Pro-Karussell, Brick-SVG-Mockup mit 4:3-Karussell, 12 PortalRetro-Karten, 15 Theme-Swatches (Farben aus `brick_theme.cpp`), RPG-Maker-Sektion mit **Experimentell-Warnung**, 16 App-Kacheln (Sync, OldBits Hub, PortMaster …), Shortcut-Tabellen, 21 Bootscreens. `scripts/build-site.sh` kopiert jetzt alle `docs/img/*.png`. Lokal mit Chrome headless gerendert und geprüft. **Nicht veröffentlicht** (`--publish` nur mit Freigabe). | `8265feb` |
+| README | Neu: zwei Oberflächen, PortalRetro-Screenshots, RPG Maker XP (experimentell), Sync, OldBits Hub, 25 Apps, Shortcuts, Installation v0.52.0, Roadmap | `1fac08c` |
+| Wiki | Neu: `PortalRetro.md` (Tabs, Systeme/Ordner/Cores, Cover, Themes, Steuerung), `OldBits-Hub.md`. Überarbeitet: `Controls-and-Usage.md` (jetzt „Controls, Shortcuts & Daily Usage“ mit kompletter Shortcut-Übersicht), `MKXP-Z.md` (Experimentell-Hinweis, vsync false, Preload-Tabelle, getestete Spiele, Steuerung, FPS/Speicher-Diagnose), `Roadmap.md` (v0.52.0 in Test, offene Gerätetests, Next-up PortalRetro/RPG Maker/Media), `Home.md`, `_Sidebar.md`, `User-wanted-apps.md` (OldBits ✅, PPSSPP Brick ✅), `App-Store-and-Packaging.md`, `RPG-Maker-Catalog.md` (RTP-Tab), `PortalOS-Sync.md` (1.1.1) | `1fac08c` |
+| Version | `0.51.3` → **`0.52.0`** in `CMakeLists.txt` und `src/core/network.hpp` (für die SD-Images) | siehe Commit „Version 0.52.0“ |
+| SD-Images | lokal nach `dist/` gebaut (nicht committet, nicht hochgeladen), siehe unten | — |
+
+### Vorschlag GitHub-„About“-Text (lokal nicht setzbar, Nutzer muss ihn auf GitHub eintragen)
+> PSP-style XMB and PortalRetro retro launcher for Trimui Smart Pro S, Smart Pro and Brick. Native RPG Maker (experimental mkxp-z, EasyRPG), PortalOS Sync, OldBits Hub, PortMaster and 25 apps.
+
+Topics: `trimui`, `handheld`, `xmb`, `psp`, `retroarch`, `rpg-maker`, `mkxp-z`, `portmaster`, `retro-gaming`.
+
+### mkxp-z: was in 2.4.2.12–2.4.2.22 dazukam (Details: `PortalOS-Apps/packaging/mkxp-z/preload/rgss_compat.rb`)
+
+| Version | Änderung |
+|---|---|
+| .12 | Ruby-1.8-Byteindex: `String#[]` mit einem Index → `getbyte` |
+| .13 | Essentials-Namenseingabe über Bildschirmtastatur (Tasten statt PC-Tastatur) |
+| .14 | Gamepad folgt der Tastenbelegung des Spiels; **START = Menü, SELECT = F5** |
+| .15 | `performance`-Governor für CPU/GPU während des Spiels; FPS-Log nur mit Markerdatei `PortalOS/appdata/mkxp-z/printfps` |
+| .16 | `return` in `proc { }` → `next` |
+| .17–.20 | Experimente: vsync aus (bleibt), frameSkip/VAO/Vertex-Buffer wieder entfernt, `enableBlitting` aus |
+| .21 | Groß-/Kleinschreibung egal bei Dateinamen (`ci_path`) → Sprechblasen/Pausenmenü in Uranium |
+| .22 | Essentials **Map-View 0** (mkxp-z-GPU-Tilemap) statt View 1 (Ruby): `MAPVIEWMODE` 1→0, aber nur wenn der Autotile-Sync-Patch griff (`SynchronizedTilemapAutotilesInternal#sync`: Bedingung `frames>1 &&` entfernt, Guard `&& @atframes[i][frame]`, sonst schwarze Wege). **ci-Cache:** Ordner pro `[mtime, hash]`, kein Neueinlesen bei Fehlversuchen (vorher ~0,7 Ordner-Scans/Frame → 6 FPS auf SD). **Speicher-Log:** `launch.sh` `mem_watch` alle 15 s (`/tmp/mkxp-z-mem.log`), am Ende `mkxp-z memory peak: rss=…MB …` in `ports.log`. |
+
+Tests (alle grün): `PortalOS-Apps/tools/rgss-compat-tests/` (case, mapview, cache, entry, bytes, controls, procreturn, linker, screen); `mapview_test.rb` neu. PC-Benchmark ungedrosselt: neu ~213 FPS vs. alte View 1 ~140 FPS. Laufen in Docker-Container `mkxppc` (debian:bookworm) mit `-e TEMP=/tmp`.
+
+Gerätestand Smart Pro: mkxp-z 2.4.2.22 (`PortalOS/apps/mkxp-z/`), per `cmp` geprüft; `printfps`-Marker entfernt.
+
+### Stolperfalle MTP-Kopie
+`gio copy` über eine bestehende Datei kann mit „Could not send object info“ scheitern — **die alte Datei ist dann auf dem Gerät schon gelöscht**. Vorgehen: App nicht starten, Nutzer MTP aus/an schalten lassen, dann `gio remove` + `gio copy`, zur Kontrolle zurückkopieren und `cmp`.
+
+### Screenshot-Werkzeug (PC-Preview)
+Scratchpad-Skripte (nicht im Repo; bei Bedarf neu schreiben): `mkshotroot.sh` baut eine Daten-Wurzel mit erfundenen Spielen (GB/GBA/GBC/SFC/FC/MD/PS/GG/PCE), Ports mit Kopfzeilen `# portalos-mkxp-z` / `# portalos-easyrpg` / `# portalos-flycast` (→ RPG-Maker-/DC-Kachel), Musik, Bildern, `game_stats.tsv` (`key\tfav\tplaytime_sec\tlastplayed_epoch`, Key = `sanitize_id(disc_id+"_"+stem)`). Aufruf von `portal-xmb` mit:
+`SDL_VIDEODRIVER=offscreen SDL_AUDIODRIVER=dummy PORTAL_PREVIEW_RETRO=1 PORTAL_WINDOW=1024x768 PORTAL_PREVIEW_SCREEN=brick|brick-games|brick-list|brick-music|brick-player|brick-photos|brick-apps|brick-system|brick-themes|brick-perf|brick-vsh|brick-gameboot|brick-store PORTAL_PREVIEW_VIS=3 PORTAL_PREVIEW_T=0.9 PORTAL_SCREENSHOT=out.ppm PORTAL_SCREENSHOT_FRAME=N`, Theme über `brick_theme` in der Config. `xvfb-run` gibt es auf dem Host nicht; PIL fehlt → ImageMagick `convert`, PNGs mit `-strip`.
+
+### PortalOS-Tasten (Fakten für Doku, aus `portal-powerd` / UI)
+- Power kurz = Standby, 2,5 s halten = Ausschalten; Lautstärke 20 Stufen; START+Vol = Helligkeit 10 Stufen.
+- MENU in PPSSPP: kurz = Pausemenü (SIGUSR2), 1,5 s halten = Savestate + zurück (SIGUSR1). MENU beendet Ports (Prozessgruppe TERM, dann KILL), auch RPG Maker/OldBits.
+- Input-Tester: SELECT+START halten. PortalRetro: L1/R1 Tabs, X Optionen/Löschen, Y Sortieren, MENU Quick-Menü; Player L1/R1 Titel, ←/→ ±10 s, X Repeat, Y EQ, ↑/↓ Visualizer, SELECT Sperre; Bilder L1/R1 Zoom.
+- **Ungeprüft:** RetroArch-Hotkeys sind die von TrimUI; PortalOS setzt keine. Die `retroarch.cfg` der Brick hat keine Gamepad-Hotkeys und `input_menu_toggle_gamepad_combo = "0"` → auf dem Gerät prüfen, wie man RetroArch-Spiele verlässt, und dann Wiki/Website ergänzen.
+
+### Offen (Reihenfolge)
+1. **Gerätetest PortalRetro auf der Brick** (Nutzer hat den Test heute vertagt): Musik/Bilder/Player, Kopfzeile, Cover-Scraper für alle Konsolen, Ladebildschirm + Jingle, WLAN-Reconnect, Boot-Zeit; RetroArch verlassen (Hotkeys, s. o.).
+2. **Gerätetest PortalRetro auf Smart Pro/Smart Pro S:** Boot-Interface umschalten, 16:9-Layout, PSP-Kachel.
+3. RTP 2000/2003/VX/VX Ace aus dem Katalog; Ao Oni mit RTP XP.
+4. Die neuen SD-Images aus `dist/` auf Karten flashen und booten (alle 3 Geräte).
+5. Erst danach, mit Freigabe: Push, Website `scripts/build-site.sh --publish`, Wiki-Repo pushen (Wiki liegt im Hauptrepo unter `wiki/` — Sync ins GitHub-Wiki prüfen), Tag `v0.52.0`, Release (Images + OTAs), *Latest* setzen, GitHub-About-Text eintragen.
+
+---
+
+## 00. Stand 2026-12-18 nachts (überholt durch 000)
 
 Alles **lokal committet, nicht gepusht, nichts veröffentlicht**. Regeln unverändert: keine Release-Zips ersetzen (Version erhöhen), *Latest* erst nach Gerätetest, v0.51.3 nicht *Latest*, `dist/`/`build/` nicht committen, Push/Release nur mit Freigabe.
 
