@@ -92,6 +92,27 @@ const std::vector<RetroSystemSpec>& retro_system_specs() {
   return kSpecs;
 }
 
+const char* retro_thumbnail_system(const std::string& id) {
+  static const struct { const char* id; const char* name; } kNames[] = {
+      {"GB", "Nintendo - Game Boy"},
+      {"GBC", "Nintendo - Game Boy Color"},
+      {"GBA", "Nintendo - Game Boy Advance"},
+      {"NES", "Nintendo - Nintendo Entertainment System"},
+      {"SNES", "Nintendo - Super Nintendo Entertainment System"},
+      {"PSX", "Sony - PlayStation"},
+      {"MD", "Sega - Mega Drive - Genesis"},
+      {"MS", "Sega - Master System - Mark III"},
+      {"GG", "Sega - Game Gear"},
+      {"SEGACD", "Sega - Mega-CD - Sega CD"},
+      {"AMIGA", "Commodore - Amiga"},
+      {"PCE", "NEC - PC Engine - TurboGrafx 16"},
+  };
+  for (const auto& n : kNames) {
+    if (id == n.id) return n.name;
+  }
+  return nullptr;
+}
+
 std::vector<RetroSystemLibrary> scan_retro_libraries(const std::string& data_root) {
   std::vector<RetroSystemLibrary> libs;
   const auto& specs = retro_system_specs();

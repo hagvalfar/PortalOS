@@ -67,6 +67,12 @@ std::string normalize_libretro_title(const std::string& title);
 bool scrape_psp_boxart(PspGameEntry& game, const std::string& data_root, bool force_retry = false,
                        const std::atomic<bool>* stop = nullptr);
 
+// Same for a classic ROM (retro_core set): Libretro Thumbnails of its system
+// into <data_root>/Imgs/<rom folder>/<rom name>.png, where the library looks
+// for covers. Not-found markers go to <data_root>/cache/retro-covers/.
+bool scrape_retro_boxart(PspGameEntry& game, const std::string& data_root, bool force_retry = false,
+                         const std::atomic<bool>* stop = nullptr);
+
 // Safely deletes a PSP game (.iso/.cso/.chd under ISO/ or Roms/PSP/, or EBOOT folder under
 // PSP/GAME/<dir>) plus its cover/PIC1 cache, OR uninstalls a PortMaster port (Data/ports/<port>.sh,
 // its port folder when unshared, and Roms/PORTS/<port>.sh). Never touches /PSP/SAVEDATA.

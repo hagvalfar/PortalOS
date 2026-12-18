@@ -1,4 +1,5 @@
 #include "media/psp_scanner.hpp"
+#include "media/retro_scanner.hpp"
 #include "core/hardware.hpp"
 
 #include <unistd.h>
@@ -689,6 +690,64 @@ std::string normalize_libretro_title(const std::string& title) {
   return out;
 }
 
+namespace {
+
+enum class ThumbResult { Found, NotFound, Error };
+
+// Tries the Libretro Thumbnails of `system` (e.g. "Nintendo - Game Boy
+// Advance") for each candidate name, box art first, then title screens.
+// Found: the PNG is at `dest`. NotFound: the server answered 404 for every
+// candidate. Error: no network, DNS, timeout or stop requested; says
+// nothing about the cover.
+ThumbResult fetch_libretro_thumbnail(const std::string& system,
+                                     const std::vector<std::string>& candidates,
+                                     const std::filesystem::path& dest,
+                                     const std::filesystem::path& tmp_dir,
+                                     const std::atomic<bool>* stop) {
+  namespace fs = std::filesystem;
+  std::error_code ec;
+  // Unique per call: the background scraper and a manual cover search may
+  // work on the same game at once.
+  static std::atomic<unsigned> tmp_seq{0};
+  const fs::path tmp_png = tmp_dir / ("thumb." + std::to_string(::getpid()) + "-" +
+                                      std::to_string(tmp_seq.fetch_add(1)) + ".tmp.png");
+  // thumbnails.libretro.com serves nothing any more (empty index, 404 for
+  // every cover, December 2026); the same images are in the
+  // libretro-thumbnails repositories on GitHub, one per system, named like
+  // the system with "_" for spaces.
+  std::string repo = system;
+  std::replace(repo.begin(), repo.end(), ' ', '_');
+  const char* buckets[] = {"Named_Boxarts", "Named_Titles"};
+  for (const char* bucket : buckets) {
+    for (const auto& cand : candidates) {
+      if (stop && stop->load()) return ThumbResult::Error;
+      const std::string url = "https://raw.githubusercontent.com/libretro-thumbnails/" + repo +
+                              "/master/" + std::string(bucket) + "/" + url_encode(cand) + ".png";
+      const std::string cmd = "curl -fsSL --connect-timeout 4 --max-time 20 -o " +
+                              shell_quote(tmp_png.string()) + " " + shell_quote(url) +
+                              " >/dev/null 2>&1";
+      const int status = std::system(cmd.c_str());
+      const int rc = (status != -1 && WIFEXITED(status)) ? WEXITSTATUS(status) : -1;
+      if (rc == 0 && is_valid_png_file(tmp_png)) {
+        fs::rename(tmp_png, dest, ec);
+        if (!ec) return ThumbResult::Found;
+        fs::remove(tmp_png, ec);
+        return ThumbResult::Error;
+      }
+      fs::remove(tmp_png, ec);
+      // 22 = HTTP error (404: no such cover). Anything else says nothing.
+      if (rc != 22 && rc != 0) return ThumbResult::Error;
+    }
+  }
+  return ThumbResult::NotFound;
+}
+
+void push_unique(std::vector<std::string>& v, const std::string& s) {
+  if (!s.empty() && std::find(v.begin(), v.end(), s) == v.end()) v.push_back(s);
+}
+
+}  // namespace
+
 bool scrape_psp_boxart(PspGameEntry& game, const std::string& data_root, bool force_retry,
                        const std::atomic<bool>* stop) {
   namespace fs = std::filesystem;
@@ -702,7 +761,9 @@ bool scrape_psp_boxart(PspGameEntry& game, const std::string& data_root, bool fo
       sanitize_id(game.disc_id.empty() ? fs::path(game.path).stem().string() : game.disc_id);
   const fs::path game_cache = fs::path(data_root) / "cache" / id_dir;
   const fs::path boxart_path = game_cache / "boxart.png";
-  const fs::path notfound_marker = game_cache / ".notfound";
+  // ".notfound" markers were written while thumbnails.libretro.com answered
+  // 404 for everything; the GitHub source starts with a clean slate.
+  const fs::path notfound_marker = game_cache / ".notfound-gh";
 
   if (!force_retry && fs::exists(boxart_path, ec) && is_valid_png_file(boxart_path)) {
     game.icon_path = boxart_path.string();
@@ -725,37 +786,72 @@ bool scrape_psp_boxart(PspGameEntry& game, const std::string& data_root, bool fo
     candidates.push_back(clean_title + " (Japan)");
   }
 
-  // Unique per call: the background scraper and a manual cover search may
-  // work on the same game at once.
-  static std::atomic<unsigned> tmp_seq{0};
-  const fs::path tmp_png = game_cache / ("boxart." + std::to_string(::getpid()) + "-" +
-                                         std::to_string(tmp_seq.fetch_add(1)) + ".tmp.png");
-  const char* buckets[] = {"Named_Boxarts", "Named_Titles"};
-
-  for (const char* bucket : buckets) {
-    for (const auto& cand : candidates) {
-      if (stop && stop->load()) return false;
-      const std::string url =
-          "https://thumbnails.libretro.com/Sony%20-%20PlayStation%20Portable/" +
-          std::string(bucket) + "/" + url_encode(cand) + ".png";
-      const std::string cmd = "curl -fsSL --connect-timeout 4 --max-time 8 -o " +
-                              shell_quote(tmp_png.string()) + " " + shell_quote(url) +
-                              " >/dev/null 2>&1";
-      const int status = std::system(cmd.c_str());
-      const int rc = (status != -1 && WIFEXITED(status)) ? WEXITSTATUS(status) : -1;
-      if (rc == 0 && is_valid_png_file(tmp_png)) {
-        fs::rename(tmp_png, boxart_path, ec);
-        fs::remove(notfound_marker, ec);
-        game.icon_path = boxart_path.string();
-        return true;
-      }
-      fs::remove(tmp_png, ec);
-      // 22 = HTTP error (404: no such cover). Anything else (no network,
-      // DNS, timeout) says nothing about the cover: try again another time.
-      if (rc != 22 && rc != 0) return false;
-    }
+  switch (fetch_libretro_thumbnail("Sony - PlayStation Portable", candidates, boxart_path,
+                                   game_cache, stop)) {
+    case ThumbResult::Found:
+      fs::remove(notfound_marker, ec);
+      game.icon_path = boxart_path.string();
+      return true;
+    case ThumbResult::Error:
+      return false;
+    case ThumbResult::NotFound:
+      break;
   }
 
+  std::ofstream marker(notfound_marker, std::ios::trunc);
+  return false;
+}
+
+bool scrape_retro_boxart(PspGameEntry& game, const std::string& data_root, bool force_retry,
+                         const std::atomic<bool>* stop) {
+  namespace fs = std::filesystem;
+  std::error_code ec;
+  if (game.retro_core.empty() || game.path.empty()) return false;
+  if (!force_retry && !game.icon_path.empty() && fs::exists(game.icon_path, ec)) return true;
+  const char* system = retro_thumbnail_system(game.disc_id);
+  if (!system) return false;  // no Libretro Thumbnails by name (arcade ROM sets)
+
+  // Where the library looks for covers: Imgs/<rom folder>/<rom name>.png
+  // (also the TrimUI firmware's place for box art).
+  const fs::path rom(game.path);
+  const std::string sys_folder = rom.parent_path().filename().string();
+  const std::string stem = rom.stem().string();
+  const fs::path img_dir = fs::path(data_root) / "Imgs" / sys_folder;
+  const fs::path dest = img_dir / (stem + ".png");
+  const fs::path marker_dir = fs::path(data_root) / "cache" / "retro-covers" / sys_folder;
+  const fs::path notfound_marker = marker_dir / (sanitize_id(stem) + ".notfound");
+
+  if (!force_retry && fs::exists(dest, ec) && is_valid_png_file(dest)) {
+    game.icon_path = dest.string();
+    return true;
+  }
+  if (!force_retry && fs::exists(notfound_marker, ec)) return false;
+
+  // ROM sets name files like the thumbnails (No-Intro: "Title (Region)"),
+  // so the file name comes first; then the cleaned title with common regions.
+  std::vector<std::string> candidates;
+  push_unique(candidates, normalize_libretro_title(stem));
+  const std::string title = normalize_libretro_title(game.title);
+  push_unique(candidates, title);
+  if (!title.empty() && title.find('(') == std::string::npos) {
+    for (const char* region : {" (USA)", " (Europe)", " (USA, Europe)", " (World)", " (Japan)"}) {
+      push_unique(candidates, title + region);
+    }
+  }
+  if (candidates.empty()) return false;
+
+  fs::create_directories(img_dir, ec);
+  fs::create_directories(marker_dir, ec);
+  switch (fetch_libretro_thumbnail(system, candidates, dest, img_dir, stop)) {
+    case ThumbResult::Found:
+      fs::remove(notfound_marker, ec);
+      game.icon_path = dest.string();
+      return true;
+    case ThumbResult::Error:
+      return false;
+    case ThumbResult::NotFound:
+      break;
+  }
   std::ofstream marker(notfound_marker, std::ios::trunc);
   return false;
 }

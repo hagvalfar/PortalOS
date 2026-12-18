@@ -30,6 +30,11 @@ struct RetroSystemLibrary {
 
 const std::vector<RetroSystemSpec>& retro_system_specs();
 
+// Libretro Thumbnails system name for a RetroSystemSpec id ("GBA" ->
+// "Nintendo - Game Boy Advance"), or nullptr when covers can't be found by
+// name (arcade ROM sets use short zip names).
+const char* retro_thumbnail_system(const std::string& id);
+
 // Scans all configured classic systems under data_root/Roms/<SYS>.
 std::vector<RetroSystemLibrary> scan_retro_libraries(const std::string& data_root);
 

@@ -492,7 +492,10 @@ void XmbApp::start_background_scraper() {
     for (std::size_t i = 0; i < snapshot.size(); ++i) {
       if (scrape_stop_.load()) break;
       if (!snapshot[i].icon_path.empty() || snapshot[i].format == "Port") continue;
-      if (scrape_psp_boxart(snapshot[i], data_root, false, &scrape_stop_)) {
+      const bool found = snapshot[i].retro_core.empty()
+                             ? scrape_psp_boxart(snapshot[i], data_root, false, &scrape_stop_)
+                             : scrape_retro_boxart(snapshot[i], data_root, false, &scrape_stop_);
+      if (found) {
         std::lock_guard<std::mutex> lock(games_mutex_);
         if (i < games_.size() && games_[i].path == snapshot[i].path) {
           games_[i].icon_path = snapshot[i].icon_path;
@@ -2272,7 +2275,9 @@ XmbUpdateResult XmbApp::update_frame(float dt, const InputState& input) {
               cover_done_.store(false);
               const std::string root = cfg_.data_root;
               cover_thread_ = std::thread([this, root]() {
-                cover_ok_ = scrape_psp_boxart(cover_result_, root, true);
+                cover_ok_ = cover_result_.retro_core.empty()
+                                ? scrape_psp_boxart(cover_result_, root, true)
+                                : scrape_retro_boxart(cover_result_, root, true);
                 cover_done_.store(true);
               });
             }
