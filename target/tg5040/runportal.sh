@@ -362,7 +362,7 @@ apply_pending_ota() {
   if [ "${ota_ok}" = 1 ]; then
     ota_progress 97 "@ota.finish"
     chmod +x "${PORTAL_DIR}/bin/portal-xmb" "${PORTAL_DIR}/bin/portal-powerd" \
-             "${PORTAL_DIR}/runportal.sh" "${PORTAL_DIR}/launch_ppsspp.sh" \
+             "${PORTAL_DIR}/runportal.sh" "${PORTAL_DIR}/launch_ppsspp.sh" "${PORTAL_DIR}/launch_retro.sh" \
              "${PORTAL_DIR}/expand_sdcard.sh" "${PORTAL_DIR}/install_bootlogo.sh" \
              "${PORTAL_DIR}/app_runner.sh" "${SDCARD}/.tmp_update/updater" 2>/dev/null || true
     rm -f "${OTA_PKG}" "${PORTAL_DIR}/updates/pending_version.txt" \
@@ -576,10 +576,20 @@ while true; do
   if [ "${rc}" -eq 42 ] && [ -f "${LAUNCH_FLAG}" ]; then
     GAME_PATH="$(cat "${LAUNCH_FLAG}")"
     rm -f "${LAUNCH_FLAG}"
+    if [ -f /tmp/portal_launch_retro ]; then
+      # PortalRetro: retro consoles with RetroArch (shared with the Brick).
+      RETRO_CORE="$(sed -n 1p /tmp/portal_launch_retro)"
+      RETRO_PERF="$(sed -n 2p /tmp/portal_launch_retro)"
+      RETRO_ROM="$(sed -n 3p /tmp/portal_launch_retro)"
+      rm -f /tmp/portal_launch_retro
+      PORTAL_SDCARD="${SDCARD}" PORTAL_SCREEN=1280x720 \
+        sh "${PORTAL_DIR}/launch_retro.sh" "${RETRO_CORE}" "${RETRO_ROM}" "${RETRO_PERF}"
+    else
     case "${GAME_PATH}" in
       *.sh) run_port "${GAME_PATH}" ;;
       *) sh "${PORTAL_DIR}/launch_ppsspp.sh" "${GAME_PATH}" ;;
     esac
+    fi
     EXTRA_ARGS="--skip-coldboot"
     continue
   fi

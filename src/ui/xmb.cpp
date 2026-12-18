@@ -540,7 +540,9 @@ void XmbApp::reload_libraries() {
   const auto started = std::chrono::steady_clock::now();
   games_loading_ = true;
   library_games_ready_.store(false);
-  library_thread_ = std::thread([this, root, started]() {
+  const bool boot_ui_brick = cfg_.boot_ui == "brick";
+  (void)boot_ui_brick;
+  library_thread_ = std::thread([this, root, started, boot_ui_brick]() {
     using clock = std::chrono::steady_clock;
     auto ms_since = [](clock::time_point t) {
       return static_cast<long long>(
@@ -548,6 +550,10 @@ void XmbApp::reload_libraries() {
     };
 #if defined(PORTAL_TARGET_TG3040)
     const bool retro_library = true;
+#elif defined(PORTAL_TARGET_TRIMUI)
+    // Smart Pro: retro consoles while PortalRetro is the home screen (the
+    // XMB lists PSP games and ports only).
+    const bool retro_library = boot_ui_brick;
 #elif !defined(PORTAL_TARGET_TRIMUI)
     // PC preview of the Brick library: PORTAL_PREVIEW_RETRO=1.
     const bool retro_library = std::getenv("PORTAL_PREVIEW_RETRO") != nullptr;
@@ -3027,6 +3033,7 @@ std::vector<SettingRow> XmbApp::build_settings_rows(SettingsEntry page) {
                         cfg_.boot_ui = brick_mode() ? "portalos" : "brick";
                         if (brick_mode()) rebuild_brick_systems();
                         config_dirty_ = true;
+                        reload_libraries();  // retro consoles come and go with PortalRetro
                       },
                       {}});
 #endif
@@ -3177,6 +3184,27 @@ std::vector<SettingRow> XmbApp::build_settings_rows(SettingsEntry page) {
                         },
                         {}});
         rows.push_back({t("cfw.preset"), to_string(cfg_.ppsspp_preset), cycle(cfg_.ppsspp_preset, 3), {}});
+      }
+      if (brick_mode()) {
+        // PortalRetro on the Smart Pro starts retro games with RetroArch too.
+        rows.push_back({t("brick.ra_fps"), on_off(cfg_.ra_show_fps), toggle(cfg_.ra_show_fps), {}});
+        static constexpr const char* kSpScales[3] = {"core", "integer", "full"};
+        int sp_scale = 0;
+        for (int k = 0; k < 3; ++k) {
+          if (cfg_.ra_scaling == kSpScales[k]) sp_scale = k;
+        }
+        rows.push_back({t("brick.ra_scaling"), t((std::string("brick.scale_") + kSpScales[sp_scale]).c_str()),
+                        [this, sp_scale](int dir) {
+                          cfg_.ra_scaling = kSpScales[(sp_scale + (dir < 0 ? 2 : 1)) % 3];
+                          config_dirty_ = true;
+                        },
+                        {}});
+        rows.push_back({t("brick.ra_smooth"), t(cfg_.ra_smooth ? "brick.smooth_on" : "brick.smooth_off"),
+                        toggle(cfg_.ra_smooth), {}});
+        rows.push_back({t("brick.ra_rewind"), on_off(cfg_.ra_rewind), toggle(cfg_.ra_rewind), {}});
+        rows.push_back({t("brick.ra_autosave"), on_off(cfg_.ra_autosave), toggle(cfg_.ra_autosave), {}});
+        rows.push_back({t("brick.ra_frames"), on_off(cfg_.ra_frames), toggle(cfg_.ra_frames), {}});
+        rows.push_back({t("brick.ra_hotkeys"), on_off(cfg_.ra_hotkeys), toggle(cfg_.ra_hotkeys), {}});
       }
       }
       rows.push_back({t("cfw.scraper"), on_off(cfg_.auto_scrape_boxart),

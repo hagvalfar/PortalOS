@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# Draws PortalOS's own RetroArch frames (overlays) for the old consoles on the
-# Trimui Brick (1024x768) into assets/retro_frames/: <sys>.png with a
-# transparent window where the game is drawn, and <sys>.cfg for RetroArch.
+# Draws PortalOS's own RetroArch frames (overlays) for the old consoles into
+# assets/retro_frames/<WxH>/: <sys>.png with a transparent window where the
+# game is drawn, and <sys>.cfg for RetroArch.
 # launch_retro.sh lets RetroArch centre the game at a whole-number scale with
 # square pixels; the windows below are those sizes on 1024x768. Needs ImageMagick (convert).
 #
@@ -11,22 +11,35 @@ set -euo pipefail
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 OUT="${ROOT_DIR}/assets/retro_frames"
 FONT="${ROOT_DIR}/assets/fonts/PortalSans-Bold.ttf"
-W=1024
-H=768
-mkdir -p "${OUT}"
-
-# sys  x y w h  body-top body-bottom bezel accent label
-FRAMES=(
-  "gb   112 24 800 720 #cfcdc3 #a7a59a #3f424c #2c2f6b GB"
-  "gbc  112 24 800 720 #2f8191 #1b5562 #161a21 #e8f4f6 GBC"
-  "gg   112 24 800 720 #2a2c33 #141519 #08090b #4aa3df GG"
-  "gba  32 64 960 640  #4d41a3 #2c2470 #15122b #d8d2ff GBA"
-  "nes  128 24 768 720 #c2bfb8 #8d8a84 #262626 #b22222 NES"
-  "snes 128 48 768 672 #cdcadb #9f9bb6 #35304b #5b4a9c SNES"
-  "md   32 48 960 672  #202020 #090909 #000000 #e4002b MD"
-  "pce  128 24 768 720 #eeede8 #cbc9c1 #2a2a2a #f57c20 PCE"
+# sys  base-w base-h  body-top body-bottom bezel accent label
+SYSTEMS=(
+  "gb   160 144 #cfcdc3 #a7a59a #3f424c #2c2f6b GB"
+  "gbc  160 144 #2f8191 #1b5562 #161a21 #e8f4f6 GBC"
+  "gg   160 144 #2a2c33 #141519 #08090b #4aa3df GG"
+  "gba  240 160 #4d41a3 #2c2470 #15122b #d8d2ff GBA"
+  "nes  256 240 #c2bfb8 #8d8a84 #262626 #b22222 NES"
+  "snes 256 224 #cdcadb #9f9bb6 #35304b #5b4a9c SNES"
+  "md   320 224 #202020 #090909 #000000 #e4002b MD"
+  "ms   256 192 #232328 #0d0d0f #000000 #3c78d8 MS"
+  "pce  256 240 #eeede8 #cbc9c1 #2a2a2a #f57c20 PCE"
 )
 
+# Screens: Brick 1024x768, Smart Pro / Smart Pro S 1280x720. The window is the
+# whole-number scale RetroArch picks; a system whose picture would fill the
+# screen gets no frame.
+for RES in 1024x768 1280x720; do
+W=${RES%x*}
+H=${RES#*x}
+mkdir -p "${OUT}/${RES}"
+FRAMES=()
+for sysspec in "${SYSTEMS[@]}"; do
+  read -r sys bw bh top bottom bezel accent label <<<"${sysspec}"
+  sx=$((W / bw)); sy=$((H / bh)); sc=$((sx < sy ? sx : sy))
+  w=$((bw * sc)); h=$((bh * sc))
+  x=$(((W - w) / 2)); y=$(((H - h) / 2))
+  (( x < 24 && y < 24 )) && continue
+  FRAMES+=("${sys} ${x} ${y} ${w} ${h} ${top} ${bottom} ${bezel} ${accent} ${label}")
+done
 for spec in "${FRAMES[@]}"; do
   read -r sys x y w h top bottom bezel accent label <<<"${spec}"
   x2=$((x + w - 1))
@@ -83,14 +96,15 @@ for spec in "${FRAMES[@]}"; do
   fi
   # the game window: fully transparent
   args+=(-alpha set -region "${w}x${h}+${x}+${y}" -alpha transparent +region
-         -strip "PNG32:${OUT}/${sys}.png")
+         -strip "PNG32:${OUT}/${RES}/${sys}.png")
   convert "${args[@]}"
   rm -f "${lab:-}" "${small:-}"; lab=""; small=""
-  cat >"${OUT}/${sys}.cfg" <<EOF
+  cat >"${OUT}/${RES}/${sys}.cfg" <<EOF
 overlays = 1
 overlay0_overlay = "${sys}.png"
 overlay0_full_screen = true
 overlay0_descs = 0
 EOF
-  echo "[frames] ${sys}: window ${w}x${h}+${x}+${y}"
+  echo "[frames] ${RES} ${sys}: window ${w}x${h}+${x}+${y}"
+done
 done

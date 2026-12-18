@@ -1,5 +1,6 @@
 #!/bin/sh
-# PortalOS Trimui Brick (TG3040) Libretro ROM launcher
+# PortalOS Libretro ROM launcher (Trimui Brick; Smart Pro / Smart Pro S
+# with PortalRetro: target/tg50x0/launch_retro.sh links here)
 # Usage: launch_retro.sh <core_filename> <rom_path> [high_perf:0|1]
 
 CORE_NAME="${1:-}"
@@ -99,17 +100,21 @@ APPEND_CFG="/tmp/portal_retro_append.cfg"
   FRAME=""
   if [ "$(read_conf ra_frames true)" = "true" ]; then
     case "$(basename "$(dirname "${ROM_PATH}")" | tr '[:lower:]' '[:upper:]')" in
-      GB)          FRAME="gb 112 24 800 720" ;;
-      GBC)         FRAME="gbc 112 24 800 720" ;;
-      GG)          FRAME="gg 112 24 800 720" ;;
-      GBA)         FRAME="gba 32 64 960 640" ;;
-      FC|NES)      FRAME="nes 128 24 768 720" ;;
-      SFC|SNES)    FRAME="snes 128 48 768 672" ;;
-      MD|GENESIS)  FRAME="md 32 48 960 672" ;;
-      PCE)         FRAME="pce 128 24 768 720" ;;
+      GB)          FRAME="gb" ;;
+      GBC)         FRAME="gbc" ;;
+      GG)          FRAME="gg" ;;
+      GBA)         FRAME="gba" ;;
+      FC|NES)      FRAME="nes" ;;
+      SFC|SNES)    FRAME="snes" ;;
+      MD|GENESIS)  FRAME="md" ;;
+      MS|SMS)      FRAME="ms" ;;
+      PCE)         FRAME="pce" ;;
     esac
     set -- ${FRAME}
-    [ -n "${FRAME}" ] && [ -f "${SD}/PortalOS/assets/retro_frames/$1.cfg" ] || FRAME=""
+    # One set per screen: Brick 1024x768, Smart Pro (S) 1280x720 (runportal.sh
+    # sets PORTAL_SCREEN). A system without a frame file there has none.
+    FRAME_DIR="${SD}/PortalOS/assets/retro_frames/${PORTAL_SCREEN:-1024x768}"
+    [ -n "${FRAME}" ] && [ -f "${FRAME_DIR}/$1.cfg" ] || FRAME=""
   fi
   if [ -n "${FRAME}" ]; then
     # TrimUI's per-core overrides (config/<core>/<core>.cfg, <dir>.cfg) are
@@ -120,7 +125,7 @@ APPEND_CFG="/tmp/portal_retro_append.cfg"
     echo 'video_shader_enable = "false"'
     echo 'auto_shaders_enable = "false"'
     echo 'input_overlay_enable = "true"'
-    echo "input_overlay = \"${SD}/PortalOS/assets/retro_frames/$1.cfg\""
+    echo "input_overlay = \"${FRAME_DIR}/$1.cfg\""
     echo 'input_overlay_opacity = "1.000000"'
     echo 'input_overlay_show_inputs = "0"'
     echo 'input_overlay_hide_in_menu = "true"'
