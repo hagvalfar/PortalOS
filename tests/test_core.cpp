@@ -18,6 +18,7 @@
 #include "core/network.hpp"
 #include "media/media_scanner.hpp"
 #include "media/psp_scanner.hpp"
+#include "media/retro_scanner.hpp"
 #include "apps/apps.hpp"
 #include "core/json.hpp"
 #include "core/sha256.hpp"
@@ -786,6 +787,44 @@ void test_v050_features(const fs::path& tmp) {
   assert(fs::exists(outside));
 }
 
+// ROMs in sub folders (Roms/GBA/Pokemon/x.gba) are found; cover folders are
+// skipped; discs listed by an .m3u show up once, as the playlist.
+void test_retro_subfolders(const fs::path& tmp) {
+  const fs::path root = tmp / "retro_sd";
+  auto touch = [](const fs::path& p, const std::string& body = "x") {
+    fs::create_directories(p.parent_path());
+    std::ofstream(p, std::ios::binary) << body;
+  };
+  touch(root / "Roms/GBA/Top.gba");
+  touch(root / "Roms/GBA/Pokemon/Pokemon Smaragd (G).gba");
+  touch(root / "Roms/GBA/Pokemon/Hacks/Deep/Hack.gba");
+  touch(root / "Roms/GBA/Pokemon/Imgs/Pokemon Smaragd (G).png");
+  touch(root / "Roms/GBA/Imgs/Ignored.gba");
+  touch(root / "Roms/GBA/.hidden/Hidden.gba");
+  touch(root / "Roms/GBA/a/b/c/d/TooDeep.gba");
+  touch(root / "Roms/PS/Final Fantasy VII/FF7 (Disc 1).cue");
+  touch(root / "Roms/PS/Final Fantasy VII/FF7 (Disc 2).cue");
+  touch(root / "Roms/PS/Final Fantasy VII/Final Fantasy VII.m3u", "FF7 (Disc 1).cue\r\nFF7 (Disc 2).cue\n");
+  touch(root / "Roms/PS/Single/Crash.chd");
+
+  std::vector<std::string> gba, psx;
+  std::string smaragd_cover;
+  for (const auto& lib : portal::scan_retro_libraries(root.string())) {
+    for (const auto& g : lib.games) {
+      if (lib.spec->id == std::string("GBA")) gba.push_back(g.title);
+      if (lib.spec->id == std::string("PSX")) psx.push_back(g.title);
+      if (g.title == "Pokemon Smaragd") smaragd_cover = g.cover_path;
+    }
+  }
+  assert((gba == std::vector<std::string>{"Hack", "Pokemon Smaragd", "Top"}));
+  assert((psx == std::vector<std::string>{"Crash", "Final Fantasy VII"}));
+  assert(fs::path(smaragd_cover).filename() == "Pokemon Smaragd (G).png");
+
+  assert(portal::retro_system_folder((root / "Roms/GBA/Pokemon/x.gba").string()) == "GBA");
+  assert(portal::retro_system_folder((root / "Roms/GBA/x.gba").string()) == "GBA");
+  assert(portal::retro_system_folder("/somewhere/GB/x.gb") == "GB");
+}
+
 int main() {
   const fs::path tmp = fs::temp_directory_path() / "portalos_core_tests";
   std::error_code ec;
@@ -804,6 +843,7 @@ int main() {
   test_robustness_helpers(tmp);
   test_ports(tmp);
   test_v050_features(tmp);
+  test_retro_subfolders(tmp);
 
   fs::remove_all(tmp, ec);
   std::cout << "[PortalOS] All core tests passed!\n";

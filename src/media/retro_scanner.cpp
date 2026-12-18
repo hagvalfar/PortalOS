@@ -3,7 +3,9 @@
 #include <algorithm>
 #include <cctype>
 #include <filesystem>
+#include <fstream>
 #include <sstream>
+#include <unordered_set>
 
 namespace fs = std::filesystem;
 
@@ -57,18 +59,43 @@ std::string clean_rom_title(const std::string& stem) {
 }
 
 std::string find_cover(const std::string& data_root, const std::string& sys_folder,
-                       const std::string& stem) {
+                       const fs::path& rom) {
   std::error_code ec;
+  const std::string stem = rom.stem().string();
   const fs::path candidates[] = {
       fs::path(data_root) / "Imgs" / sys_folder / (stem + ".png"),
       fs::path(data_root) / "Imgs" / sys_folder / (stem + ".jpg"),
       fs::path(data_root) / "Roms" / sys_folder / "Imgs" / (stem + ".png"),
       fs::path(data_root) / "Roms" / sys_folder / "Imgs" / (stem + ".jpg"),
+      rom.parent_path() / "Imgs" / (stem + ".png"),  // ROM in a sub folder
+      rom.parent_path() / "Imgs" / (stem + ".jpg"),
   };
   for (const auto& p : candidates) {
     if (fs::is_regular_file(p, ec)) return p.string();
   }
   return {};
+}
+
+// Sub folder levels searched below a system folder (3: Roms/GBA/a/b/c/x.gba).
+constexpr int kMaxRomDepth = 3;
+
+// Folders that hold covers or other non-ROM files, never games.
+bool is_skipped_dir(const std::string& name) {
+  if (name.empty() || name[0] == '.') return true;
+  const std::string n = lower_str(name);
+  return n == "imgs" || n == "media" || n == "images" || n == "boxart" || n == "covers";
+}
+
+// Adds the discs a playlist lists (one path per line, relative to it).
+void add_playlist_discs(const fs::path& m3u, std::unordered_set<std::string>& out) {
+  std::ifstream in(m3u, std::ios::binary);
+  std::string line;
+  while (std::getline(in, line)) {
+    while (!line.empty() && (line.back() == '\r' || line.back() == ' ')) line.pop_back();
+    if (line.empty() || line[0] == '#') continue;
+    const fs::path disc(line);
+    out.insert((disc.is_absolute() ? disc : m3u.parent_path() / disc).lexically_normal().string());
+  }
 }
 
 }  // namespace
@@ -113,6 +140,17 @@ const char* retro_thumbnail_system(const std::string& id) {
   return nullptr;
 }
 
+std::string retro_system_folder(const std::string& rom_path) {
+  // ROMs may sit in sub folders (Roms/GBA/Pokemon/x.gba): the system folder
+  // is the one directly below "Roms", not the ROM's own folder.
+  const fs::path rom(rom_path);
+  for (fs::path dir = rom.parent_path(); dir.has_parent_path() && dir != dir.parent_path();
+       dir = dir.parent_path()) {
+    if (dir.parent_path().filename() == "Roms") return dir.filename().string();
+  }
+  return rom.parent_path().filename().string();
+}
+
 std::vector<RetroSystemLibrary> scan_retro_libraries(const std::string& data_root) {
   std::vector<RetroSystemLibrary> libs;
   const auto& specs = retro_system_specs();
@@ -123,23 +161,32 @@ std::vector<RetroSystemLibrary> scan_retro_libraries(const std::string& data_roo
     lib.spec = &spec;
     const auto folders = split_pipe(spec.folders);
     const auto exts = split_pipe(spec.extensions);
+    // Files a playlist (.m3u) names are its discs: listed once, as the playlist.
+    std::unordered_set<std::string> playlist_discs;
 
     for (const auto& rel_dir : folders) {
       const fs::path dir = fs::path(data_root) / rel_dir;
       if (!fs::is_directory(dir, ec)) continue;
       const std::string sys_folder = dir.filename().string();
-      for (fs::directory_iterator it(dir, fs::directory_options::skip_permission_denied, ec), end;
-           it != end; it.increment(ec)) {
+      // Sub folders count too (Roms/GBA/Pokemon/...), up to kMaxRomDepth
+      // levels below the system folder. One pass per folder keeps FAT fast.
+      fs::recursive_directory_iterator it(dir, fs::directory_options::skip_permission_denied, ec);
+      for (const fs::recursive_directory_iterator end; it != end; it.increment(ec)) {
         if (ec) {
           ec.clear();
           continue;
         }
-        if (!it->is_regular_file(ec)) continue;
         const fs::path p = it->path();
         const std::string fname = p.filename().string();
+        if (it->is_directory(ec)) {
+          if (it.depth() >= kMaxRomDepth || is_skipped_dir(fname)) it.disable_recursion_pending();
+          continue;
+        }
+        if (!it->is_regular_file(ec)) continue;
         if (fname.empty() || fname[0] == '.') continue;
         const std::string ext = lower_str(p.extension().string());
         if (std::find(exts.begin(), exts.end(), ext) == exts.end()) continue;
+        if (ext == ".m3u") add_playlist_discs(p, playlist_discs);
 
         const std::string stem = p.stem().string();
         RetroGameEntry g;
@@ -147,11 +194,18 @@ std::vector<RetroSystemLibrary> scan_retro_libraries(const std::string& data_roo
         g.core = spec.core;
         g.title = clean_rom_title(stem);
         g.path = p.string();
-        g.cover_path = find_cover(data_root, sys_folder, stem);
+        g.cover_path = find_cover(data_root, sys_folder, p);
         lib.games.push_back(std::move(g));
       }
     }
 
+    if (!playlist_discs.empty()) {
+      lib.games.erase(std::remove_if(lib.games.begin(), lib.games.end(),
+                                     [&](const RetroGameEntry& g) {
+                                       return playlist_discs.count(fs::path(g.path).lexically_normal().string()) > 0;
+                                     }),
+                      lib.games.end());
+    }
     std::sort(lib.games.begin(), lib.games.end(), [](const RetroGameEntry& a, const RetroGameEntry& b) {
       return lower_str(a.title) < lower_str(b.title);
     });

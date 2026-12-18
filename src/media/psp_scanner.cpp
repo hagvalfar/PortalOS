@@ -1079,7 +1079,7 @@ bool scrape_retro_boxart(PspGameEntry& game, const std::string& data_root, bool 
   // Where the library looks for covers: Imgs/<rom folder>/<rom name>.png
   // (also the TrimUI firmware's place for box art).
   const fs::path rom(game.path);
-  const std::string sys_folder = rom.parent_path().filename().string();
+  const std::string sys_folder = retro_system_folder(game.path);
   const std::string stem = rom.stem().string();
   const fs::path img_dir = fs::path(data_root) / "Imgs" / sys_folder;
   const fs::path dest = img_dir / (stem + ".png");

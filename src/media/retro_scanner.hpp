@@ -35,7 +35,12 @@ const std::vector<RetroSystemSpec>& retro_system_specs();
 // name (arcade ROM sets use short zip names).
 const char* retro_thumbnail_system(const std::string& id);
 
-// Scans all configured classic systems under data_root/Roms/<SYS>.
+// The system folder of a ROM: the folder directly below "Roms"
+// (".../Roms/GBA/Pokemon/x.gba" -> "GBA"), else the ROM's own folder.
+std::string retro_system_folder(const std::string& rom_path);
+
+// Scans all configured classic systems under data_root/Roms/<SYS>, including
+// sub folders (Roms/GBA/Pokemon/...). Discs named by an .m3u are hidden.
 std::vector<RetroSystemLibrary> scan_retro_libraries(const std::string& data_root);
 
 }  // namespace portal

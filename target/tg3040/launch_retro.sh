@@ -99,7 +99,13 @@ APPEND_CFG="/tmp/portal_retro_append.cfg"
   # picture for the Brick's panel only on the normal path.)
   FRAME=""
   if [ "$(read_conf ra_frames true)" = "true" ]; then
-    case "$(basename "$(dirname "${ROM_PATH}")" | tr '[:lower:]' '[:upper:]')" in
+    # System folder = the folder directly below Roms/, also for ROMs in sub
+    # folders (Roms/GBA/Pokemon/x.gba -> GBA).
+    case "${ROM_PATH}" in
+      */Roms/*) ROM_SYS="${ROM_PATH#*/Roms/}"; ROM_SYS="${ROM_SYS%%/*}" ;;
+      *)        ROM_SYS="$(basename "$(dirname "${ROM_PATH}")")" ;;
+    esac
+    case "$(echo "${ROM_SYS}" | tr '[:lower:]' '[:upper:]')" in
       GB)          FRAME="gb" ;;
       GBC)         FRAME="gbc" ;;
       GG)          FRAME="gg" ;;
