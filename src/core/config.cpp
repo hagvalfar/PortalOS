@@ -296,6 +296,9 @@ bool load_config(const std::string& path, PortalConfig& out) {
       } catch (...) {
       }
     }
+    else if (key == "retro_bgm_style" && (val == "zen" || val == "snes" || val == "gb" || val == "psx" ||
+                                          val == "mix" || val == "custom"))
+      out.retro_bgm_style = val;
     else if (key == "boot_ui" && (val == "portalos" || val == "jukahub" || val == "brick")) out.boot_ui = val;
     else if (key == "custom_wallpaper") out.custom_wallpaper = val;
     else if (key == "data_root") out.data_root = val;
@@ -367,6 +370,7 @@ bool save_config(const std::string& path, const PortalConfig& cfg) {
   out << "ra_hotkeys=" << (cfg.ra_hotkeys ? "true" : "false") << "\n";
   out << "retro_bgm=" << (cfg.retro_bgm ? "true" : "false") << "\n";
   out << "retro_bgm_volume=" << cfg.retro_bgm_volume << "\n";
+  out << "retro_bgm_style=" << cfg.retro_bgm_style << "\n";
   out << "custom_wallpaper=" << cfg.custom_wallpaper << "\n";
   out << "data_root=" << cfg.data_root << "\n";
   out << "assets_root=" << cfg.assets_root << "\n";

@@ -84,7 +84,7 @@ All three: 1 GB LPDDR4X plus 512 MiB zRAM swap. PortalOS steps aside completely 
 - **Background music:** 20 calm 16-bit style tracks of its own in random order, with on/off, volume and next track.
 - **Recent** carousel with play time, per-game favourites and statistics; **Music** and **Pictures** tabs with a retro music player (5 visualizers, EQ, key lock) and a zooming viewer.
 - **15 themes** with live preview; every page, the setup, the quick menu, the RPG Maker Catalog, PortalOS Sync and PortMaster follow the theme.
-- **Brick:** boots in about 12 s (was 24 s), no speaker pop, about 12 FPS in the idle menu, *Performance & RetroArch* settings without touching `retroarch.cfg`, F1/F2 and LED lights, PSP with the *PPSSPP (PSP)* app.
+- **Brick:** boots in about 12 s (was 24 s), no speaker pop, about 12 FPS in the idle menu, *Games & RetroArch* settings without touching `retroarch.cfg`, F1/F2 and LED lights, PSP with the *PPSSPP (PSP)* app.
 
 ### RPG Maker, natively
 - **[mkxp-z](https://github.com/hagvalfar/PortalOS/wiki/MKXP-Z) `2.4.2.22`** for RPG Maker XP, VX and VX Ace, with a compatibility layer for games written for Windows and Ruby 1.8: byte regexes, `Thread.critical`, `Win32API` / `GetAsyncKeyState` from the gamepad (START menu, SELECT F5), RGSS Linker and FmodEx fallbacks, case-insensitive file names, the 512×384 screen, name entry, speech bubbles and GPU map view of older Pokémon Essentials games. Tested: Pokémon Uranium on the Smart Pro at 45–49 FPS.

@@ -14,7 +14,7 @@
 
 | Device | Where | Default |
 |---|---|---|
-| Trimui Brick (`TG3040`) | **System → Display & Clock → Boot Interface** | PortalRetro |
+| Trimui Brick (`TG3040`) | **System → Interface & Music → Boot Interface** | PortalRetro |
 | Trimui Smart Pro / Smart Pro S | **Settings → Display → Boot Interface** (first row) | XMB |
 
 The change applies at once. On the Brick, **JukaHub** can also be the start screen once it is installed from the App Store; its *PortalOS* entry returns to PortalRetro, and PortalOS apps appear in JukaHub's Apps screen.
@@ -29,8 +29,8 @@ The change applies at once. On the Brick, **JukaHub** can also be the start scre
 | **Games** | One tile per console that has games on the card, with its game count. Then the console's game list with the cover of the selected game. Extra tiles: *RPG Maker* (mkxp-z and EasyRPG games), *Dreamcast* (Flycast), *Nintendo DS* (DraStic), *PSP* (with PPSSPP) and *Ports* (PortMaster, OldBits and other scripts in `/Data/ports`). |
 | **Music** | Your songs with search (on-screen keyboard), sorting and delete; opens the retro music player. |
 | **Pictures** | A thumbnail grid of `/Pictures`; the viewer zooms and pans. |
-| **Apps** | App Store, installed apps and services with their state, input tester and key mapper. The big-icon carousel is still available under *Display & Clock → Apps Tab*. |
-| **System** | Wi-Fi, Bluetooth, themes, display & clock, controls, performance, lights, storage, system update, restart and power off. |
+| **Apps** | App Store, installed apps and services with their state, input tester and key mapper. The big-icon carousel is still available under *Interface & Music → Apps Tab*. |
+| **System** | Twelve tiles, two per row: Wi-Fi · Bluetooth, Themes · Interface & Music, Controls · Lights, Games & RetroArch · Performance, System Update · Storage, System · Power. |
 
 | | | |
 |---|---|---|
@@ -131,8 +131,11 @@ Starting a game shows PortalRetro's own loading screen in the colours of your th
 
 ## 8. Settings that only PortalRetro has
 
-- **Performance & RetroArch** (replaces *Performance & PPSSPP*): *CPU for games* (Power saving, Auto by system, Performance, Maximum), *Show FPS*, *Picture size* (original aspect, pixel-perfect, fill the screen), *Picture filter* (sharp / smooth), *Rewind*, *Resume where you left off* (auto save state), *Frames for old consoles*, *SELECT hotkeys*. These apply to every RetroArch game; `retroarch.cfg` stays untouched.
-- **Background music** (*Display & Clock*): 20 calm 16-bit style tracks play in random order on the PortalRetro screens. *Background music* on/off, *Music volume* (10–100 %), *Next track*. The music stops while the music player, a game or an app runs and comes back afterwards. The tracks are PortalOS's own, composed by `scripts/retro-bgm/synth.c` (`scripts/gen-retro-bgm.sh` writes them to `assets/retro_bgm/`). Your own `.ogg`, `.mp3`, `.wav` or `.flac` files in `PortalOS/assets/retro_bgm/` join the rotation.
+- **Games & RetroArch:** *Frames for old consoles*, *Picture size* (original aspect, pixel-perfect, fill the screen), *Picture filter* (sharp / smooth), *SELECT hotkeys*, *Rewind*, *Resume where you left off* (auto save state), *Show FPS* and the *Auto Boxart Scraper*. These apply to every RetroArch game; `retroarch.cfg` stays untouched.
+- **Performance:** on the Brick *CPU for games* (Power saving, Auto by system, Performance, Maximum); on the Smart Pro / Smart Pro S the CPU profile, fan and PPSSPP options.
+- **Interface & Music:** boot interface, background music (on/off, style, volume, next track), Apps tab view, battery percentage and bootscreen. Clock, time zone and time sync are under *System*.
+- **Power:** *Restart System* and *Shut Down* on one page.
+- **Background music** (*Interface & Music*): 100 of PortalOS's own tracks in four styles (*16Bit Zen*, *Retro Games 16Bit*, *GB/GBC Retro*, *PSX Retro*), all of them mixed, or your own music from the `BGM` folder on the SD card. See **[PortalRetro Background Music](PortalRetro-Background-Music)** for the styles and the file requirements for your own music.
 - **Lights:** the Brick's F1/F2 key light, top and back LEDs: mode, colour and brightness. Standby turns them all off.
 - **Status bar:** Wi-Fi signal bars (crossed out when offline), Bluetooth (accent colour while a device is connected), battery, clock.
 
@@ -151,13 +154,13 @@ PortalRetro draws about 12 instead of 60 frames per second after two seconds wit
 | **SELECT + R2** | Fast forward on / off |
 | **SELECT + L2** (hold) | Rewind (switch *Rewind* on first) |
 
-The SELECT combos can be switched off under *Performance & RetroArch → SELECT hotkeys*.
+The SELECT combos can be switched off under *Games & RetroArch → SELECT hotkeys*.
 
 PortalOS adds these settings for each start only (`--appendconfig`); `retroarch.cfg` itself stays untouched. Power, volume and brightness keys work in games too.
 
 ### Frames for the old consoles
 
-With *Performance & RetroArch → Frames for old consoles* (on by default), Game Boy, Game Boy Color, Game Gear, Game Boy Advance, NES, SNES, Mega Drive and PC Engine games are shown pixel-exact in a PortalOS frame in the console's colours. RetroArch then shows the game at a whole-number scale with square pixels, centred in the frame; this replaces *Picture size* for these systems. The frames are PortalOS's own designs (`assets/retro_frames/`, drawn by `scripts/gen-retro-frames.sh`).
+With *Games & RetroArch → Frames for old consoles* (on by default), Game Boy, Game Boy Color, Game Gear, Game Boy Advance, NES, SNES, Mega Drive and PC Engine games are shown pixel-exact in a PortalOS frame in the console's colours. RetroArch then shows the game at a whole-number scale with square pixels, centred in the frame; this replaces *Picture size* for these systems. The frames are PortalOS's own designs (`assets/retro_frames/`, drawn by `scripts/gen-retro-frames.sh`).
 
 | System | Brick (1024×768) | Smart Pro / Smart Pro S (1280×720) |
 |---|---|---|

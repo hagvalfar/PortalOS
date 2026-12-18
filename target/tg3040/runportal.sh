@@ -56,6 +56,9 @@ setup_zram() {
 
 setup_zram
 rm -f "${LAUNCH_FLAG}" "${POWER_FLAG}"
+# The background music moved into one folder per style; the old
+# tracks from before (directly in retro_bgm/) are no longer played.
+rm -f "${PORTAL_DIR}"/assets/retro_bgm/retro_[0-9][0-9].ogg 2>/dev/null || true
 
 # Logs go to RAM first. The stock firmware mounts the SD card with "sync":
 # every write() waits until the data and the FAT are on the card (50-200 ms

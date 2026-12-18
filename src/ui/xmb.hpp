@@ -74,6 +74,8 @@ enum class SettingsEntry {
   System,
   Restart,
   Shutdown,
+  Games,  // PortalRetro: RetroArch options and cover scraper
+  Power,  // PortalRetro: restart or shut down
 };
 
 // One line of a settings page. Value rows show `value` and are changed with
@@ -463,6 +465,8 @@ class XmbApp {
   float bgm_delay_ = 1.5f;
   int bgm_last_ = -1;
   bool bgm_scanned_ = false;
+  std::string bgm_scanned_style_;
+  int power_pending_ = 0;  // PortalRetro Power page: 1 restart, 2 shut down
   std::vector<std::string> bgm_tracks_;
   Mp3Player mp3_player_;
   int music_vis_mode_ = 0;
@@ -613,8 +617,9 @@ class XmbApp {
 
   void play_music_index(int idx);
   void stop_music();
-  // PortalRetro background music (assets/retro_bgm, random order).
+  // PortalRetro background music (assets/retro_bgm/<style> or <SD>/BGM, random order).
   void update_bgm(float dt);
+  std::vector<std::string> scan_bgm_tracks(const std::string& style) const;
   void stop_bgm();
   void launch_video_player(const std::string& path);
   void trigger_gameboot(const PspGameEntry& game);

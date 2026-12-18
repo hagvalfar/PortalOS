@@ -443,6 +443,9 @@ void XmbApp::open_preview_screen(const std::string& name) {
     if (name == "brick-settings") open_settings_page(SettingsEntry::Display);
     if (name == "brick-perf") open_settings_page(SettingsEntry::Performance);
     if (name == "brick-lights") open_settings_page(SettingsEntry::Lighting);
+    if (name == "brick-retroarch") open_settings_page(SettingsEntry::Games);
+    if (name == "brick-power") open_settings_page(SettingsEntry::Power);
+    if (name == "brick-syspage") open_settings_page(SettingsEntry::System);
     // Sub-pages: brick-store, brick-myapps(-menu), brick-wifi, brick-osk,
     // brick-bt, brick-storage, brick-info, brick-update, brick-vsh.
     if (name == "brick-store") open_app_store();

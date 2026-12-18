@@ -8,6 +8,16 @@
 
 ---
 
+## 000. Nachtrag 2026-12-18 nachts — neuester Stand
+
+Alles gehört noch zu **v0.53.2** (nicht veröffentlicht), Images und OTAs in `dist/` sind neu gebaut. Nichts auf Geräte kopiert, nichts gepusht.
+
+- **WLAN TG5050:** Der Auto-Reconnect in `portal-powerd` (`stop_foreign_wpa_supplicant`, `ensure_wifi_up`, Commit `f4d7349`) war hinter `PORTAL_TARGET_A133P` versteckt und lief nur auf TG5040/TG3040. Jetzt unter `PORTAL_TARGET_TRIMUI` (auch `append_log`/`kLogDir`). Die Kopfzeile von PortalRetro wertet `operstate=unknown` plus `carrier=1` als verbunden. **Gerätetest auf dem Smart Pro S offen.**
+- **System-Tab PortalRetro:** neu sortiert (2 Spalten, 12 Kacheln): WLAN · Bluetooth, Themes · Oberfläche & Musik, Steuerung · Beleuchtung, **Spiele & RetroArch** (neu, `SettingsEntry::Games`) · Leistung, Update · Speicher, System (jetzt mit Uhr/Zeitzone/Zeitabgleich) · **Ein/Aus** (neu, `SettingsEntry::Power`, Seite mit Neustart/Ausschalten über `power_pending_`). Das XMB ist unverändert. Ein Bug ist behoben: In der letzten Reihe sprang das Raster eine Reihe hoch. Der Nutzer wollte ausdrücklich das 2-Spalten-Raster behalten (eine Variante mit Bereichs-Überschriften hat er abgelehnt).
+- **Hintergrundmusik in Stilen:** `assets/retro_bgm/<stil>/<stil>_NN.ogg`: `zen` (die alten 20, unverändert verschoben), `snes` (30, „Retro Games 16Bit“), `gb` (30, „GB/GBC Retro“), `psx` (20, „PSX Retro“). Config `retro_bgm_style` = zen|snes|gb|psx|mix|custom, die Zeile „Musik-Stil“ steht in *Oberfläche & Musik*. `custom` spielt `<SD>/BGM/` (rekursiv, wird vor jedem Track neu gelesen; ist der Ordner leer, kommt zen). `synth.c` ist stark erweitert: Archetypen je Stil, 3/4 und 6/8, Swing, GB-Kanäle mit echten Frequenzregistern, Echo (SNES) und Hall (PSX). Zen ist byte-identisch geblieben, geprüft. Alle Pegel liegen bei etwa −16,5 dB. Stil-Vorbilder laut Nutzer: Chrono Trigger, Secret of Mana, Terranigma, FF6, Zelda SNES, F-Zero / Pokémon, Kirby, Mario, Tetris, Wario, Mystic Quest / Grandia, FF7–9, Tales of Phantasia, Banjo-Kazooie, Tomb Raider. **Nur Stil, keine Melodien übernommen.** `runportal.sh` (alle 3 Geräte) löscht beim Boot die alten `assets/retro_bgm/retro_NN.ogg`. **Gerätetest offen:** OGG-Wiedergabe mit dem SDL2_mixer der Firmware (siehe unten), Lautstärke, Wechsel des Stils.
+- **Wiki:** neue Seite `wiki/PortalRetro-Background-Music.md` (Stile, eigener Ordner `BGM`, Format-/Längen-Vorgaben, ffmpeg-Befehle) plus Eintrag in der Sidebar; `PortalRetro.md`, README, Home, Roadmap und Patchnotes auf die neuen Seitennamen angepasst.
+- OTA wird mit der Musik größer (~36 MB statt 7 MB für `retro_bgm`).
+
 ## 0000. Übergabe 2026-12-18 spätabends — hier weitermachen
 
 **Regeln (unverändert):** nur lokal committen; Push, Website-Veröffentlichung, Wiki-Sync, Tag und Release nur mit Freigabe des Nutzers; Release-Zips nie ersetzen (Version erhöhen); *Latest* erst nach Gerätetest; `dist/` und `build/` nie committen; keine persönlichen Daten an externe Dienste; **nie `gio mount -u`** auf dem Handheld (bei MTP-Problemen den Nutzer bitten, MTP am Gerät aus- und wieder einzuschalten). Antworten an den Nutzer auf Deutsch.

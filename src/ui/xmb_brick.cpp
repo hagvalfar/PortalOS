@@ -92,33 +92,30 @@ struct SystemEntryInfo {
   const char* icon;
 };
 
-// The settings screens, in the order the System tab lists them; the theme
-// picker comes before Display.
+// The settings screens, in the order the System tab lists them (two per
+// row): connections, look, controls, games, maintenance, system and power.
+// The theme picker comes before Display.
 constexpr SystemEntryInfo kSystemEntries[] = {
-    {SettingsEntry::Wifi, "set.wifi", "set.wifi_sub", "sub_wifi.png"},
-    {SettingsEntry::Bluetooth, "set.bt", "set.bt_sub", "sub_bluetooth.png"},
-    {SettingsEntry::Display, "brick.display", "brick.display_sub", "sub_clock.png"},
-    {SettingsEntry::Controls, "set.controls", "set.controls_sub", "cat_game.png"},
+    {SettingsEntry::Wifi, "set.wifi", "brick.wifi_sub", "sub_wifi.png"},
+    {SettingsEntry::Bluetooth, "set.bt", "brick.bt_sub", "sub_bluetooth.png"},
+    {SettingsEntry::Display, "brick.display", "brick.display_sub", "sub_music_note.png"},
+    {SettingsEntry::Controls, "set.controls", "brick.controls_sub", "cat_game.png"},
+#ifdef PORTAL_TARGET_TG3040
+    {SettingsEntry::Lighting, "brick.rgb", "brick.rgb_sub", "cat_settings.png"},
+#else
+    {SettingsEntry::Lighting, "set.rgb", "brick.rgb_sp_sub", "cat_settings.png"},
+#endif
+    {SettingsEntry::Games, "brick.games", "brick.games_sub", "default_game.png"},
 #ifdef PORTAL_TARGET_TG3040
     {SettingsEntry::Performance, "brick.perf", "brick.perf_sub", "sub_cfw.png"},
 #else
     // Smart Pro: PPSSPP is built in, the page keeps its PSP and fan options.
-    {SettingsEntry::Performance, "set.perf", "set.perf_sub", "sub_cfw.png"},
+    {SettingsEntry::Performance, "set.perf", "brick.perf_sp_sub", "sub_cfw.png"},
 #endif
-#ifdef PORTAL_TARGET_TG3040
-    {SettingsEntry::Lighting, "brick.rgb", "brick.rgb_sub", "cat_settings.png"},
-#else
-    {SettingsEntry::Lighting, "set.rgb", "set.rgb_sub", "cat_settings.png"},
-#endif
-    {SettingsEntry::Update, "set.update", "set.update_sub", "sub_refresh.png"},
-    {SettingsEntry::Storage, "set.storage", "set.storage_sub", "sub_app.png"},
-    {SettingsEntry::System, "set.system", "set.system_sub", "sub_info.png"},
-#ifdef PORTAL_TARGET_TG3040
-    {SettingsEntry::Restart, "set.reboot", "brick.reboot_sub", "sub_refresh.png"},
-#else
-    {SettingsEntry::Restart, "set.reboot", "set.reboot_sub", "sub_refresh.png"},
-#endif
-    {SettingsEntry::Shutdown, "set.shutdown", "set.shutdown_sub", ""},
+    {SettingsEntry::Update, "set.update", "brick.update_sub", "sub_refresh.png"},
+    {SettingsEntry::Storage, "set.storage", "brick.storage_sub", "sub_app.png"},
+    {SettingsEntry::System, "set.system", "brick.system_sub", "sub_info.png"},
+    {SettingsEntry::Power, "brick.power", "brick.power_sub", ""},
 };
 constexpr int kSystemEntryCount = static_cast<int>(sizeof(kSystemEntries) / sizeof(kSystemEntries[0]));
 
@@ -149,7 +146,11 @@ RadioState read_radio_state() {
 #endif
   if (fs::exists("/sys/class/net/" + ifn, ec)) {
     st.wifi_bars = 0;
-    if (read_first_line("/sys/class/net/" + ifn + "/operstate") == "up") {
+    // Some drivers (TG5050) report operstate "unknown" while associated; the
+    // carrier then tells whether the link is there.
+    const std::string oper = read_first_line("/sys/class/net/" + ifn + "/operstate");
+    if (oper == "up" ||
+        (oper == "unknown" && read_first_line("/sys/class/net/" + ifn + "/carrier") == "1")) {
       // /proc/net/wireless: "wlan0: 0000   58.  -52.  -256 ..." (link, level dBm)
       std::ifstream w("/proc/net/wireless");
       std::string line;
@@ -1000,8 +1001,13 @@ void XmbApp::render_brick_home(Renderer& r) {
     const float gap = 14.0f;
     const float cw = (g_w - 2.0f * kMargin - gap) * 0.5f;
     const float ch = 74.0f;
-    const int first_row = std::max(0, cur / 2 - 4);
-    for (int i = first_row * 2; i < n && i < (first_row + 6) * 2; ++i) {
+    // Scroll only when the rows do not fit above the footer (they used to
+    // move up a row as soon as the last row was selected).
+    const float row_step = ch + 12.0f;
+    const int vis_rows = std::max(1, static_cast<int>((kFooterY - kContentY - 10.0f + 12.0f) / row_step));
+    const int total_rows = (n + 1) / 2;
+    const int first_row = std::clamp(cur / 2 - (vis_rows - 2), 0, std::max(0, total_rows - vis_rows));
+    for (int i = first_row * 2; i < n && i < (first_row + vis_rows) * 2; ++i) {
       const float x = kMargin + (i % 2) * (cw + gap);
       const float y = kContentY + 10.0f + slide + (i / 2 - first_row) * (ch + 12.0f);
       const bool sel = i == cur;

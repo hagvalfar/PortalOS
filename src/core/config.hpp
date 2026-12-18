@@ -137,6 +137,8 @@ struct PortalConfig {
   bool ra_hotkeys = true;           // SELECT + button hotkeys in RetroArch
   bool retro_bgm = true;            // PortalRetro background music (assets/retro_bgm)
   int retro_bgm_volume = 5;         // 1..10
+  // zen, snes, gb, psx (assets/retro_bgm/<style>), mix (all four) or custom (<SD>/BGM)
+  std::string retro_bgm_style = "zen";
   std::string custom_wallpaper;
   std::string data_root = "./portal_data";
   std::string assets_root = "./assets";

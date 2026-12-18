@@ -79,6 +79,19 @@ Color4 theme_glow_color(const ThemeSpec& theme, bool use_monthly, float alpha) {
 }
 
 namespace {
+// Background music styles for PortalRetro, in the order the setting cycles.
+struct BgmStyle {
+  const char* id;
+  const char* key;
+};
+constexpr BgmStyle kBgmStyles[] = {
+    {"zen", "brick.bgm_zen"}, {"snes", "brick.bgm_snes"}, {"gb", "brick.bgm_gb"},
+    {"psx", "brick.bgm_psx"}, {"mix", "brick.bgm_mix"},   {"custom", "brick.bgm_custom"},
+};
+constexpr int kBgmStyleCount = static_cast<int>(sizeof(kBgmStyles) / sizeof(kBgmStyles[0]));
+}  // namespace
+
+namespace {
 
 std::string format_size_mb(uint64_t bytes) {
   const double mb = static_cast<double>(bytes) / (1024.0 * 1024.0);
@@ -1105,8 +1118,9 @@ void XmbApp::stop_music() {
 }
 
 // ---- PortalRetro background music ----------------------------------------
-// Calm 16-bit style tracks (scripts/gen-retro-bgm.sh) play in random order on
-// the PortalRetro home screen. They use SDL_mixer's music channel and stop
+// Our own 16-bit style tracks (scripts/gen-retro-bgm.sh), in four styles, or
+// the user's files in <SD>/BGM, play in random order on the PortalRetro home
+// screen. They use SDL_mixer's music channel and stop
 // whenever the music player, a game or an app needs the audio. They are not
 // counted as music playback, so auto sleep still works.
 void XmbApp::stop_bgm() {
@@ -1119,6 +1133,41 @@ void XmbApp::stop_bgm() {
   }
 #endif
   bgm_fading_ = false;
+}
+
+// The tracks of a style: assets/retro_bgm/<style>/ for ours, all four for
+// "mix", and <SD>/BGM (with its sub-folders) for "custom".
+std::vector<std::string> XmbApp::scan_bgm_tracks(const std::string& style) const {
+  std::vector<std::string> dirs;
+  bool recursive = false;
+  if (style == "custom") {
+    dirs.push_back(cfg_.data_root + "/BGM");
+    recursive = true;
+  } else if (style == "mix") {
+    for (const char* s : {"zen", "snes", "gb", "psx"}) dirs.push_back(cfg_.assets_root + "/retro_bgm/" + s);
+  } else {
+    dirs.push_back(cfg_.assets_root + "/retro_bgm/" + style);
+  }
+  std::vector<std::string> tracks;
+  auto take = [&tracks](const std::filesystem::path& p) {
+    const std::string name = p.filename().string();
+    if (name.empty() || name[0] == '.') return;  // macOS "._" files and the like
+    std::string ext = p.extension().string();
+    for (auto& c : ext) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+    if (ext == ".ogg" || ext == ".mp3" || ext == ".wav" || ext == ".flac") tracks.push_back(p.string());
+  };
+  for (const auto& d : dirs) {
+    std::error_code ec;
+    if (recursive) {
+      for (std::filesystem::recursive_directory_iterator it(d, ec), end; it != end && !ec; it.increment(ec)) {
+        if (it->is_regular_file(ec)) take(it->path());
+      }
+    } else {
+      for (const auto& e : std::filesystem::directory_iterator(d, ec)) take(e.path());
+    }
+  }
+  std::sort(tracks.begin(), tracks.end());
+  return tracks;
 }
 
 void XmbApp::update_bgm(float dt) {
@@ -1148,19 +1197,19 @@ void XmbApp::update_bgm(float dt) {
     bgm_delay_ = std::max(bgm_delay_, 1.0f);
     return;
   }
+  if (bgm_scanned_style_ != cfg_.retro_bgm_style) {  // another style was chosen
+    bgm_scanned_ = false;
+    bgm_last_ = -1;
+    bgm_delay_ = std::min(bgm_delay_, 0.3f);
+  }
   bgm_delay_ -= dt;
   if (bgm_delay_ > 0.0f) return;
-  if (!bgm_scanned_) {
+  const bool custom = cfg_.retro_bgm_style == "custom";
+  if (!bgm_scanned_ || custom) {  // the user's folder is read again for every track
     bgm_scanned_ = true;
-    std::error_code ec;
-    for (const auto& e : std::filesystem::directory_iterator(cfg_.assets_root + "/retro_bgm", ec)) {
-      std::string ext = e.path().extension().string();
-      for (auto& c : ext) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
-      if (ext == ".ogg" || ext == ".mp3" || ext == ".wav" || ext == ".flac") {
-        bgm_tracks_.push_back(e.path().string());
-      }
-    }
-    std::sort(bgm_tracks_.begin(), bgm_tracks_.end());
+    bgm_scanned_style_ = cfg_.retro_bgm_style;
+    bgm_tracks_ = scan_bgm_tracks(cfg_.retro_bgm_style);
+    if (bgm_tracks_.empty() && custom) bgm_tracks_ = scan_bgm_tracks("zen");  // empty /BGM: our own music
   }
   const int n = static_cast<int>(bgm_tracks_.size());
   if (n == 0) {
@@ -3050,6 +3099,8 @@ void XmbApp::open_settings_entry(SettingsEntry entry, XmbUpdateResult& res) {
     case SettingsEntry::Performance:
     case SettingsEntry::Lighting:
     case SettingsEntry::System:
+    case SettingsEntry::Games:
+    case SettingsEntry::Power:
       open_settings_page(entry);
       break;
     case SettingsEntry::Wifi:
@@ -3107,6 +3158,30 @@ std::vector<SettingRow> XmbApp::build_settings_rows(SettingsEntry page) {
   auto apply_leds = [this] { apply_rgb_leds(cfg_, current_theme_); };
 
   std::vector<SettingRow> rows;
+  // Clock and time zone: on the Display page in the XMB, under System in PortalRetro.
+  auto add_clock_rows = [&] {
+    rows.push_back({t("status.clock"), t(cfg_.clock_12h ? "status.clock_12" : "status.clock_24"),
+                    toggle(cfg_.clock_12h), {}});
+    rows.push_back({t("set.timezone"), kTimeZones[timezone_index(cfg_.timezone)].label,
+                    [this](int dir) {
+                      const int n = static_cast<int>(kTimeZones.size());
+                      const int i = (timezone_index(cfg_.timezone) + dir + n) % n;
+                      cfg_.timezone = kTimeZones[i].id;
+                      config_dirty_ = true;
+                      apply_timezone();
+                    },
+                    {}});
+    rows.push_back({t("set.time_sync"), "", {}, [this] { sync_time_now(); }});
+  };
+  auto scraper_row = [&] {
+    rows.push_back({t("cfw.scraper"), on_off(cfg_.auto_scrape_boxart),
+                    [this](int) {
+                      cfg_.auto_scrape_boxart = !cfg_.auto_scrape_boxart;
+                      config_dirty_ = true;
+                      if (cfg_.auto_scrape_boxart) start_background_scraper();
+                    },
+                    {}});
+  };
   switch (page) {
     case SettingsEntry::Display:
 #ifndef PORTAL_TARGET_TG3040
@@ -3158,6 +3233,20 @@ std::vector<SettingRow> XmbApp::build_settings_rows(SettingsEntry page) {
       if (brick_mode()) {
         rows.push_back({t("brick.bgm"), on_off(cfg_.retro_bgm), toggle(cfg_.retro_bgm), {}});
         if (cfg_.retro_bgm) {
+          {
+            int cur = 0;
+            for (int i = 0; i < kBgmStyleCount; ++i) {
+              if (cfg_.retro_bgm_style == kBgmStyles[i].id) cur = i;
+            }
+            rows.push_back({t("brick.bgm_style"), t(kBgmStyles[cur].key),
+                            [this, cur](int dir) {
+                              const int n = kBgmStyleCount;
+                              cfg_.retro_bgm_style = kBgmStyles[(cur + (dir < 0 ? n - 1 : 1)) % n].id;
+                              config_dirty_ = true;
+                              bgm_skip_ = true;  // the next track comes from the new style
+                            },
+                            {}});
+          }
           rows.push_back({t("brick.bgm_volume"), std::to_string(cfg_.retro_bgm_volume * 10) + " %",
                           [this](int dir) {
                             cfg_.retro_bgm_volume = (cfg_.retro_bgm_volume - 1 + (dir < 0 ? 9 : 1)) % 10 + 1;
@@ -3174,18 +3263,7 @@ std::vector<SettingRow> XmbApp::build_settings_rows(SettingsEntry page) {
                         },
                         {}});
       }
-      rows.push_back({t("status.clock"), t(cfg_.clock_12h ? "status.clock_12" : "status.clock_24"),
-                      toggle(cfg_.clock_12h), {}});
-      rows.push_back({t("set.timezone"), kTimeZones[timezone_index(cfg_.timezone)].label,
-                      [this](int dir) {
-                        const int n = static_cast<int>(kTimeZones.size());
-                        const int i = (timezone_index(cfg_.timezone) + dir + n) % n;
-                        cfg_.timezone = kTimeZones[i].id;
-                        config_dirty_ = true;
-                        apply_timezone();
-                      },
-                      {}});
-      rows.push_back({t("set.time_sync"), "", {}, [this] { sync_time_now(); }});
+      if (!brick_mode()) add_clock_rows();
       rows.push_back({t("status.battery"), on_off(cfg_.show_battery_percent),
                       toggle(cfg_.show_battery_percent), {}});
       if (!brick_mode()) {
@@ -3237,78 +3315,58 @@ std::vector<SettingRow> XmbApp::build_settings_rows(SettingsEntry page) {
     case SettingsEntry::Performance:
 #ifdef PORTAL_TARGET_TG3040
       if (brick_mode()) {
-#else
-      // On the Smart Pro PortalRetro keeps the full page (PPSSPP, fan).
-      if (false) {
-#endif
-        // PortalRetro: options for RetroArch (launch_retro.sh). PPSSPP is a
-        // Store app on the Brick and keeps its own settings.
+        // PortalRetro on the Brick: the CPU profile for games (PPSSPP is a
+        // Store app here and keeps its own settings).
         static constexpr const char* kCpuKeys[4] = {"brick.cpu_save", "brick.cpu_auto",
                                                     "brick.cpu_perf", "brick.cpu_max"};
         rows.push_back({t("brick.cpu"), t(kCpuKeys[static_cast<int>(cfg_.cpu_profile) & 3]),
                         cycle(cfg_.cpu_profile, 4), {}});
-        rows.push_back({t("brick.ra_fps"), on_off(cfg_.ra_show_fps), toggle(cfg_.ra_show_fps), {}});
-        static constexpr const char* kScales[3] = {"core", "integer", "full"};
-        int scale = 0;
-        for (int k = 0; k < 3; ++k) {
-          if (cfg_.ra_scaling == kScales[k]) scale = k;
-        }
-        rows.push_back({t("brick.ra_scaling"), t((std::string("brick.scale_") + kScales[scale]).c_str()),
-                        [this, scale](int dir) {
-                          cfg_.ra_scaling = kScales[(scale + (dir < 0 ? 2 : 1)) % 3];
-                          config_dirty_ = true;
-                        },
-                        {}});
-        rows.push_back({t("brick.ra_smooth"), t(cfg_.ra_smooth ? "brick.smooth_on" : "brick.smooth_off"),
-                        toggle(cfg_.ra_smooth), {}});
-        rows.push_back({t("brick.ra_rewind"), on_off(cfg_.ra_rewind), toggle(cfg_.ra_rewind), {}});
-        rows.push_back({t("brick.ra_autosave"), on_off(cfg_.ra_autosave), toggle(cfg_.ra_autosave), {}});
-        rows.push_back({t("brick.ra_frames"), on_off(cfg_.ra_frames), toggle(cfg_.ra_frames), {}});
-        rows.push_back({t("brick.ra_hotkeys"), on_off(cfg_.ra_hotkeys), toggle(cfg_.ra_hotkeys), {}});
-      } else {
+        break;
+      }
+#endif
       rows.push_back({t("cfw.cpu"), to_string(cfg_.cpu_profile), cycle(cfg_.cpu_profile, 4), {}});
 #ifndef PORTAL_TARGET_A133P
       rows.push_back({t("cfw.fan"), to_string(cfg_.fan_mode), cycle(cfg_.fan_mode, 3), {}});
 #endif
-      {
-        rows.push_back({t("cfw.backend"), to_string(cfg_.ppsspp_backend), cycle(cfg_.ppsspp_backend, 2), {}});
-        rows.push_back({t("cfw.res"), std::to_string(cfg_.ppsspp_resolution) + "x PSP (720p)",
-                        [this](int dir) {
-                          cfg_.ppsspp_resolution = 1 + ((cfg_.ppsspp_resolution - 1 + dir + 3) % 3);
-                          config_dirty_ = true;
-                        },
-                        {}});
-        rows.push_back({t("cfw.preset"), to_string(cfg_.ppsspp_preset), cycle(cfg_.ppsspp_preset, 3), {}});
-      }
-      if (brick_mode()) {
-        // PortalRetro on the Smart Pro starts retro games with RetroArch too.
-        rows.push_back({t("brick.ra_fps"), on_off(cfg_.ra_show_fps), toggle(cfg_.ra_show_fps), {}});
-        static constexpr const char* kSpScales[3] = {"core", "integer", "full"};
-        int sp_scale = 0;
-        for (int k = 0; k < 3; ++k) {
-          if (cfg_.ra_scaling == kSpScales[k]) sp_scale = k;
-        }
-        rows.push_back({t("brick.ra_scaling"), t((std::string("brick.scale_") + kSpScales[sp_scale]).c_str()),
-                        [this, sp_scale](int dir) {
-                          cfg_.ra_scaling = kSpScales[(sp_scale + (dir < 0 ? 2 : 1)) % 3];
-                          config_dirty_ = true;
-                        },
-                        {}});
-        rows.push_back({t("brick.ra_smooth"), t(cfg_.ra_smooth ? "brick.smooth_on" : "brick.smooth_off"),
-                        toggle(cfg_.ra_smooth), {}});
-        rows.push_back({t("brick.ra_rewind"), on_off(cfg_.ra_rewind), toggle(cfg_.ra_rewind), {}});
-        rows.push_back({t("brick.ra_autosave"), on_off(cfg_.ra_autosave), toggle(cfg_.ra_autosave), {}});
-        rows.push_back({t("brick.ra_frames"), on_off(cfg_.ra_frames), toggle(cfg_.ra_frames), {}});
-        rows.push_back({t("brick.ra_hotkeys"), on_off(cfg_.ra_hotkeys), toggle(cfg_.ra_hotkeys), {}});
-      }
-      }
-      rows.push_back({t("cfw.scraper"), on_off(cfg_.auto_scrape_boxart),
-                      [this](int) {
-                        cfg_.auto_scrape_boxart = !cfg_.auto_scrape_boxart;
+      rows.push_back({t("cfw.backend"), to_string(cfg_.ppsspp_backend), cycle(cfg_.ppsspp_backend, 2), {}});
+      rows.push_back({t("cfw.res"), std::to_string(cfg_.ppsspp_resolution) + "x PSP (720p)",
+                      [this](int dir) {
+                        cfg_.ppsspp_resolution = 1 + ((cfg_.ppsspp_resolution - 1 + dir + 3) % 3);
                         config_dirty_ = true;
-                        if (cfg_.auto_scrape_boxart) start_background_scraper();
                       },
                       {}});
+      rows.push_back({t("cfw.preset"), to_string(cfg_.ppsspp_preset), cycle(cfg_.ppsspp_preset, 3), {}});
+      // The XMB keeps the scraper here; PortalRetro has it under Games.
+      if (!brick_mode()) scraper_row();
+      break;
+
+    case SettingsEntry::Games: {
+      // PortalRetro: how RetroArch shows and runs the retro games (launch_retro.sh).
+      static constexpr const char* kScales[3] = {"core", "integer", "full"};
+      int scale = 0;
+      for (int k = 0; k < 3; ++k) {
+        if (cfg_.ra_scaling == kScales[k]) scale = k;
+      }
+      rows.push_back({t("brick.ra_frames"), on_off(cfg_.ra_frames), toggle(cfg_.ra_frames), {}});
+      rows.push_back({t("brick.ra_scaling"), t((std::string("brick.scale_") + kScales[scale]).c_str()),
+                      [this, scale](int dir) {
+                        cfg_.ra_scaling = kScales[(scale + (dir < 0 ? 2 : 1)) % 3];
+                        config_dirty_ = true;
+                      },
+                      {}});
+      rows.push_back({t("brick.ra_smooth"), t(cfg_.ra_smooth ? "brick.smooth_on" : "brick.smooth_off"),
+                      toggle(cfg_.ra_smooth), {}});
+      rows.push_back({t("brick.ra_hotkeys"), on_off(cfg_.ra_hotkeys), toggle(cfg_.ra_hotkeys), {}});
+      rows.push_back({t("brick.ra_rewind"), on_off(cfg_.ra_rewind), toggle(cfg_.ra_rewind), {}});
+      rows.push_back({t("brick.ra_autosave"), on_off(cfg_.ra_autosave), toggle(cfg_.ra_autosave), {}});
+      rows.push_back({t("brick.ra_fps"), on_off(cfg_.ra_show_fps), toggle(cfg_.ra_show_fps), {}});
+      scraper_row();
+      break;
+    }
+
+    case SettingsEntry::Power:
+      rows.push_back({t("set.reboot"), "", {}, [this] { power_pending_ = 1; }});
+      rows.push_back({t("set.shutdown"), "", {}, [this] { power_pending_ = 2; }});
       break;
 
     case SettingsEntry::Lighting: {
@@ -3350,6 +3408,7 @@ std::vector<SettingRow> XmbApp::build_settings_rows(SettingsEntry page) {
                         save_config_if_dirty();
                       },
                       {}});
+      if (brick_mode()) add_clock_rows();
       rows.push_back({t("set.mtp"), mtp_busy_ ? t("mtp.busy") : on_off(usb_mtp_active()),
                       [this](int) { toggle_usb_mtp(); }, {}});
       rows.push_back({t("set.stock_ssh"), on_off(cfg_.stock_ssh),
@@ -3450,6 +3509,11 @@ XmbUpdateResult XmbApp::update_settings_page(const InputState& input) {
     if (input.is_pressed(Action::Confirm) && row.activate) {
       play_sfx(sfx_select_);
       row.activate();
+      if (power_pending_ != 0) {
+        const SettingsEntry e = power_pending_ == 1 ? SettingsEntry::Restart : SettingsEntry::Shutdown;
+        power_pending_ = 0;
+        open_settings_entry(e, res);
+      }
     }
   } else {
     int dir = 0;

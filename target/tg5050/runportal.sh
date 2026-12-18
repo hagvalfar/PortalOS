@@ -53,6 +53,9 @@ setup_zram() {
 
 setup_zram
 rm -f "${LAUNCH_FLAG}" "${POWER_FLAG}"
+# The background music moved into one folder per style; the old
+# tracks from before (directly in retro_bgm/) are no longer played.
+rm -f "${PORTAL_DIR}"/assets/retro_bgm/retro_[0-9][0-9].ogg 2>/dev/null || true
 
 # Keep the log small: start over when it passes 1 MB.
 if [ -f "${PORTAL_DIR}/portal.log" ] && [ "$(wc -c < "${PORTAL_DIR}/portal.log")" -gt 1048576 ]; then

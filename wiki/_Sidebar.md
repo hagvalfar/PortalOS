@@ -3,6 +3,7 @@
 - **[Home](Home)**
 - **[Installation & Flashing](Installation-and-Flashing)**
 - **[PortalRetro](PortalRetro)** 🆕
+  - [Background Music](PortalRetro-Background-Music) 🆕
 - **[Controls & Shortcuts](Controls-and-Usage)**
 - **[Supported File Formats](Supported-File-Formats)**
 - **[Theme Creation Guide](Theme-Creation-Guide)**

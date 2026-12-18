@@ -39,7 +39,7 @@ All of this is built and committed; it waits for the device tests before the rel
 
 ### Brick (`TG3040`)
 - ✅ Boots about **twice as fast** (first frame after about 12 s instead of 24 s), no speaker pop, about 12 FPS in the idle menu so it stays cool.
-- ✅ **Performance & RetroArch** settings (CPU for games, show FPS, picture size, filter, rewind, auto resume) without touching `retroarch.cfg`.
+- ✅ **Games & RetroArch** settings (CPU for games, show FPS, picture size, filter, rewind, auto resume) without touching `retroarch.cfg`.
 - ✅ **Brick lights** (F1/F2 key light, top and back LEDs), **PPSSPP (PSP)** as a Brick-only Store app, launch freeze fixed, boot logo fixed.
 
 ### RPG Maker

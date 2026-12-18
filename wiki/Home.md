@@ -35,7 +35,7 @@ Download from **[GitHub Releases](https://github.com/hagvalfar/PortalOS/releases
 
 **v0.53.2 (in testing):**
 - **PortalRetro**, the new home screen: tabs *Recent, Games, Music, Pictures, Apps, System*; one tile per console; covers for Game Boy, GBC, GBA, NES, SNES, PlayStation, Mega Drive, Master System, Game Gear, Mega-CD, Amiga and PC Engine; own loading screen with a chiptune jingle; frames for old consoles; RetroArch hotkeys (MENU opens the RetroArch menu); 20 background music tracks; covers also for German, French, Spanish and Italian titles; 15 themes with live preview. Default on the Brick, selectable on the Smart Pro (*Settings → Display → Boot Interface*).
-- **Brick:** boots about twice as fast, no speaker pop, runs cooler in the menu, *Performance & RetroArch* settings, Brick lights, PSP with the new **PPSSPP (PSP)** app.
+- **Brick:** boots about twice as fast, no speaker pop, runs cooler in the menu, *Games & RetroArch* settings, Brick lights, PSP with the new **PPSSPP (PSP)** app.
 - **RPG Maker XP support for Windows-era games:** [mkxp-z](MKXP-Z) `2.4.2.22` adapts Ruby 1.8 scripts, emulates Win32 calls and runs older Pokémon Essentials games (tested: Pokémon Uranium on the Smart Pro, 45–49 FPS). **Experimental:** not every game runs, or runs well.
 - **RPG Maker Game Catalog `1.3.3`** with an **RTP tab** (official 2000/2003/XP/VX/VX Ace runtimes in one step).
 - **[OldBits Hub](OldBits-Hub)** in the App Store; stand-alone ports start without PortMaster.
