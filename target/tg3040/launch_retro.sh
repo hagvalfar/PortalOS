@@ -111,6 +111,13 @@ APPEND_CFG="/tmp/portal_retro_append.cfg"
     [ -n "${FRAME}" ] && [ -f "${SD}/PortalOS/assets/retro_frames/$1.cfg" ] || FRAME=""
   fi
   if [ -n "${FRAME}" ]; then
+    # TrimUI's per-core overrides (config/<core>/<core>.cfg, <dir>.cfg) are
+    # loaded after --appendconfig and set their own (missing) overlay and
+    # integer scaling: not loaded while a frame is used. Shaders off, so
+    # the pixels stay sharp in the frame.
+    echo 'auto_overrides_enable = "false"'
+    echo 'video_shader_enable = "false"'
+    echo 'auto_shaders_enable = "false"'
     echo 'input_overlay_enable = "true"'
     echo "input_overlay = \"${SD}/PortalOS/assets/retro_frames/$1.cfg\""
     echo 'input_overlay_opacity = "1.000000"'
