@@ -289,6 +289,13 @@ bool load_config(const std::string& path, PortalConfig& out) {
     else if (key == "ra_autosave") out.ra_autosave = parse_bool(val, out.ra_autosave);
     else if (key == "ra_frames") out.ra_frames = parse_bool(val, out.ra_frames);
     else if (key == "ra_hotkeys") out.ra_hotkeys = parse_bool(val, out.ra_hotkeys);
+    else if (key == "retro_bgm") out.retro_bgm = parse_bool(val, out.retro_bgm);
+    else if (key == "retro_bgm_volume") {
+      try {
+        out.retro_bgm_volume = std::clamp(std::stoi(val), 1, 10);
+      } catch (...) {
+      }
+    }
     else if (key == "boot_ui" && (val == "portalos" || val == "jukahub" || val == "brick")) out.boot_ui = val;
     else if (key == "custom_wallpaper") out.custom_wallpaper = val;
     else if (key == "data_root") out.data_root = val;
@@ -358,6 +365,8 @@ bool save_config(const std::string& path, const PortalConfig& cfg) {
   out << "ra_autosave=" << (cfg.ra_autosave ? "true" : "false") << "\n";
   out << "ra_frames=" << (cfg.ra_frames ? "true" : "false") << "\n";
   out << "ra_hotkeys=" << (cfg.ra_hotkeys ? "true" : "false") << "\n";
+  out << "retro_bgm=" << (cfg.retro_bgm ? "true" : "false") << "\n";
+  out << "retro_bgm_volume=" << cfg.retro_bgm_volume << "\n";
   out << "custom_wallpaper=" << cfg.custom_wallpaper << "\n";
   out << "data_root=" << cfg.data_root << "\n";
   out << "assets_root=" << cfg.assets_root << "\n";

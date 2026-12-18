@@ -264,6 +264,7 @@ XmbApp::XmbApp(PortalConfig& cfg, const std::string& config_path)
 XmbApp::~XmbApp() {
   set_dap_hold(false);
   stop_background_scraper();
+  stop_bgm();
   stop_music();
 #ifdef PORTAL_HAS_SDL_MIXER
   auto free_sfx = [](void*& c) {
@@ -1053,6 +1054,7 @@ void XmbApp::advance_music_track(int dir) {
 
 void XmbApp::play_music_index(int idx) {
   if (idx < 0 || idx >= static_cast<int>(music_.size())) return;
+  stop_bgm();
   stop_music();
 #ifdef PORTAL_HAS_SDL_MIXER
   const std::string& path = music_[idx].path;
@@ -1100,6 +1102,88 @@ void XmbApp::stop_music() {
 #endif
   music_playing_ = false;
   music_paused_ = false;
+}
+
+// ---- PortalRetro background music ----------------------------------------
+// Calm 16-bit style tracks (scripts/gen-retro-bgm.sh) play in random order on
+// the PortalRetro home screen. They use SDL_mixer's music channel and stop
+// whenever the music player, a game or an app needs the audio. They are not
+// counted as music playback, so auto sleep still works.
+void XmbApp::stop_bgm() {
+#ifdef PORTAL_HAS_SDL_MIXER
+  if (bgm_handle_) {
+    Mix_HaltMusic();
+    Mix_FreeMusic(static_cast<Mix_Music*>(bgm_handle_));
+    bgm_handle_ = nullptr;
+    Mix_VolumeMusic(MIX_MAX_VOLUME);
+  }
+#endif
+  bgm_fading_ = false;
+}
+
+void XmbApp::update_bgm(float dt) {
+#ifdef PORTAL_HAS_SDL_MIXER
+  const bool want = brick_mode() && cfg_.retro_bgm && cfg_.setup_completed && !music_playing_ &&
+                    !mp3_player_.is_active() && !music_handle_ &&
+                    screen_ != AppScreen::Coldboot && screen_ != AppScreen::SetupWizard &&
+                    screen_ != AppScreen::Gameboot && screen_ != AppScreen::MusicPlayer &&
+                    screen_ != AppScreen::ExpandingSdView && screen_ != AppScreen::InputTestView;
+  if (bgm_handle_) {
+    if ((!want || bgm_skip_) && !bgm_fading_) {
+      Mix_FadeOutMusic(bgm_skip_ ? 600 : 400);
+      bgm_fading_ = true;
+    }
+    if (!Mix_PlayingMusic()) {
+      // Track finished or faded out: the next one starts after a short pause.
+      stop_bgm();
+      bgm_delay_ = bgm_skip_ ? 0.3f : 2.0f;
+      bgm_skip_ = false;
+      return;
+    }
+    if (!bgm_fading_) Mix_VolumeMusic(MIX_MAX_VOLUME * std::clamp(cfg_.retro_bgm_volume, 1, 10) / 10);
+    return;
+  }
+  bgm_skip_ = false;
+  if (!want) {
+    bgm_delay_ = std::max(bgm_delay_, 1.0f);
+    return;
+  }
+  bgm_delay_ -= dt;
+  if (bgm_delay_ > 0.0f) return;
+  if (!bgm_scanned_) {
+    bgm_scanned_ = true;
+    std::error_code ec;
+    for (const auto& e : std::filesystem::directory_iterator(cfg_.assets_root + "/retro_bgm", ec)) {
+      std::string ext = e.path().extension().string();
+      for (auto& c : ext) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+      if (ext == ".ogg" || ext == ".mp3" || ext == ".wav" || ext == ".flac") {
+        bgm_tracks_.push_back(e.path().string());
+      }
+    }
+    std::sort(bgm_tracks_.begin(), bgm_tracks_.end());
+  }
+  const int n = static_cast<int>(bgm_tracks_.size());
+  if (n == 0) {
+    bgm_delay_ = 1e9f;
+    return;
+  }
+  static unsigned seed = static_cast<unsigned>(std::time(nullptr));
+  seed = seed * 1103515245u + 12345u;
+  int idx = static_cast<int>((seed >> 8) % static_cast<unsigned>(n));
+  if (n > 1 && idx == bgm_last_) idx = (idx + 1 + static_cast<int>((seed >> 20) % (n - 1))) % n;
+  Mix_Music* m = Mix_LoadMUS(bgm_tracks_[idx].c_str());
+  if (!m) {
+    std::fprintf(stderr, "[PortalOS] bgm: %s: %s\n", bgm_tracks_[idx].c_str(), Mix_GetError());
+    bgm_delay_ = 5.0f;
+    return;
+  }
+  Mix_VolumeMusic(MIX_MAX_VOLUME * std::clamp(cfg_.retro_bgm_volume, 1, 10) / 10);
+  Mix_FadeInMusic(m, 1, 1200);
+  bgm_handle_ = m;
+  bgm_last_ = idx;
+#else
+  (void)dt;
+#endif
 }
 
 // ---- Clock / time zone ----------------------------------------------------
@@ -1672,6 +1756,7 @@ XmbUpdateResult XmbApp::update_frame(float dt, const InputState& input) {
       advance_music_track(0);
     }
   }
+  update_bgm(dt);
   if (poll_update_task(dt)) {
     save_config(config_path_, cfg_);
 #ifdef PORTAL_TARGET_TRIMUI
@@ -3071,6 +3156,16 @@ std::vector<SettingRow> XmbApp::build_settings_rows(SettingsEntry page) {
       }
 #endif
       if (brick_mode()) {
+        rows.push_back({t("brick.bgm"), on_off(cfg_.retro_bgm), toggle(cfg_.retro_bgm), {}});
+        if (cfg_.retro_bgm) {
+          rows.push_back({t("brick.bgm_volume"), std::to_string(cfg_.retro_bgm_volume * 10) + " %",
+                          [this](int dir) {
+                            cfg_.retro_bgm_volume = (cfg_.retro_bgm_volume - 1 + (dir < 0 ? 9 : 1)) % 10 + 1;
+                            config_dirty_ = true;
+                          },
+                          {}});
+          rows.push_back({t("brick.bgm_next"), "", {}, [this] { bgm_skip_ = true; }});
+        }
         rows.push_back({t("brick.apps_view"),
                         t(cfg_.brick_apps_view == "carousel" ? "brick.apps_view_carousel" : "brick.apps_view_list"),
                         [this](int) {

@@ -457,6 +457,13 @@ class XmbApp {
   bool music_playing_ = false;
   bool music_paused_ = false;
   void* music_handle_ = nullptr;
+  void* bgm_handle_ = nullptr;
+  bool bgm_fading_ = false;
+  bool bgm_skip_ = false;
+  float bgm_delay_ = 1.5f;
+  int bgm_last_ = -1;
+  bool bgm_scanned_ = false;
+  std::vector<std::string> bgm_tracks_;
   Mp3Player mp3_player_;
   int music_vis_mode_ = 0;
   int music_eq_mode_ = 0;      // 0=Flat, 1=Bass, 2=Vocal, 3=Warm, 4=Treble
@@ -606,6 +613,9 @@ class XmbApp {
 
   void play_music_index(int idx);
   void stop_music();
+  // PortalRetro background music (assets/retro_bgm, random order).
+  void update_bgm(float dt);
+  void stop_bgm();
   void launch_video_player(const std::string& path);
   void trigger_gameboot(const PspGameEntry& game);
   void play_sfx(void* chunk) const;

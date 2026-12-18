@@ -135,6 +135,8 @@ struct PortalConfig {
   bool ra_autosave = false;         // save state on exit, load it on start
   bool ra_frames = true;            // PortalOS frames for the old consoles
   bool ra_hotkeys = true;           // SELECT + button hotkeys in RetroArch
+  bool retro_bgm = true;            // PortalRetro background music (assets/retro_bgm)
+  int retro_bgm_volume = 5;         // 1..10
   std::string custom_wallpaper;
   std::string data_root = "./portal_data";
   std::string assets_root = "./assets";

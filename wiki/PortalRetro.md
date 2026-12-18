@@ -132,6 +132,7 @@ Starting a game shows PortalRetro's own loading screen in the colours of your th
 ## 8. Settings that only PortalRetro has (Brick)
 
 - **Performance & RetroArch** (replaces *Performance & PPSSPP*): *CPU for games* (Power saving, Auto by system, Performance, Maximum), *Show FPS*, *Picture size* (original aspect, pixel-perfect, fill the screen), *Picture filter* (sharp / smooth), *Rewind*, *Resume where you left off* (auto save state), *Frames for old consoles*, *SELECT hotkeys*. These apply to every RetroArch game; `retroarch.cfg` stays untouched.
+- **Background music** (*Display & Clock*): 20 calm 16-bit style tracks play in random order on the PortalRetro screens. *Background music* on/off, *Music volume* (10–100 %), *Next track*. The music stops while the music player, a game or an app runs and comes back afterwards. The tracks are PortalOS's own, composed by `scripts/retro-bgm/synth.c` (`scripts/gen-retro-bgm.sh` writes them to `assets/retro_bgm/`). Your own `.ogg`, `.mp3`, `.wav` or `.flac` files in `PortalOS/assets/retro_bgm/` join the rotation.
 - **Lights:** the Brick's F1/F2 key light, top and back LEDs: mode, colour and brightness. Standby turns them all off.
 - **Status bar:** Wi-Fi signal bars (crossed out when offline), Bluetooth (accent colour while a device is connected), battery, clock.
 
@@ -165,4 +166,4 @@ With *Performance & RetroArch → Frames for old consoles* (on by default), Game
 | NES, PC Engine | 768×720 (3×) |
 | SNES | 768×672 (3×) |
 | Mega Drive | 960×672 (3×) |
-| Master System | 768×576 (3×) | Ports, RPG Maker games and OldBits end with **MENU**. See **[Controls & Shortcuts](Controls-and-Usage#in-games-and-apps)**.
+| Master System | — (Smart Pro only: 768×576, 3×) | Ports, RPG Maker games and OldBits end with **MENU**. See **[Controls & Shortcuts](Controls-and-Usage#in-games-and-apps)**.
