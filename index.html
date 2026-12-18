@@ -291,7 +291,7 @@ footer nav { display: flex; gap: 22px; flex-wrap: wrap; }
     </svg>
   </div>
   <div class="wrap">
-    <span class="eyebrow"><b>v0.53.2</b> New: PortalRetro · Open source · Trimui Smart Pro S, Smart Pro &amp; Brick</span>
+    <span class="eyebrow"><b>v0.53.3</b> New: Music styles for PortalRetro · Open source · Trimui Smart Pro S, Smart Pro &amp; Brick</span>
     <h1>Two home screens. <span class="glow">A PSP-style XMB</span> and a <span class="retro">retro console launcher</span>.</h1>
     <p class="lead">PortalOS replaces the stock menu of Trimui handhelds with a fast, native system: the PSP-style XrossMediaBar for PSP games and media, and <b>PortalRetro</b>, a light, tabbed launcher for 8-, 16- and 32-bit consoles with covers, themes and its own music player. Add native RPG Maker, device-to-device sync, OldBits Hub, PortMaster and an App Store with 25 apps.</p>
     <div class="cta">
@@ -340,7 +340,7 @@ footer nav { display: flex; gap: 22px; flex-wrap: wrap; }
   <div class="wrap">
     <div class="kicker">Two interfaces</div>
     <h2>Pick the home screen that fits your handheld.</h2>
-    <p class="intro">Both run on the same fast base: the same settings, App Store, Wi-Fi updates, standby, MTP and game library. Switch between them under <b>Display &amp; Clock → Boot Interface</b>; the change applies at once.</p>
+    <p class="intro">Both run on the same fast base: the same settings, App Store, Wi-Fi updates, standby, MTP and game library. Switch between them under <b>Interface &amp; Music → Boot Interface</b> in PortalRetro, <b>Display → Boot Interface</b> in the XMB; the change applies at once.</p>
     <div class="duo">
       <article class="ui-card">
         <img src="img/screenshots/game.png" alt="PortalOS XMB with the Game category" loading="lazy">
@@ -383,7 +383,7 @@ footer nav { display: flex; gap: 22px; flex-wrap: wrap; }
         <li><b>Recent:</b> a cover carousel of the games you played last, with play time and the day you played.</li>
         <li><b>Games:</b> one tile per console (Game Boy, GBA, NES, SNES, PlayStation, Mega Drive, Game Gear, PC Engine and more), then a list with the cover of each game. RPG Maker games, Dreamcast, Nintendo DS and ports get their own tiles.</li>
         <li><b>Covers for every console:</b> missing box art for 12 systems is fetched in the background from the libretro-thumbnails archive, also for file names without a region tag and for German, French, Spanish or Italian titles (<i>Pokémon Blaue Edition</i> finds <i>Pokemon - Blue Version</i>).</li>
-        <li><b>Background music:</b> 20 calm 16-bit style tracks of its own play in random order; on/off, volume and next track under <i>Display &amp; Clock</i>.</li>
+        <li><b>Background music:</b> 100 tracks of its own in four styles (16Bit Zen, Retro Games 16Bit, GB/GBC Retro, PSX Retro), all mixed, or your own music from the <code>BGM</code> folder; on/off, style, volume and next track under <i>Interface &amp; Music</i>.</li>
         <li><b>Music &amp; Pictures:</b> your songs with search, sorting and delete; a thumbnail grid with a zooming viewer.</li>
         <li><b>Apps &amp; System:</b> App Store, apps and services in one list; Wi-Fi, Bluetooth, themes, settings, update and power.</li>
         <li><b>Its own game start:</b> a loading screen in your theme's colours with cover, title and a block progress bar, and a short chiptune jingle instead of the PSP sound.</li>
@@ -448,12 +448,12 @@ footer nav { display: flex; gap: 22px; flex-wrap: wrap; }
     <div class="swatches" id="swatches" aria-label="PortalRetro themes"></div>
 
     <div class="checks" style="margin-top:48px">
-      <div><h3>Performance &amp; RetroArch</h3><p>CPU for games (power saving, auto by system, performance, maximum), show FPS, picture size (original aspect, pixel-perfect, fill), sharp or smooth filter, rewind and resume where you left off: set once for every RetroArch game; <code>retroarch.cfg</code> stays untouched.</p></div>
+      <div><h3>Games &amp; RetroArch</h3><p>Frames for old consoles, SELECT hotkeys, show FPS, picture size (original aspect, pixel-perfect, fill), sharp or smooth filter, rewind and resume where you left off: set once for every RetroArch game (the CPU profile is under <i>Performance</i>); <code>retroarch.cfg</code> stays untouched.</p></div>
       <div><h3>Boots twice as fast on the Brick</h3><p>First frame after about 12 instead of 24 seconds: logs go to RAM, Wi-Fi starts after the first frame, and the speaker stays muted until the menu is up, so there is no pop.</p></div>
       <div><h3>Status at a glance</h3><p>Wi-Fi signal bars (crossed out when offline), Bluetooth in the accent colour while a device is connected, battery and clock.</p></div>
       <div><h3>Brick lights</h3><p>The F1/F2 key light and the top and back LEDs: mode, colour and brightness. Standby turns all of them off.</p></div>
       <div><h3>Frames for old consoles <span class="new warm">New</span></h3><p>Game Boy, GBA, NES, SNES, Mega Drive and more appear pixel-exact in a PortalOS frame in the console's colours. Also on the Smart Pro and Smart Pro S at 1280×720. One switch turns them off.</p></div>
-      <div><h3>Background music <span class="new warm">New</span></h3><p>20 calm 16-bit style tracks, composed for PortalOS, play in random order in the menu. On/off, volume and next track; it pauses for games, apps and the music player.</p></div>
+      <div><h3>Background music in four styles <span class="new warm">New</span></h3><p>100 tracks composed for PortalOS play in random order in the menu: calm <b>16Bit Zen</b>, SNES-era <b>Retro Games 16Bit</b>, Game Boy-style <b>GB/GBC Retro</b> and <b>PSX Retro</b>, or all mixed. Or put your own music into the <code>BGM</code> folder on the SD card (<a href="https://github.com/hagvalfar/PortalOS/wiki/PortalRetro-Background-Music">how</a>). It pauses for games, apps and the music player.</p></div>
       <div><h3>RetroArch hotkeys <span class="new warm">New</span></h3><p>MENU opens the RetroArch menu. SELECT + START quits, SELECT + R1/L1 saves and loads a state, SELECT + R2 fast forward, SELECT + L2 rewind.</p></div>
       <div><h3>PSP on demand</h3><p>The Brick focuses on 8- to 32-bit systems. Install <b>PPSSPP (PSP)</b> from the App Store and a PSP tile appears.</p></div>
       <div><h3>JukaHub stays available</h3><p>Prefer JukaHub? Install it from the App Store and make it the start screen; PortalOS apps show up in its Apps screen.</p></div>
