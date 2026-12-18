@@ -584,8 +584,8 @@ pid_t running_port_group() {
 }
 
 
-#ifdef PORTAL_TARGET_A133P
-// ---- TG5040 diagnostics & in-game MENU fallback ---------------------------
+#ifdef PORTAL_TARGET_TRIMUI
+// ---- Logs (all TrimUI devices) --------------------------------------------
 const char* const kLogDir = "/mnt/SDCARD/PortalOS/logs";
 
 void append_log(const char* name, const std::string& line, std::uintmax_t max_bytes = 256 * 1024) {
@@ -603,7 +603,10 @@ void append_log(const char* name, const std::string& line, std::uintmax_t max_by
   std::strftime(ts, sizeof(ts), "%Y-%m-%d %H:%M:%S", &tm_now);
   f << ts << " " << line << "\n";
 }
+#endif
 
+#ifdef PORTAL_TARGET_A133P
+// ---- TG5040 / TG3040 diagnostics & in-game MENU fallback ------------------
 std::string device_name(int fd) {
   char name[128] = {};
   if (ioctl(fd, EVIOCGNAME(sizeof(name) - 1), name) < 0) return "?";
@@ -653,6 +656,10 @@ pid_t running_emulator() {
 // Guide button on purpose and instead opens its pause menu on SIGUSR2 and
 // saves a state and quits on SIGUSR1 (spruceOS menubutton_watchdog does the
 // same).
+#endif
+
+#ifdef PORTAL_TARGET_TRIMUI
+// ---- Wi-Fi reconnect (all TrimUI devices) ---------------------------------
 // The stock firmware starts its own wpa_supplicant (/etc/wifi/sockets,
 // /etc/wifi/wpa_supplicant.conf) shortly after PortalOS started its own; two
 // supplicants on wlan0 fight over the association and the connection keeps
@@ -703,7 +710,9 @@ void ensure_wifi_up() {
   append_log("wifi.log", "[powerd] wlan0 was down: up + reconnect");
   wifi_link_up();
 }
+#endif
 
+#ifdef PORTAL_TARGET_A133P
 constexpr long kEmuQuitHoldMs = 1500;
 constexpr long kEmuTermAfterMs = 6000;   // SIGUSR1 save-and-quit, then TERM
 constexpr long kEmuKillGraceMs = 9000;   // and finally KILL
@@ -754,22 +763,26 @@ int main(int argc, char** argv) {
   long ignore_until = 0;
   pid_t port_group = 0;  // a port that got TERM after MENU
   long port_kill_at = 0;
+#ifdef PORTAL_TARGET_TRIMUI
+  {
+    std::error_code ec;
+    std::filesystem::create_directories(kLogDir, ec);
+  }
+  long wpa_checked_at = 0;
+  long wifi_checked_at = monotonic_ms();
+#endif
 #ifdef PORTAL_TARGET_A133P
   bool menu_down = false;
   long menu_down_since = 0;
   pid_t emu_pid = 0;  // emulator that got TERM after a long MENU press
   long emu_kill_at = 0;
   {
-    std::error_code ec;
-    std::filesystem::create_directories(kLogDir, ec);
     std::string devs = "powerd input devices:";
     for (int fd : fds) devs += " [" + device_name(fd) + "]";
     append_log("input.log", devs);
   }
   log_power_supplies(true);
   long battery_logged_at = monotonic_ms();
-  long wpa_checked_at = 0;
-  long wifi_checked_at = monotonic_ms();
   bool menu_quit_sent = false;
   bool emu_term_sent = false;
 #endif
@@ -842,7 +855,7 @@ int main(int argc, char** argv) {
       if (kill(-port_group, 0) == 0) kill(-port_group, SIGKILL);
       port_group = 0;
     }
-#ifdef PORTAL_TARGET_A133P
+#ifdef PORTAL_TARGET_TRIMUI
     if (now - wpa_checked_at >= 5000) {
       wpa_checked_at = now;
       stop_foreign_wpa_supplicant();
@@ -851,6 +864,8 @@ int main(int argc, char** argv) {
       wifi_checked_at = now;
       ensure_wifi_up();
     }
+#endif
+#ifdef PORTAL_TARGET_A133P
     if (now - battery_logged_at >= 60000) {
       battery_logged_at = now;
       log_power_supplies(false);
