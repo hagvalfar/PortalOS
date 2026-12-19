@@ -8,6 +8,14 @@
 
 ---
 
+## 0000a. Nachtrag 2026-12-19 nachts — ROMs in Unterordnern (nicht veröffentlicht)
+
+Nutzerwunsch: Spiele auch in Unterordnern finden (`Roms/GBA/Pokemon/…`). Alles nur lokal committet, nichts gepusht.
+
+- **PortalOS `a303c6f`:** `scan_retro_libraries()` sucht bis 3 Ebenen unter dem System-Ordner (ein Durchgang pro Ordner), überspringt versteckte Ordner und `Imgs`/`media`/`images`/`boxart`/`covers`, blendet von `.m3u` genannte Discs aus. Neue Funktion `retro_system_folder()` (Ordner direkt unter `Roms/`), benutzt vom Cover-Scraper (`Imgs/GBA/`, nicht `Imgs/Pokemon/`); `launch_retro.sh` wählt den Rahmen ebenso nach dem Ordner unter `Roms/`. Cover auch in `Imgs/` neben der ROM im Unterordner. Test `test_retro_subfolders` in `tests/test_core.cpp`.
+- **PortalOS-Apps `ef663ac`:** DraStic **1.0.1** und Flycast **2.7.0.1**: `list_roms()` (busybox `find -maxdepth 4`, Fallback auf die oberste Ebene ohne `find`). Zips in `build/aarch64/`, **noch kein Release, Katalog unverändert**. EasyRPG (`Roms/RPG2000/<Spiel>/`) sucht weiter nur eine Ebene.
+- **Per MTP kopiert (Rückkopie + `cmp` ok), Gerätetest offen:** Brick: `bin/portal-xmb` (tg3040-Build), `launch_retro.sh`. Smart Pro S: `bin/portal-xmb` (tg5050-Build), `launch_retro.sh`, `apps/drastic/launch.sh` + `app.json` (1.0.1). Flycast ist auf keinem der beiden installiert.
+
 ## 000. Nachtrag 2026-12-18 nachts — neuester Stand: `v0.53.3`
 
 **Achtung, die Angaben weiter unten sind teilweise veraltet:** `v0.53.2` wurde am 2026-12-18 um 16:03 auf GitHub veröffentlicht (Tag auf `d50de9d`, *Latest*). Die folgenden Änderungen kamen danach und wurden auf Wunsch des Nutzers als **`v0.53.3`** veröffentlicht: Push, Tag `v0.53.3` (CI baut die OTAs, das Release wird *Latest*), lokal gebaute SD-Images `PortalOS-v0.53.3-*.img.xz` plus `SHA256SUMS-v0.53.3-images.txt` ins Release hochgeladen, Website (`build-site.sh --publish`) und GitHub-Wiki aktualisiert. Version im Code: `0.53.3`.
