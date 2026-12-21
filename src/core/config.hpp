@@ -116,7 +116,7 @@ struct PortalConfig {
   // src/ui/xmb_brick.cpp, inside portal-xmb) or "jukahub" (if installed). The
   // Brick (TG3040) has no XMB: it always uses PortalRetro, or JukaHub when
   // boot_ui=jukahub (runportal.sh starts it after the setup wizard).
-#ifdef PORTAL_TARGET_TG3040
+#if defined(PORTAL_TARGET_TG3040) || defined(PORTAL_TARGET_RG40XXV)
   std::string boot_ui = "brick";
 #else
   std::string boot_ui = "portalos";

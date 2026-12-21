@@ -88,7 +88,10 @@ int main(int argc, char* argv[]) {
   Uint32 flags = SDL_WINDOW_OPENGL | SDL_WINDOW_SHOWN;
   if (fullscreen) flags |= SDL_WINDOW_FULLSCREEN_DESKTOP;
 
-#ifdef PORTAL_TARGET_TG3040
+#ifdef PORTAL_TARGET_RG40XXV
+  constexpr int kInitW = 640;
+  constexpr int kInitH = 480;
+#elif defined(PORTAL_TARGET_TG3040)
   constexpr int kInitW = 1024;
   constexpr int kInitH = 768;
 #else

@@ -634,7 +634,13 @@ std::string select_ota_asset_url(const std::string& release_json,
     const auto slash = url.rfind('/');
     const std::string fname = (slash == std::string::npos) ? url : url.substr(slash + 1);
 
-#ifdef PORTAL_TARGET_TG3040
+#ifdef PORTAL_TARGET_RG40XXV
+    constexpr const char* kExactOta = "PortalOS-RG40XXV-OTA.tar.gz";
+    constexpr const char* kExactSha = "PortalOS-RG40XXV-OTA.tar.gz.sha256";
+    constexpr const char* kTargetTag = "RG40XXV";
+    constexpr const char* kOtherTag1 = "TG5050";
+    constexpr const char* kOtherTag2 = "TG5040";
+#elif defined(PORTAL_TARGET_TG3040)
     constexpr const char* kExactOta = "PortalOS-TG3040-OTA.tar.gz";
     constexpr const char* kExactSha = "PortalOS-TG3040-OTA.tar.gz.sha256";
     constexpr const char* kTargetTag = "TG3040";
@@ -861,7 +867,9 @@ bool download_and_stage_update(const UpdateInfo& info,
 
   // Verify target device ID if PortalOS/ota_device.txt is present in the archive,
   // so a TG5040 never installs a TG5050 package and vice versa.
-#ifdef PORTAL_TARGET_TG3040
+#ifdef PORTAL_TARGET_RG40XXV
+  const std::string expected_dev = "rg40xxv";
+#elif defined(PORTAL_TARGET_TG3040)
   const std::string expected_dev = "tg3040";
 #elif defined(PORTAL_TARGET_TG5040)
   const std::string expected_dev = "tg5040";

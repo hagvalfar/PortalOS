@@ -406,7 +406,9 @@ bool app_is_compatible(const AppManifest& m) {
 }
 
 const char* portal_device_id() {
-#ifdef PORTAL_TARGET_TG3040
+#ifdef PORTAL_TARGET_RG40XXV
+  return "rg40xxv";
+#elif defined(PORTAL_TARGET_TG3040)
   return "tg3040";
 #elif defined(PORTAL_TARGET_TG5040)
   return "tg5040";

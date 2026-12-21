@@ -5771,7 +5771,9 @@ void XmbApp::render_active_screen(Renderer& r) {
 
     const std::array<std::pair<std::string, std::string>, 6> rows = {{
         {tr(cfg_.language, "sys.software"), std::string("PortalOS v") + kPortalOsVersion},
-#ifdef PORTAL_TARGET_TG3040
+#ifdef PORTAL_TARGET_RG40XXV
+        {tr(cfg_.language, "sys.hardware"), "Anbernic RG40XXV (H700) • Mali-G31 MP2 / 640×480"},
+#elif defined(PORTAL_TARGET_TG3040)
         {tr(cfg_.language, "sys.hardware"), "Trimui Brick (TG3040) • A133P / PowerVR GE8300"},
 #elif defined(PORTAL_TARGET_TG5040)
         {tr(cfg_.language, "sys.hardware"), "Trimui Smart Pro (TG5040) • A133P / PowerVR GE8300"},
