@@ -155,12 +155,15 @@ All six goals at the top of this page are met, in both home screens.
 
 ## Optional: devices other than Trimui (not planned at the moment)
 
-These devices run a different base system (mostly ROCKNIX or another Linux), not the Trimui firmware PortalOS builds on. They are kept here as ideas only:
+These devices run a different base system (mostly ROCKNIX, muOS, or another Linux), not the Trimui firmware PortalOS builds on. They are kept here as ideas only.
 
-- Anbernic RG Vita Pro (`RK3576`, 1080p): the 1280×720 layout scales cleanly to 1080p (×1.5).
-- Powkiddy X55 / RGB10 Max 3 (`RK3566`, 720p).
-- Powkiddy RGB10 Max 3 Pro (`A311D`, 854×480): the UI would need a smaller layout.
-- Retroid Pocket 5 (`SD865`) and AYN Odin 2 / Odin 2 Mini (`SD8 Gen 2`) via Linux SD boot.
+**UI rule for 4:3 handhelds:** All 4:3 devices use **PortalRetro (RetroPortal)** as the default home screen (instead of the 16:9 PSP XMB), matching their display aspect ratio and multi-system focus.
+
+- **Anbernic RG40XXV & H700 XX family** (`Allwinner H700`, `4× Cortex-A53 @ 1.5 GHz`, `Mali-G31 MP2` GLES 3.2 / no Vulkan, 1 GB RAM, `640×480` 4:3): default **PortalRetro** UI; covers `RG40XXV`, `RG40XXH`, `RG35XX Plus/H/SP`, and `RG28XX` (best suited for PS1, GBA, SNES, PICO-8, PortMaster, and light N64/Dreamcast via a Linux/muOS base).
+- **Anbernic RG Vita Pro** (`RK3576`, 1080p): the 1280×720 layout scales cleanly to 1080p (×1.5); strong enough for **ARMSX2** (native ARM64 PS2).
+- **Powkiddy X55 / RGB10 Max 3** (`RK3566`, 720p).
+- **Powkiddy RGB10 Max 3 Pro** (`A311D`, 854×480): the UI would need a smaller layout.
+- **Retroid Pocket 5** (`SD865`) and **AYN Odin 2 / Odin 2 Mini** (`SD8 Gen 2`) via Linux SD boot (also strong targets for **ARMSX2**).
 
 ---
 
