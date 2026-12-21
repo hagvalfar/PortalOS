@@ -164,7 +164,7 @@ See [Building from Source](https://github.com/hagvalfar/PortalOS/wiki/Building-f
 - **`v0.53.3`:** background music in four styles and your own music, reorganized System tab, no speaker pops, Wi-Fi reconnect on the Smart Pro S.
 - **`v0.53.2`:** PortalRetro (frames for old consoles, RetroArch hotkeys, background music, multilingual covers), Brick boot speed, covers for 12 consoles, RPG Maker XP compatibility layer (experimental), RTP tab, OldBits Hub, 15 new bootscreens.
 - **Next:** quick resume and per-game options in PortalRetro, more retro systems, an mkxp-z compatibility list, MIDI music for RPG Maker, DAP playlists and sleep timer.
-- **`v0.7`–`v0.9`:** PSP saved data utility, speaker/headphone switching fix, public beta on all three devices.
+- **`v0.7`–`v0.9`:** PSP saved data utility, public beta on all three devices.
 
 ---
 

@@ -28,7 +28,7 @@ These were found by reading the stock rootfs (`vendor/fw-analysis/rootfs.img`, r
 - **Persistent internal storage:** `/mnt/UDISK` (ext4) stays mounted while the SD card is not.
 - **FAT is slow for big folders:** every `stat` searches the whole directory, so scanning thousands of files with a size lookup each is O(n²). The media scan lists each folder once and reads sizes lazily (v0.45.3).
 - **RetroArch** is the TrimUI build `ra64.trimui` in `/RetroArch` on the SD card (from the TrimUI SD base); there is no `/usr/bin/retroarch`.
-- **Known issue:** switching audio between speaker and headphones does not work reliably.
+- **Audio:** speaker/headphone switching verified working on device.
 
 ## Boot and process model
 
@@ -274,7 +274,6 @@ Everything in this section is **uncommitted** in both repos (`PortalOS` and `Por
    - **Moonlight** depends on the stock `/usr/trimui/apps/moonlight`.
    - **Cheat Downloader** needs a compatibility layer for NextUI libraries.
    - **Ports:** only 2048 and Celeste Classic are tested. `logs/ports.log` shows the input devices and the port's output.
-   - **Speaker/headphone switching** is unreliable.
    - **Boot:** the `sleep 1` after `trimui_inputd` could be replaced by waiting for the device.
    - **Firmware 6.00 XMB colors** are not in the Theme Store.
    - **TG5050 texts** on the site and wiki should name both devices.

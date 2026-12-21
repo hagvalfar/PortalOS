@@ -72,7 +72,7 @@ Community feedback, bug reports, translations and pull requests are always welco
 - ✅ **PPSSPP Performance Tuning** (`v0.51.0`): GPU devfreq boost, **Quality / Balanced / Max Speed** presets in VSH & Settings, and **PPSSPP Game Profiles** in the App Store.
 - ✅ **Retro-inspired Bootlogos** (`v0.51.0`): redesigned 24-bit BMP bootlogos for `TG3040` (4:3 Brick Edition), `TG5040` (16:9), and `TG5050` (16:9) with CRT scanlines, classic retro color stripes, and automatic stock backup.
 - ✅ **SD card auto-resize**, including 256 GB cards, with a themed PortalOS resize UI.
-- ✅ **Audio, volume keys and in-game volume bar** in PortalOS style, FN mute, inverted ALSA mixer handling on `TG5040`.
+- ✅ **Audio, volume keys, headphone switching and in-game volume bar** in PortalOS style, FN mute, inverted ALSA mixer handling on `TG5040` (speaker/headphone switching verified repeatedly on device).
 - ✅ **USB file transfer (MTP)** in the background while PortalOS keeps running.
 - ✅ **Standby, power management & Wi-Fi reconnect** (`main`): suspend with clean wake, long-press shutdown, auto-sleep timer, and automatic Wi-Fi reconnect + DHCP lease renewal after standby on both `TG5040` and `TG5050`.
 - ✅ **Automatic clock sync** with time zone setting.
@@ -101,7 +101,7 @@ Community feedback, bug reports, translations and pull requests are always welco
 - ✅ **Flycast Standalone (`v2.7.0` / App Store):** Native `aarch64` GLES3 Dreamcast / NAOMI / Atomiswave emulator tuned for Trimui A133P/A523 with CPU/GPU devfreq boost, threaded rendering, auto-frameskip, DSP-off & `/Roms/DC/` Game-tab integration.
 - ✅ **JukaHub (`v1.0.0` / App Store):** Controller-first alternative UI, ROM library, media hub & Remote Play client (`1024×768` native on Brick `TG3040`, `1280×720` on Smart Pro/S), plus optional `TG3040` Boot-UI switch.
 
-**Known issue:** switching audio automatically between speaker and headphones still needs work.
+- ✅ **Speaker / headphone switching:** confirmed working across repeated device tests.
 
 ---
 
@@ -123,7 +123,6 @@ Community feedback, bug reports, translations and pull requests are always welco
 
 ### Media
 - **DAP library extras:** `.m3u` playlists, sleep timer, resume from the last position.
-- **Speaker / headphone switching fix** across Trimui devices.
 
 ---
 
