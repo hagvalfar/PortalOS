@@ -1,6 +1,6 @@
-# Anbernic RG40XXV Port Notes (`rg40xxv`)
+# Anbernic RG40XXV Port Notes (`rg40xxv` / `muOS`)
 
-PortalOS brings **PortalRetro** as the default home screen to the **Anbernic RG40XXV** (following the PortalOS 4:3 UI rule).
+PortalOS brings **PortalRetro** as the default home screen to the **Anbernic RG40XXV** on top of **`muOS`** (following the PortalOS 4:3 UI rule).
 
 ## Hardware Overview
 
@@ -11,30 +11,50 @@ PortalOS brings **PortalRetro** as the default home screen to the **Anbernic RG4
 | RAM | 1 GB LPDDR4 |
 | Display | 4.0" IPS, `640×480` (4:3) |
 | Controls | D-pad, single left analog stick (+ L3), A/B/X/Y, L1/L2/R1/R2, START, SELECT, MENU, Vol+/Vol−, Power |
-| Storage | Dual microSD (`/mnt/mmc` OS card, `/mnt/sdcard` optional 2nd card) |
-| Target UI | **PortalRetro** (`boot_ui=brick`, logical `1024×768` scaled cleanly to `640×480`) |
+| Base OS | **`muOS`** (`/mnt/mmc` OS card, `/mnt/sdcard` optional 2nd card) |
+| Default UI | **PortalRetro** (`boot_ui=brick`, logical `1024×768` scaled cleanly to `640×480`) |
 
-## Build Target
+## Build & Package
 
 ```bash
-./scripts/build-rg40xxv.sh
+# 1. Cross-compile portal-xmb & portal-powerd for RG40XXV (H700 / aarch64)
+RG40XXV_USE_DOCKER=1 ./scripts/build-rg40xxv.sh
+
+# 2. Package installable muOS bundle
+./scripts/package-rg40xxv-muos.sh
 ```
 
-CMake option: `-DPORTAL_TARGET_RG40XXV=ON` (defines `PORTAL_TARGET_RG40XXV=1`, `PORTAL_TARGET_H700=1`, `PORTAL_TARGET_4X3=1`).
+Output:
+- `dist/PortalOS-v1.0.0-RG40XXV-muOS.tar.gz` (+ `.sha256`)
 
-- `portal_device_id()` returns `"rg40xxv"`.
-- OTA verification expects `PortalOS-RG40XXV-OTA.tar.gz` and `PortalOS/ota_device.txt` = `rg40xxv`.
-- `target/rg40xxv/runportal.sh` launches `portal-xmb` on top of a Linux / muOS base and handles exit `42` (RetroArch / ports) and `43` (apps).
+## Installing on `muOS`
 
-## What Works / Next Verification Steps on Hardware
+1. Extract `PortalOS-v1.0.0-RG40XXV-muOS.tar.gz` directly onto the root of your `muOS` SD card (`/mnt/mmc/`):
+   ```sh
+   tar -xzf PortalOS-v1.0.0-RG40XXV-muOS.tar.gz -C /mnt/mmc/
+   ```
+   This installs:
+   - `/mnt/mmc/PortalOS/` (`bin/`, `assets/`, `certs/`, `runportal.sh`, `launch_retro.sh`, `app_runner.sh`)
+   - `/mnt/mmc/MUOS/application/PortalOS/mux_launch.sh`
+2. On the RG40XXV: open **Applications → PortalOS** inside `muOS`.
+3. Optional auto-boot: once hardware tests pass, `runportal.sh` can be configured as the startup action in `muOS` settings.
 
-- [x] CMake target `PORTAL_TARGET_RG40XXV` & cross-compile script (`scripts/build-rg40xxv.sh`)
+## Logs & Debugging
+
+- UI log: `/mnt/mmc/PortalOS/logs/portal.log`
+- RetroArch log: `/mnt/mmc/PortalOS/logs/retro.log`
+- Per-app logs: `/mnt/mmc/PortalOS/logs/<app-id>.log`
+
+## Status & Hardware Verification Checklist
+
+- [x] Official base OS decided: **`muOS`**
+- [x] CMake target `PORTAL_TARGET_RG40XXV` (`PORTAL_TARGET_H700`, `PORTAL_TARGET_4X3`)
 - [x] Device ID (`rg40xxv`), OTA guard, and `640×480` initial window size
 - [x] Default home screen set to **PortalRetro** (`boot_ui=brick`)
-- [x] Launcher & app runner skeleton (`target/rg40xxv/`)
-- [ ] Verify KMSDRM / SDL2 video + Mali-G31 GLES2 context on RG40XXV hardware (muOS / Stock OS)
-- [ ] Verify button mapping (single left stick, no right stick / R3, MENU button evdev code)
-- [ ] Verify RetroArch binary & core paths on muOS / Stock OS
-- [ ] Verify audio mixer (`alsa`), speaker/headphone jack switch, brightness sysfs, and standby/wake
-- [ ] Verify Wi-Fi reconnect and battery percentage sysfs
-- [ ] Build dedicated RG40XXV OTA & SD package once hardware tests pass
+- [x] `muOS` launcher (`target/rg40xxv/runportal.sh`), RetroArch launcher (`target/rg40xxv/launch_retro.sh`), and `mux_launch.sh`
+- [x] `scripts/package-rg40xxv-muos.sh` bundle packager
+- [ ] First boot test on RG40XXV (`muOS` Applications → PortalOS): KMSDRM + Mali-G31 GLES2 rendering at `640×480`
+- [ ] Verify button mapping (single left stick, no right stick/R3, MENU button code)
+- [ ] Verify RetroArch core paths (`/mnt/mmc/MUOS/core/*_libretro.so`) & Quick Resume
+- [ ] Verify ALSA audio, headphone jack switching, brightness sysfs, and standby/wake
+- [ ] Verify Wi-Fi reconnect and battery indicator

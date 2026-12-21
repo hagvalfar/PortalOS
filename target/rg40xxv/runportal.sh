@@ -2,7 +2,7 @@
 set -u
 
 # PortalOS launcher for Anbernic RG40XXV (Allwinner H700 / Mali-G31 MP2 / 640x480)
-# Designed to run on top of muOS / Stock Linux (aarch64).
+# Official base OS: muOS (aarch64)
 
 SDCARD="${PORTAL_SDCARD:-}"
 if [ -z "${SDCARD}" ]; then
@@ -24,31 +24,48 @@ LOG_FILE="${LOG_DIR}/portal.log"
 
 export PORTAL_SDCARD="${SDCARD}"
 export PORTAL_DEVICE="rg40xxv"
+export PORTAL_PLATFORM="muos"
 export HOME="${PORTAL_DIR}/home"
 mkdir -p "${HOME}"
 export LD_LIBRARY_PATH="/usr/lib:/lib:/usr/local/lib:${PORTAL_DIR}/lib${LD_LIBRARY_PATH:+:${LD_LIBRARY_PATH}}"
 export SDL_VIDEODRIVER="${SDL_VIDEODRIVER:-kmsdrm}"
 export SDL_AUDIODRIVER="${SDL_AUDIODRIVER:-alsa}"
-export SDL_GAMECONTROLLERCONFIG_FILE="${PORTAL_DIR}/assets/gamecontrollerdb.txt"
+
+# Prefer PortalOS controller DB if shipped, otherwise muOS default
+if [ -f "${PORTAL_DIR}/assets/gamecontrollerdb.txt" ]; then
+  export SDL_GAMECONTROLLERCONFIG_FILE="${PORTAL_DIR}/assets/gamecontrollerdb.txt"
+fi
 
 if [ -f "${PORTAL_DIR}/certs/cacert.pem" ]; then
   export CURL_CA_BUNDLE="${PORTAL_DIR}/certs/cacert.pem"
 fi
 
-echo "[PortalOS RG40XXV] Starting on ${SDCARD} ($(date))" >> "${LOG_FILE}"
+# Ensure muOS symlink helpers exist for ROM discovery if user stores ROMs on SD2
+if [ ! -e "${SDCARD}/Roms" ] && [ -d "/mnt/sdcard/ROMS" ]; then
+  ln -s /mnt/sdcard/ROMS "${SDCARD}/Roms" 2>/dev/null || true
+elif [ ! -e "${SDCARD}/Roms" ] && [ -d "${SDCARD}/ROMS" ]; then
+  ln -s "${SDCARD}/ROMS" "${SDCARD}/Roms" 2>/dev/null || true
+fi
+
+echo "[PortalOS RG40XXV/muOS] Starting on ${SDCARD} ($(date))" >> "${LOG_FILE}"
 
 # Apply pending OTA update if verified for rg40xxv
 PENDING_OTA="${PORTAL_DIR}/updates/pending_ota.tar.gz"
 if [ -f "${PENDING_OTA}" ]; then
   PKG_DEV="$(gzip -dc "${PENDING_OTA}" 2>/dev/null | tar -xOf - PortalOS/ota_device.txt 2>/dev/null | tr -d '[:space:]')"
   if [ "${PKG_DEV}" = "rg40xxv" ]; then
-    echo "[PortalOS RG40XXV] Applying verified OTA package..." >> "${LOG_FILE}"
+    echo "[PortalOS RG40XXV/muOS] Applying verified OTA package..." >> "${LOG_FILE}"
     gzip -dc "${PENDING_OTA}" | tar -xf - -C "${SDCARD}" >> "${LOG_FILE}" 2>&1 || true
     rm -f "${PENDING_OTA}" "${PORTAL_DIR}/updates/pending_version.txt"
   else
-    echo "[PortalOS RG40XXV] Rejecting OTA for wrong device: ${PKG_DEV:-unknown}" >> "${LOG_FILE}"
+    echo "[PortalOS RG40XXV/muOS] Rejecting OTA for wrong device: ${PKG_DEV:-unknown}" >> "${LOG_FILE}"
     rm -f "${PENDING_OTA}" "${PORTAL_DIR}/updates/pending_version.txt"
   fi
+fi
+
+# Optionally pause muOS frontend while PortalOS owns KMSDRM
+if [ -f /tmp/muos_frontend_pause ]; then
+  killall -STOP muxfrontend 2>/dev/null || true
 fi
 
 BIN="${PORTAL_DIR}/bin/portal-xmb"
@@ -57,14 +74,14 @@ CRASH_COUNT=0
 
 while true; do
   if [ ! -x "${BIN}" ]; then
-    echo "[PortalOS RG40XXV] Missing binary: ${BIN}" >> "${LOG_FILE}"
+    echo "[PortalOS RG40XXV/muOS] Missing binary: ${BIN}" >> "${LOG_FILE}"
     exit 1
   fi
 
   "${BIN}" ${EXTRA_ARGS} >> "${LOG_FILE}" 2>&1
   RC=$?
   EXTRA_ARGS="--skip-coldboot"
-  echo "[PortalOS RG40XXV] portal-xmb exited with code ${RC}" >> "${LOG_FILE}"
+  echo "[PortalOS RG40XXV/muOS] portal-xmb exited with code ${RC}" >> "${LOG_FILE}"
 
   if [ "${RC}" -eq 42 ] && [ -f /tmp/portal_launch_game ]; then
     GAME_PATH="$(cat /tmp/portal_launch_game)"
@@ -93,8 +110,8 @@ while true; do
     ACTION="$(cat /tmp/portal_power_action)"
     rm -f /tmp/portal_power_action
     case "${ACTION}" in
-      reboot)   sync; reboot; exit 0 ;;
-      shutdown) sync; poweroff; exit 0 ;;
+      reboot)    sync; reboot; exit 0 ;;
+      shutdown)  sync; poweroff; exit 0 ;;
       apply_ota) continue ;;
     esac
   fi
@@ -105,7 +122,7 @@ while true; do
 
   CRASH_COUNT=$((CRASH_COUNT + 1))
   if [ "${CRASH_COUNT}" -ge 3 ]; then
-    echo "[PortalOS RG40XXV] Too many crashes (${CRASH_COUNT}), exiting." >> "${LOG_FILE}"
+    echo "[PortalOS RG40XXV/muOS] Too many crashes (${CRASH_COUNT}), exiting." >> "${LOG_FILE}"
     exit "${RC}"
   fi
   sleep 1
