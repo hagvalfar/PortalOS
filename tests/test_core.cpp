@@ -823,6 +823,32 @@ void test_retro_subfolders(const fs::path& tmp) {
   assert(portal::retro_system_folder((root / "Roms/GBA/Pokemon/x.gba").string()) == "GBA");
   assert(portal::retro_system_folder((root / "Roms/GBA/x.gba").string()) == "GBA");
   assert(portal::retro_system_folder("/somewhere/GB/x.gb") == "GB");
+
+  // New retro systems (NGP, NGPC, WS, LYNX, VB, MSX) have specs & thumbnail names.
+  assert(portal::retro_thumbnail_system("NGP") != nullptr);
+  assert(portal::retro_thumbnail_system("NGPC") != nullptr);
+  assert(portal::retro_thumbnail_system("WS") != nullptr);
+  assert(portal::retro_thumbnail_system("LYNX") != nullptr);
+  assert(portal::retro_thumbnail_system("VB") != nullptr);
+  assert(portal::retro_thumbnail_system("MSX") != nullptr);
+
+  // Safe deletion of retro ROMs inside Roms/ (and refusal outside Roms/).
+  const fs::path gba_rom = root / "Roms/GBA/Top.gba";
+  portal::PspGameEntry retro_entry;
+  retro_entry.path = gba_rom.string();
+  retro_entry.retro_core = "mgba_libretro.so";
+  retro_entry.format = "GBA";
+  assert(portal::delete_psp_game(retro_entry, root.string()));
+  assert(!fs::exists(gba_rom));
+
+  const fs::path outside_rom = tmp / "outside.gba";
+  { std::ofstream f(outside_rom); f << "keep"; }
+  portal::PspGameEntry bad_retro;
+  bad_retro.path = outside_rom.string();
+  bad_retro.retro_core = "mgba_libretro.so";
+  bad_retro.format = "GBA";
+  assert(!portal::delete_psp_game(bad_retro, root.string()));
+  assert(fs::exists(outside_rom));
 }
 
 int main() {

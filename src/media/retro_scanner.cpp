@@ -114,6 +114,12 @@ const std::vector<RetroSystemSpec>& retro_system_specs() {
       {"SEGACD", "Sega CD", "SCD", "genesis_plus_gx_libretro.so", "Roms/SEGACD|Roms/MDCD", ".chd|.cue|.iso|.m3u", true},
       {"AMIGA", "Commodore Amiga", "AMIGA", "puae_libretro.so", "Roms/AMIGA", ".adf|.lha|.hdf|.ipf|.m3u|.zip", true},
       {"PCE", "PC Engine", "PCE", "mednafen_pce_fast_libretro.so", "Roms/PCE", ".pce|.chd|.cue|.zip", false},
+      {"NGP", "Neo Geo Pocket", "NGP", "mednafen_ngp_libretro.so", "Roms/NGP", ".ngp|.zip|.7z", false},
+      {"NGPC", "Neo Geo Pocket Color", "NGPC", "mednafen_ngp_libretro.so", "Roms/NGPC|Roms/NGC", ".ngc|.ngpc|.zip|.7z", false},
+      {"WS", "WonderSwan / Color", "WS", "mednafen_wswan_libretro.so", "Roms/WS|Roms/WSC", ".ws|.wsc|.zip|.7z", false},
+      {"LYNX", "Atari Lynx", "LYNX", "handy_libretro.so", "Roms/LYNX", ".lnx|.zip|.7z", false},
+      {"VB", "Virtual Boy", "VB", "mednafen_vb_libretro.so", "Roms/VB", ".vb|.vboy|.zip|.7z", false},
+      {"MSX", "MSX", "MSX", "bluemsx_libretro.so", "Roms/MSX|Roms/MSX2", ".rom|.mx1|.mx2|.dsk|.zip|.7z", false},
       {"ARCADE", "Arcade / Neo Geo", "ARCADE", "fbneo_libretro.so", "Roms/FBNEO|Roms/NEOGEO|Roms/ARCADE", ".zip|.7z", true},
   };
   return kSpecs;
@@ -133,6 +139,12 @@ const char* retro_thumbnail_system(const std::string& id) {
       {"SEGACD", "Sega - Mega-CD - Sega CD"},
       {"AMIGA", "Commodore - Amiga"},
       {"PCE", "NEC - PC Engine - TurboGrafx 16"},
+      {"NGP", "SNK - Neo Geo Pocket"},
+      {"NGPC", "SNK - Neo Geo Pocket Color"},
+      {"WS", "Bandai - WonderSwan Color"},
+      {"LYNX", "Atari - Lynx"},
+      {"VB", "Nintendo - Virtual Boy"},
+      {"MSX", "Microsoft - MSX"},
   };
   for (const auto& n : kNames) {
     if (id == n.id) return n.name;

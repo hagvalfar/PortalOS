@@ -2396,6 +2396,7 @@ XmbUpdateResult XmbApp::update_frame(float dt, const InputState& input) {
             game_stats_[key].favorite = now_fav;
             save_game_stats(cfg_.data_root, game_stats_);
             rebuild_visible_games();
+            rebuild_brick_systems();
             show_toast(std::string(tr(cfg_.language,
                                       now_fav ? "toast.fav_added" : "toast.fav_removed")) +
                        copy.title);
@@ -2465,6 +2466,7 @@ XmbUpdateResult XmbApp::update_frame(float dt, const InputState& input) {
               }
             }
             rebuild_visible_games();
+            rebuild_brick_systems();
             show_toast(std::string(tr(cfg_.language,
                                       game_options_is_port_ ? "toast.app_uninstalled"
                                                             : "toast.game_deleted")) +

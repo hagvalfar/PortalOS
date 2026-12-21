@@ -152,13 +152,14 @@ jobs:
           chmod +x build/tg5050/portal-xmb build/tg5050/portal-powerd \
                    build/tg5040/portal-xmb build/tg5040/portal-powerd
 
-      - name: Build TG5050 SD image (PPSSPP 1.19.3)
+      - name: Build TG5050 SD image (PPSSPP 2.0)
         run: |
           ./scripts/fetch-tsps-base.sh
+          ./scripts/build-ppsspp2-tg5050.sh
           ./scripts/build-sd-image.sh
-          parted -s dist/PortalOS-TG5050-PPSSPP-1.19.3-SD.img print
-          xz -T0 -6 -c dist/PortalOS-TG5050-PPSSPP-1.19.3-SD.img > "dist/PortalOS-${RELEASE_TAG}-TG5050-PPSSPP-1.19.3.img.xz"
-          rm -f dist/PortalOS-TG5050-PPSSPP-1.19.3-SD.img
+          parted -s dist/PortalOS-TG5050-PPSSPP-2.0-SD.img print
+          xz -T0 -6 -c dist/PortalOS-TG5050-PPSSPP-2.0-SD.img > "dist/PortalOS-${RELEASE_TAG}-TG5050-PPSSPP-2.0.img.xz"
+          rm -f dist/PortalOS-TG5050-PPSSPP-2.0-SD.img
 
       - name: Build TG5040 SD image (PPSSPP 2.0 PowerVR)
         env:

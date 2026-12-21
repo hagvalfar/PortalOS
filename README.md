@@ -95,7 +95,7 @@ All three: 1 GB LPDDR4X plus 512 MiB zRAM swap. PortalOS steps aside completely 
 ### PSP-style XMB
 - Smooth icons, [M PLUS 1p](https://github.com/coz-m/MPLUS_FONTS) typography, procedural GLSL waves, XMB sounds, coldboot and gameboot, **21 bootscreens**.
 - PSP library from `/ISO` (`.iso`, `.cso`, `.chd`) and `/PSP/GAME`, with `PARAM.SFO`, `ICON0.PNG` and `PIC1.PNG` read straight from the images; background cover scraper.
-- **PPSSPP 1.19.3** (stock) or **PPSSPP 2.0** (cross-compiled, SDL3, Mali-G57 / PowerVR), presets, GPU boost, game profiles; MENU opens PPSSPP's pause menu, holding it saves a state and returns.
+- **PPSSPP 2.0** (cross-compiled, SDL3, Mali-G57 / PowerVR), presets, GPU boost, game profiles; MENU opens PPSSPP's pause menu, holding it saves a state and returns.
 - **VSH quick menu** (MENU / SELECT) with CPU profile, fan, PPSSPP backend & resolution, USB file transfer, restart and power off.
 
 ### App Store with 25 apps

@@ -1147,6 +1147,7 @@ bool delete_psp_game(const PspGameEntry& game, const std::string& data_root) {
 
   const fs::path root(data_root);
   const fs::path iso_root = fs::weakly_canonical(root / "ISO", ec);
+  const fs::path roms_root = fs::weakly_canonical(root / "Roms", ec);
   const fs::path roms_psp_root = fs::weakly_canonical(root / "Roms" / "PSP", ec);
   const fs::path psp_game_root = fs::weakly_canonical(root / "PSP" / "GAME", ec);
   const fs::path ports_root = fs::weakly_canonical(root / "Data" / "ports", ec);
@@ -1213,6 +1214,10 @@ bool delete_psp_game(const PspGameEntry& game, const std::string& data_root) {
     if (is_strictly_inside(game_dir, psp_game_root) && game_dir.parent_path() == psp_game_root) {
       removed = fs::remove_all(game_dir, ec) > 0 && !ec;
     }
+  } else if (!game.retro_core.empty()) {
+    if (is_strictly_inside(target, roms_root) && fs::is_regular_file(target, ec)) {
+      removed = fs::remove(target, ec) && !ec;
+    }
   } else {
     if ((is_strictly_inside(target, iso_root) || is_strictly_inside(target, roms_psp_root)) &&
         fs::is_regular_file(target, ec)) {
@@ -1221,6 +1226,17 @@ bool delete_psp_game(const PspGameEntry& game, const std::string& data_root) {
   }
 
   if (!removed) return false;
+
+  if (!game.retro_core.empty()) {
+    // Only remove a cover cache for retro games if it is strictly inside cache/.
+    if (!game.icon_path.empty()) {
+      const fs::path icon_p = fs::weakly_canonical(fs::path(game.icon_path), ec);
+      if (!ec && is_strictly_inside(icon_p, cache_root) && fs::is_regular_file(icon_p, ec)) {
+        fs::remove(icon_p, ec);
+      }
+    }
+    return true;
+  }
 
   const std::string id_dir =
       sanitize_id(game.disc_id.empty() ? fs::path(game.path).stem().string() : game.disc_id);

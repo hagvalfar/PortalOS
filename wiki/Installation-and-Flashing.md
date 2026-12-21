@@ -23,7 +23,7 @@ PortalOS boots directly from your MicroSD card on top of Trimui's official `TG50
 
 1. Download the matching edition for your device from **[GitHub Releases](https://github.com/hagvalfar/PortalOS/releases)**:
    - **Trimui Smart Pro (`TG5040`):** `PortalOS-v0.50.0-TG5040-PPSSPP-2.0.img.xz`
-   - **Trimui Smart Pro S (`TG5050`):** `PortalOS-v0.44-TG5050-PPSSPP-1.19.3.img.xz` or `PortalOS-v0.44-TG5050-PPSSPP-2.0.img.xz` (then update via **Settings → System Update** to `v0.50.0`)
+   - **Trimui Smart Pro S (`TG5050`):** `PortalOS-v0.44-TG5050-PPSSPP-2.0.img.xz` (then update via **Settings → System Update**)
 2. Open **[balenaEtcher](https://etcher.balena.io/)**, select the `.img.xz` file directly (no need to extract it first), select your MicroSD card, and click **Flash**.
 3. **Linux Users:** Unplug and re-plug the SD card after flashing so your desktop automounter mounts the FAT32 partition with normal user write permissions (no `sudo` required to copy ROMs/media).
 4. Insert the SD card into your Trimui Smart Pro S and power it on. PortalOS boots automatically via `.tmp_update/updater`.

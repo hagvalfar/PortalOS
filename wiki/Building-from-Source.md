@@ -30,21 +30,14 @@ newgrp docker
 
 ---
 
-## 3. Building Both Official SD Card Images
+## 3. Building the Official TG5050 SD Card Image (PPSSPP 2.0)
 
-### PPSSPP 1.19.3 Edition (Stock SDL2)
-```bash
-./scripts/build-sd-image.sh
-# Output: dist/PortalOS-TG5050-PPSSPP-1.19.3-SD.img
-```
-
-### PPSSPP 2.0 Edition (Static SDL3 + Mali KMSDRM)
 ```bash
 # 1. Cross-compile static SDL3, SDL3_ttf, and PPSSPP v2.0 -> build/tg5050-ppsspp2/
 ./scripts/build-ppsspp2-tg5050.sh
 
-# 2. Build the PPSSPP 2.0 SD card image
-PORTAL_PPSSPP_DIR=build/tg5050-ppsspp2 ./scripts/build-sd-image.sh
+# 2. Build the PPSSPP 2.0 SD card image (auto-uses build/tg5050-ppsspp2/)
+./scripts/build-sd-image.sh
 # Output: dist/PortalOS-TG5050-PPSSPP-2.0-SD.img
 ```
 
@@ -61,7 +54,6 @@ PORTAL_PPSSPP_DIR=build/tg5050-ppsspp2 ./scripts/build-sd-image.sh
 
 ### Compressing for Distribution (`.img.xz`)
 ```bash
-xz -T0 -3 -c dist/PortalOS-TG5050-PPSSPP-1.19.3-SD.img > dist/PortalOS-v0.44-TG5050-PPSSPP-1.19.3.img.xz
 xz -T0 -3 -c dist/PortalOS-TG5050-PPSSPP-2.0-SD.img > dist/PortalOS-v0.44-TG5050-PPSSPP-2.0.img.xz
 ```
 

@@ -3,18 +3,19 @@ set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 SD_STAGE="${ROOT_DIR}/dist/PortalOS-SD"
-if [[ -n "${PORTAL_PPSSPP_DIR:-}" ]]; then
-  DEFAULT_IMG="${ROOT_DIR}/dist/PortalOS-TG5050-PPSSPP-2.0-SD.img"
-else
-  DEFAULT_IMG="${ROOT_DIR}/dist/PortalOS-TG5050-PPSSPP-1.19.3-SD.img"
-fi
-OUT_IMG="${PORTAL_OUT_IMG:-${DEFAULT_IMG}}"
+PORTAL_PPSSPP_DIR="${PORTAL_PPSSPP_DIR:-${ROOT_DIR}/build/tg5050-ppsspp2}"
+OUT_IMG="${PORTAL_OUT_IMG:-${ROOT_DIR}/dist/PortalOS-TG5050-PPSSPP-2.0-SD.img}"
 STOCK_BASE="${ROOT_DIR}/vendor/tsps-stock/trimui_smartpro_S_tg5050_sd_base_20251222.7z"
 TG_BIN="${ROOT_DIR}/build/tg5050/portal-xmb"
 
 if [[ ! -x "${TG_BIN}" ]]; then
   echo "[PortalOS] TG5050 binary not found — running build-tg5050.sh..."
   "${ROOT_DIR}/scripts/build-tg5050.sh"
+fi
+
+if [[ ! -x "${PORTAL_PPSSPP_DIR}/PPSSPPSDL" ]]; then
+  echo "[PortalOS] PPSSPP 2.0 binary not found — running build-ppsspp2-tg5050.sh..."
+  "${ROOT_DIR}/scripts/build-ppsspp2-tg5050.sh"
 fi
 
 if [[ ! -f "${STOCK_BASE}" ]]; then

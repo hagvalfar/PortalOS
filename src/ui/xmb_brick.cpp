@@ -779,6 +779,19 @@ XmbUpdateResult XmbApp::update_brick_home(const InputState& input) {
     }
     return res;
   }
+  if ((brick_tab_ == BrickTab::Recent || game_list) && input.is_pressed(Action::Options) && count > 0) {
+    const BrickItem item = brick_items(brick_tab_)[cursor];
+    if (item.kind == BrickItem::Kind::Game && item.index >= 0 &&
+        item.index < static_cast<int>(games_.size())) {
+      play_sfx(sfx_select_);
+      game_options_open_ = true;
+      game_options_is_port_ = (games_[item.index].format == "Port");
+      game_options_confirm_ = false;
+      game_options_target_idx_ = item.index;
+      game_options_cursor_ = 0;
+    }
+    return res;
+  }
   if (!input.is_pressed(Action::Confirm) || count <= 0) return res;
 
   if (system_grid) {
@@ -993,7 +1006,7 @@ void XmbApp::render_brick_home(Renderer& r) {
                     cx, list_y + cw * 1.05f + 46.0f, 16, th.dim);
       }
     }
-    hints = {{"A", tr(lang, "brick.play")}, {"B", tr(lang, "help.back")}};
+    hints = {{"A", tr(lang, "brick.play")}, {"B", tr(lang, "help.back")}, {"X", tr(lang, "help.options")}};
   } else if (brick_tab_ == BrickTab::System) {
     // Two columns of settings tiles.
     const int n = static_cast<int>(items.size());
@@ -1081,7 +1094,10 @@ void XmbApp::render_brick_home(Renderer& r) {
       char pos[32];
       std::snprintf(pos, sizeof(pos), "%d / %d", cur + 1, n);
       r.draw_text(pos, g_w - kMargin, iy + 10.0f, 18, th.dim, false, true);
-      if (it.kind == BrickItem::Kind::Game) hints[0].label = tr(lang, "brick.play");
+      if (it.kind == BrickItem::Kind::Game) {
+        hints[0].label = tr(lang, "brick.play");
+        hints.push_back({"X", tr(lang, "help.options")});
+      }
     }
   }
 
