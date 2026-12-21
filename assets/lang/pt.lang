@@ -355,3 +355,5 @@ savedata.confirm_title=Excluir dados salvos?
 savedata.confirm_desc=Exclui permanentemente esta pasta de /PSP/SAVEDATA.
 savedata.deleted=Save excluído: 
 music.sleep_off=Timer: Off
+games.search=Procurar jogos
+games.search_hint=Digite título, console ou ID

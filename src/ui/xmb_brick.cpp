@@ -1157,7 +1157,7 @@ void XmbApp::render_brick_home(Renderer& r) {
   }
 
   if (brick_tab_ == BrickTab::Games) {
-    hints.push_back({"Y", tr(lang, "music.search")});
+    hints.push_back({"Y", tr(lang, "games.search")});
   }
 
   if (brick_game_search_open_) {
@@ -1335,7 +1335,7 @@ void XmbApp::render_brick_game_search(Renderer& r) {
   const std::string status = std::to_string(hits) + " " + tr(lang, "music.results");
   brick::page_begin(r, th, cfg_.clock_12h, cfg_.show_battery_percent,
                     tr(lang, "brick.tab_games"), status, 1);
-  render_brick_osk(r, kContentY - 6.0f, tr(lang, "music.search_hint"), brick_game_search_query_,
+  render_brick_osk(r, kContentY - 6.0f, tr(lang, "games.search_hint"), brick_game_search_query_,
                    tr(lang, "brick.search_start"));
   brick::page_end(r, th, {{"A", tr(lang, "help.select")}, {"B", tr(lang, "help.back")}}, "");
 }

@@ -355,3 +355,5 @@ savedata.confirm_title=Eliminare il salvataggio?
 savedata.confirm_desc=Elimina definitivamente questa cartella da /PSP/SAVEDATA.
 savedata.deleted=Salvataggio eliminato: 
 music.sleep_off=Timer: Off
+games.search=Cerca giochi
+games.search_hint=Inserisci titolo, console o ID

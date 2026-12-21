@@ -355,3 +355,5 @@ savedata.confirm_title=Usunąć zapis?
 savedata.confirm_desc=Trwale usuwa ten folder z /PSP/SAVEDATA.
 savedata.deleted=Zapis usunięty: 
 music.sleep_off=Wyłącznik: Wył.
+games.search=Szukaj gier
+games.search_hint=Wpisz tytuł, konsolę lub ID

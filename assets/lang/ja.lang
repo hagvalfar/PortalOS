@@ -355,3 +355,5 @@ savedata.confirm_title=セーブデータを削除しますか？
 savedata.confirm_desc=/PSP/SAVEDATA からこのフォルダを完全に削除します。
 savedata.deleted=削除しました: 
 music.sleep_off=スリープ: オフ
+games.search=ゲーム検索
+games.search_hint=タイトル、機種、またはIDを入力

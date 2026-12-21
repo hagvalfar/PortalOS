@@ -689,6 +689,8 @@ constexpr Entry kStrings[] = {
      "Löscht diesen Spielstand-Ordner dauerhaft aus /PSP/SAVEDATA."},
     {"savedata.deleted", "Save deleted: ", "Spielstand gelöscht: "},
     {"music.sleep_off", "Sleep: Off", "Sleep: Aus"},
+    {"games.search", "Search games", "Spiele suchen"},
+    {"games.search_hint", "Type title, console or ID", "Titel, Konsole oder ID eingeben"},
 };
 
 constexpr int kLangCount = static_cast<int>(Language::Count);

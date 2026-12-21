@@ -411,3 +411,5 @@ savedata.confirm_title=Spielstand löschen?
 savedata.confirm_desc=Löscht diesen Spielstand-Ordner dauerhaft aus /PSP/SAVEDATA.
 savedata.deleted=Spielstand gelöscht: 
 music.sleep_off=Sleep: Aus
+games.search=Spiele suchen
+games.search_hint=Titel, Konsole oder ID eingeben

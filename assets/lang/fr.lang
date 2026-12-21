@@ -355,3 +355,5 @@ savedata.confirm_title=Supprimer la sauvegarde ?
 savedata.confirm_desc=Supprime définitivement ce dossier de /PSP/SAVEDATA.
 savedata.deleted=Sauvegarde supprimée : 
 music.sleep_off=Veille : Off
+games.search=Rechercher des jeux
+games.search_hint=Saisissez un titre, console ou ID

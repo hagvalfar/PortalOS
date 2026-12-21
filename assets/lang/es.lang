@@ -355,3 +355,5 @@ savedata.confirm_title=¿Eliminar partida guardada?
 savedata.confirm_desc=Elimina permanentemente esta carpeta de /PSP/SAVEDATA.
 savedata.deleted=Partida eliminada: 
 music.sleep_off=Temporizador: Off
+games.search=Buscar juegos
+games.search_hint=Escribe título, consola o ID

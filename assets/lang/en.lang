@@ -411,3 +411,5 @@ savedata.confirm_title=Delete Save Data?
 savedata.confirm_desc=Permanently deletes this save folder from /PSP/SAVEDATA.
 savedata.deleted=Save deleted: 
 music.sleep_off=Sleep: Off
+games.search=Search games
+games.search_hint=Type title, console or ID

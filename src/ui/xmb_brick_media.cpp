@@ -370,6 +370,9 @@ void XmbApp::render_brick_music_player(Renderer& r) {
   badge(std::string("EQ ") + kEqNames[music_eq_mode_ % 5], hi);
   badge(tr(lang, rep_key(music_repeat_mode_)), mid);
   badge(tr(lang, vis_key(music_vis_mode_)), line);
+  badge(music_sleep_remaining_sec_ > 0.0f ? (std::string("Sleep ") + mmss(music_sleep_remaining_sec_))
+                                           : std::string(tr(lang, "music.sleep_off")),
+        music_sleep_remaining_sec_ > 0.0f ? hi : th.dim);
 
   // Progress: a row of blocks like an LED bar.
   const double pos_s = mp3_player_.is_active() ? mp3_player_.position_sec() : 0.0;
@@ -498,7 +501,8 @@ void XmbApp::render_brick_music_player(Renderer& r) {
                   {{"A", tr(lang, "help.play_pause")},
                    {"B", tr(lang, "help.back")},
                    {"X", tr(lang, "brick.music_repeat")},
-                   {"Y", "EQ"}},
+                   {"Y", "EQ"},
+                   {"R2", "Sleep"}},
                   "");
 }
 
