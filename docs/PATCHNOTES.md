@@ -1,5 +1,9 @@
 # PortalOS Patch Notes
 
+## v0.53.4 (Recursive ROM Sub-Folder Scanner)
+
+- **Recursive ROM scanning in PortalRetro:** ROM folders now search up to **3 sub-folder levels deep** (e.g. `Roms/GBA/Pokemon/...`) across all retro systems. Asset/cover folders (`Imgs`, `images`, `media`, `boxart`, `covers`, and hidden folders) are skipped, `.m3u` playlists still list multi-disc games once, and covers are also looked up in `<rom-folder>/Imgs/`.
+
 ## v0.53.3 (Background Music Styles, Own Music, Reorganized System Tab & Pop Fixes)
 
 - **PortalRetro background music in four styles:** besides the 20 calm tracks (now called *16Bit Zen*) there are 80 new tracks of PortalOS's own: **Retro Games 16Bit** (30, Super Nintendo era: overworld, village, dungeon, battle, racing and emotional themes with brass, strings, harp and SNES-style echo), **GB/GBC Retro** (30, Game Boy sound with two square channels, wave bass and noise drums) and **PSX Retro** (20, waltzes, Celtic jigs, bouncy platformer tunes, ambient and gothic pieces, still with 16-bit voices). The new *Music style* row under *System → Interface & Music* picks a style, *All mixed*, or **your own music** from the new `BGM` folder on the SD card (OGG, MP3, WAV or FLAC; sub-folders allowed). All tracks are composed by `scripts/retro-bgm/synth.c`; no melodies are taken from games. Wiki: *PortalRetro Background Music*.
