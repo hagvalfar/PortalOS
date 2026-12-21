@@ -769,6 +769,7 @@ void XmbApp::poll_library_scan() {
 
   photos_ = std::move(scan.photos);
   music_ = std::move(scan.music);
+  music_playlists_ = scan_music_playlists(cfg_.data_root);
   rebuild_visible_music();
   videos_ = std::move(scan.videos);
   for (XmbCategory c : {XmbCategory::Photo, XmbCategory::Music, XmbCategory::Video}) {
@@ -1805,6 +1806,20 @@ XmbUpdateResult XmbApp::update_frame(float dt, const InputState& input) {
       advance_music_track(0);
     }
   }
+  // DAP Sleep-Timer countdown
+  if (music_sleep_remaining_sec_ > 0.0f) {
+    music_sleep_remaining_sec_ -= dt;
+    if (music_sleep_remaining_sec_ <= 0.0f) {
+      music_sleep_preset_ = 0;
+      music_sleep_remaining_sec_ = 0.0f;
+      stop_music();
+      set_dap_hold(false);
+      std::ofstream pf("/tmp/portal_power_cmd", std::ios::trunc);
+      if (pf.is_open()) pf << "suspend\n";
+      show_toast(cfg_.language == Language::German ? "Sleep-Timer abgelaufen"
+                                                   : "Sleep timer reached");
+    }
+  }
   update_bgm(dt);
   if (poll_update_task(dt)) {
     save_config(config_path_, cfg_);
@@ -2640,6 +2655,18 @@ XmbUpdateResult XmbApp::update_frame(float dt, const InputState& input) {
       show_toast(kRepNames[music_repeat_mode_]);
       play_sfx(sfx_scroll_);
     }
+    if (input.is_pressed(Action::R2)) {
+      static constexpr int kSleepMinutes[4] = {0, 15, 30, 60};
+      music_sleep_preset_ = (music_sleep_preset_ + 1) % 4;
+      const int mins = kSleepMinutes[music_sleep_preset_];
+      music_sleep_remaining_sec_ = static_cast<float>(mins * 60);
+      if (mins == 0) {
+        show_toast(tr(cfg_.language, "music.sleep_off"));
+      } else {
+        show_toast(std::string("Sleep: ") + std::to_string(mins) + " min");
+      }
+      play_sfx(sfx_scroll_);
+    }
     if (input.is_pressed(Action::Down)) {
       music_vis_mode_ = (music_vis_mode_ + 1) % 5;
       music_vis_peaks_.fill(0.0f);
@@ -2839,6 +2866,83 @@ XmbUpdateResult XmbApp::update_frame(float dt, const InputState& input) {
         const uint64_t freed = clear_directory_contents(cfg_.data_root + "/PortalOS/updates");
         show_toast(std::string(tr(cfg_.language, "stor.freed")) + format_bytes_human(freed));
         start_storage_scan();
+      }
+    }
+    if (input.is_pressed(Action::Square)) {
+      play_sfx(sfx_select_);
+      savedata_list_ = scan_psp_savedata(cfg_.data_root);
+      savedata_cursor_ = 0;
+      savedata_confirm_delete_ = false;
+      savedata_confirm_cursor_ = 1;
+      screen_ = AppScreen::SaveDataView;
+      return res;
+    }
+    return res;
+  }
+
+  if (screen_ == AppScreen::SaveDataView) {
+    if (savedata_confirm_delete_) {
+      if (input.is_pressed(Action::Left) || input.is_pressed(Action::Right) ||
+          input.is_pressed(Action::Up) || input.is_pressed(Action::Down)) {
+        savedata_confirm_cursor_ = 1 - savedata_confirm_cursor_;
+        play_sfx(sfx_scroll_);
+      }
+      if (input.is_pressed(Action::Cancel)) {
+        savedata_confirm_delete_ = false;
+        play_sfx(sfx_back_);
+        return res;
+      }
+      if (input.is_pressed(Action::Confirm)) {
+        if (savedata_confirm_cursor_ == 0 &&
+            savedata_cursor_ >= 0 &&
+            savedata_cursor_ < static_cast<int>(savedata_list_.size())) {
+          const auto target = savedata_list_[savedata_cursor_];
+          if (delete_psp_savedata(target, cfg_.data_root)) {
+            show_toast(std::string(tr(cfg_.language, "savedata.deleted")) + target.title);
+            savedata_list_ = scan_psp_savedata(cfg_.data_root);
+            if (savedata_cursor_ >= static_cast<int>(savedata_list_.size())) {
+              savedata_cursor_ = std::max(0, static_cast<int>(savedata_list_.size()) - 1);
+            }
+          }
+        }
+        savedata_confirm_delete_ = false;
+        play_sfx(sfx_select_);
+      }
+      return res;
+    }
+
+    if (input.is_pressed(Action::Cancel)) {
+      play_sfx(sfx_back_);
+      screen_ = home_screen();
+      return res;
+    }
+    const int n = static_cast<int>(savedata_list_.size());
+    if (n > 0) {
+      if (input.is_pressed(Action::Up)) {
+        savedata_cursor_ = (savedata_cursor_ - 1 + n) % n;
+        play_sfx(sfx_scroll_);
+      }
+      if (input.is_pressed(Action::Down)) {
+        savedata_cursor_ = (savedata_cursor_ + 1) % n;
+        play_sfx(sfx_scroll_);
+      }
+      if (input.is_pressed(Action::Confirm)) {
+        std::string backup_path;
+        const auto& entry = savedata_list_[savedata_cursor_];
+        if (backup_psp_savedata(entry, cfg_.data_root, &backup_path)) {
+          const auto pos = backup_path.find_last_of('/');
+          const std::string name = (pos != std::string::npos) ? backup_path.substr(pos + 1)
+                                                              : backup_path;
+          show_toast(std::string(tr(cfg_.language, "savedata.backup_ok")) + name);
+        } else {
+          show_toast(tr(cfg_.language, "savedata.backup_fail"));
+        }
+        play_sfx(sfx_select_);
+      }
+      if (input.is_pressed(Action::Options)) {
+        savedata_confirm_delete_ = true;
+        savedata_confirm_cursor_ = 1;  // Default to No
+        play_sfx(sfx_select_);
       }
     }
     return res;
@@ -3467,6 +3571,13 @@ std::vector<SettingRow> XmbApp::build_settings_rows(SettingsEntry page) {
         rows.push_back({t("set.bootlogo"), val, [this](int) { toggle_device_bootlogo(); }, {}});
       }
       rows.push_back({t("set.sysinfo"), "", {}, [this] { open_system_info(); }});
+      rows.push_back({t("set.savedata"), "", {}, [this] {
+                        savedata_list_ = scan_psp_savedata(cfg_.data_root);
+                        savedata_cursor_ = 0;
+                        savedata_confirm_delete_ = false;
+                        savedata_confirm_cursor_ = 1;
+                        screen_ = AppScreen::SaveDataView;
+                      }});
       rows.push_back({t("set.rescan"), "", {}, [this] {
                         reload_libraries();
                         show_toast(tr(cfg_.language, "toast.refreshed"));
@@ -5256,19 +5367,20 @@ void XmbApp::render_active_screen(Renderer& r) {
       r.draw_text(fmt_mmss(pos_s) + " / " + fmt_mmss(dur_s), bar_x, bar_y + 12.0f, 14,
                   {0.82f, 0.88f, 0.96f, 0.88f});
     }
+    std::string sleep_badge;
+    if (music_sleep_remaining_sec_ > 0.0f) {
+      sleep_badge = "  •  Sleep " + fmt_mmss(music_sleep_remaining_sec_);
+    }
     const std::string dap_badges = std::string(kEqShort[music_eq_mode_ % 5]) + "  •  " +
-                                   kRepShort[music_repeat_mode_ % 4] + "  •  SELECT: Hold";
+                                   kRepShort[music_repeat_mode_ % 4] + sleep_badge +
+                                   "  •  SELECT: Hold";
     r.draw_text(dap_badges, bar_x + bar_w, bar_y + 12.0f, 14,
                 {0.68f, 0.86f, 1.0f, 0.90f}, false, true);
 
-    // Clear in-card key legend for X (Repeat/Shuffle), Y (Software EQ), Visualizer & Hold
+    // Clear in-card key legend for X (Repeat/Shuffle), Y (Software EQ), R2 (Sleep), Visualizer & Hold
     const std::string key_legend = cfg_.ps_button_icons
-        ? (cfg_.language == Language::German
-               ? "△ Repeat/Shuffle   •   □ EQ   •   ↑/↓ Visualizer   •   SELECT Hold"
-               : "△ Repeat/Shuffle   •   □ EQ   •   ↑/↓ Visualizer   •   SELECT Hold")
-        : (cfg_.language == Language::German
-               ? "X Repeat/Shuffle   •   Y EQ   •   ↑/↓ Visualizer   •   SELECT Hold"
-               : "X Repeat/Shuffle   •   Y EQ   •   ↑/↓ Visualizer   •   SELECT Hold");
+        ? "△ Repeat/Shuffle   •   □ EQ   •   R2 Sleep   •   ↑/↓ Visualizer   •   SELECT Hold"
+        : "X Repeat/Shuffle   •   Y EQ   •   R2 Sleep   •   ↑/↓ Visualizer   •   SELECT Hold";
     r.draw_text(key_legend, Renderer::kWidth * 0.5f, bar_y + 38.0f, 14,
                 {0.72f, 0.78f, 0.88f, 0.85f}, true);
 
@@ -5564,7 +5676,62 @@ void XmbApp::render_active_screen(Renderer& r) {
                    storage_cursor_ == 2);
 
     draw_bottom_bar(r, tr(cfg_.language, "help.confirm"), tr(cfg_.language, "help.back"), "",
-                    tr(cfg_.language, "help.sub_right"));
+                    tr(cfg_.language, "set.savedata"));
+    return;
+  }
+
+  if (screen_ == AppScreen::SaveDataView) {
+    r.draw_rounded_rect(100.0f, 84.0f, 1080.0f, 558.0f, style::kRadius, style::kSurface);
+    r.draw_text(tr(cfg_.language, "savedata.title"), 140.0f, 110.0f, 24,
+                {1.0f, 1.0f, 1.0f, 1.0f});
+    const int total = static_cast<int>(savedata_list_.size());
+    r.draw_text(std::to_string(total), 1140.0f, 114.0f, 18,
+                {0.80f, 0.80f, 0.80f, 0.90f}, false, true);
+
+    if (total == 0) {
+      r.draw_text(tr(cfg_.language, "savedata.empty"), Renderer::kWidth * 0.5f, 340.0f, 20,
+                  {0.78f, 0.82f, 0.88f, 0.88f}, true);
+    } else {
+      constexpr int kMaxVis = 5;
+      const int win_start =
+          std::clamp(savedata_cursor_ - kMaxVis + 1, 0, std::max(0, total - kMaxVis));
+      const int win_end = std::min(total, win_start + kMaxVis);
+      for (int i = win_start; i < win_end; ++i) {
+        const auto& sv = savedata_list_[i];
+        const float ry = 166.0f + static_cast<float>(i - win_start) * 86.0f;
+        const bool sel = (i == savedata_cursor_);
+        r.draw_rounded_rect(136.0f, ry, 1008.0f, 76.0f, style::kRadius,
+                            sel ? style::kFocus : Color4{1.0f, 1.0f, 1.0f, 0.05f});
+        if (!sv.icon_path.empty()) {
+          GLuint itex = r.load_image_texture(sv.icon_path);
+          if (itex) {
+            r.draw_texture(itex, 150.0f, ry + 10.0f, 104.0f, 56.0f, 1.0f);
+          }
+        }
+        const float tx = sv.icon_path.empty() ? 160.0f : 274.0f;
+        r.draw_text(sv.title, tx, ry + 14.0f, 20, {1.0f, 1.0f, 1.0f, 0.98f});
+        std::string sub = sv.subtitle.empty() ? sv.dir_name : (sv.subtitle + "  •  " + sv.dir_name);
+        r.draw_text(sub, tx, ry + 42.0f, 15, {0.72f, 0.80f, 0.90f, 0.84f});
+        r.draw_text(format_bytes_human(sv.size_bytes), 1120.0f, ry + 26.0f, 18,
+                    {0.84f, 0.90f, 0.98f, 0.92f}, false, true);
+      }
+    }
+
+    if (savedata_confirm_delete_) {
+      r.draw_rect(0.0f, 0.0f, Renderer::kWidth, Renderer::kHeight, {0.0f, 0.0f, 0.0f, 0.62f});
+      r.draw_rounded_rect(340.0f, 240.0f, 600.0f, 220.0f, style::kRadius, style::kSurface);
+      r.draw_text(tr(cfg_.language, "savedata.confirm_title"), 640.0f, 274.0f, 24,
+                  {1.0f, 1.0f, 1.0f, 1.0f}, true);
+      r.draw_text(tr(cfg_.language, "savedata.confirm_desc"), 640.0f, 322.0f, 16,
+                  {0.82f, 0.86f, 0.92f, 0.90f}, true);
+      draw_ui_button(r, 500.0f, 396.0f, 180.0f, 44.0f, tr(cfg_.language, "common.yes"),
+                     savedata_confirm_cursor_ == 0);
+      draw_ui_button(r, 780.0f, 396.0f, 180.0f, 44.0f, tr(cfg_.language, "common.no"),
+                     savedata_confirm_cursor_ == 1);
+    }
+
+    draw_bottom_bar(r, tr(cfg_.language, "savedata.backup"), tr(cfg_.language, "help.back"),
+                    tr(cfg_.language, "common.delete"), "");
     return;
   }
 

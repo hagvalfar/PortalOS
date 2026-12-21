@@ -678,6 +678,17 @@ constexpr Entry kStrings[] = {
     {"music.confirm_delete_desc", "Permanently deletes this audio file from /Music.",
      "Löscht diese Audiodatei dauerhaft aus /Music."},
     {"toast.search_cleared", "Search cleared", "Suche zurückgesetzt"},
+    {"set.savedata", "PSP Saved Data", "PSP-Speicherdaten"},
+    {"savedata.title", "PSP SAVED DATA UTILITY", "PSP-SPEICHERDATEN"},
+    {"savedata.empty", "No PSP save data found in /PSP/SAVEDATA", "Keine PSP-Speicherdaten in /PSP/SAVEDATA gefunden"},
+    {"savedata.backup", "Backup", "Sichern"},
+    {"savedata.backup_ok", "Backup saved: ", "Backup gespeichert: "},
+    {"savedata.backup_fail", "Backup failed", "Backup fehlgeschlagen"},
+    {"savedata.confirm_title", "Delete Save Data?", "Spielstand löschen?"},
+    {"savedata.confirm_desc", "Permanently deletes this save folder from /PSP/SAVEDATA.",
+     "Löscht diesen Spielstand-Ordner dauerhaft aus /PSP/SAVEDATA."},
+    {"savedata.deleted", "Save deleted: ", "Spielstand gelöscht: "},
+    {"music.sleep_off", "Sleep: Off", "Sleep: Aus"},
 };
 
 constexpr int kLangCount = static_cast<int>(Language::Count);

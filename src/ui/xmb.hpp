@@ -51,6 +51,7 @@ enum class AppScreen {
   BluetoothSettingsView,
   UpdateSettingsView,
   StorageView,
+  SaveDataView,
   SystemInfoView,
   ExpandingSdView,
   InputTestView,
@@ -472,6 +473,13 @@ class XmbApp {
   int music_vis_mode_ = 0;
   int music_eq_mode_ = 0;      // 0=Flat, 1=Bass, 2=Vocal, 3=Warm, 4=Treble
   int music_repeat_mode_ = 1;  // 0=Off, 1=Repeat All, 2=Repeat One, 3=Shuffle
+  int music_sleep_preset_ = 0;  // 0=Off, 1=15m, 2=30m, 3=60m
+  float music_sleep_remaining_sec_ = 0.0f;
+  std::vector<MusicPlaylist> music_playlists_;
+  std::vector<PspSaveEntry> savedata_list_;
+  int savedata_cursor_ = 0;
+  bool savedata_confirm_delete_ = false;
+  int savedata_confirm_cursor_ = 1;
   bool music_dap_hold_ = false;
   std::string dap_saved_backlight_;
   std::array<float, 24> music_vis_peaks_{};
