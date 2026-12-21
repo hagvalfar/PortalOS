@@ -361,11 +361,11 @@ void XmbApp::render_brick_music_player(Renderer& r) {
 
   float bx = ix;
   auto badge = [&](const std::string& text, Color4 c) {
-    const float w = static_cast<float>(r.measure_text_width(text, 15)) + 24.0f;
+    const float w = static_cast<float>(r.measure_text_width(text, 14)) + 18.0f;
     brick::card(r, th, bx, cy + 162.0f, w, 30.0f, false);
     r.draw_rect(bx, cy + 162.0f, 4.0f, 30.0f, c);
-    r.draw_text(text, bx + w * 0.5f + 2.0f, cy + 168.0f, 15, th.sub, true);
-    bx += w + 10.0f;
+    r.draw_text(text, bx + w * 0.5f + 2.0f, cy + 169.0f, 14, th.sub, true);
+    bx += w + 8.0f;
   };
   badge(std::string("EQ ") + kEqNames[music_eq_mode_ % 5], hi);
   badge(tr(lang, rep_key(music_repeat_mode_)), mid);

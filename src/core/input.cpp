@@ -402,8 +402,14 @@ void InputManager::poll(bool swap_xo, InputState& state) {
     state.right_y = SDL_GameControllerGetAxis(controller_, SDL_CONTROLLER_AXIS_RIGHTY);
     state.l2_axis = SDL_GameControllerGetAxis(controller_, SDL_CONTROLLER_AXIS_TRIGGERLEFT);
     state.r2_axis = SDL_GameControllerGetAxis(controller_, SDL_CONTROLLER_AXIS_TRIGGERRIGHT);
-    state.held[static_cast<std::size_t>(Action::L2)] = (state.l2_axis > 8000);
-    state.held[static_cast<std::size_t>(Action::R2)] = (state.r2_axis > 8000);
+    const bool l2_held = (state.l2_axis > 8000);
+    const bool r2_held = (state.r2_axis > 8000);
+    state.held[static_cast<std::size_t>(Action::L2)] = l2_held;
+    state.held[static_cast<std::size_t>(Action::R2)] = r2_held;
+    if (l2_held && !prev_l2_held_) trigger_action(state, Action::L2);
+    if (r2_held && !prev_r2_held_) trigger_action(state, Action::R2);
+    prev_l2_held_ = l2_held;
+    prev_r2_held_ = r2_held;
 
     const int dir_x = (ax < -kStickDeadzone) ? -1 : ((ax > kStickDeadzone) ? 1 : 0);
     const int dir_y = (ay < -kStickDeadzone) ? -1 : ((ay > kStickDeadzone) ? 1 : 0);

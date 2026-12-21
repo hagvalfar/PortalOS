@@ -74,6 +74,8 @@ class InputManager {
   SDL_GameController* controller_ = nullptr;
   int prev_stick_dir_x_ = 0;
   int prev_stick_dir_y_ = 0;
+  bool prev_l2_held_ = false;
+  bool prev_r2_held_ = false;
   std::array<int, static_cast<std::size_t>(Action::Count)> custom_buttons_{};
   bool custom_initialized_ = false;
   std::vector<int> evdev_fds_;
