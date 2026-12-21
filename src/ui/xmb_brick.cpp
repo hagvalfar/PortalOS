@@ -18,6 +18,7 @@
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
+#include <cstring>
 #include <ctime>
 #include <filesystem>
 #include <fstream>
@@ -435,6 +436,26 @@ void XmbApp::rebuild_brick_systems() {
     open_id = brick_systems_[brick_system_].id;
   }
   brick_systems_.clear();
+  // Global search tile when a query is active in PortalRetro.
+  if (!brick_game_search_query_.empty()) {
+    auto lower_s = [](const std::string& s) {
+      std::string out = s;
+      std::transform(out.begin(), out.end(), out.begin(),
+                     [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
+      return out;
+    };
+    const std::string q = lower_s(brick_game_search_query_);
+    BrickSystem srch{"SEARCH", brick_game_search_query_, "?", {}};
+    for (int i = 0; i < static_cast<int>(games_.size()); ++i) {
+      const auto& g = games_[i];
+      if (lower_s(g.title).find(q) != std::string::npos ||
+          lower_s(g.disc_id).find(q) != std::string::npos ||
+          lower_s(brick_system_name(g)).find(q) != std::string::npos) {
+        srch.games.push_back(i);
+      }
+    }
+    brick_systems_.push_back(std::move(srch));
+  }
   // Favorites tile (all favorited games across retro consoles, PSP & Ports).
   BrickSystem fav{"FAV", tr(cfg_.language, "game.filter_fav"), "★", {}};
   for (int i = 0; i < static_cast<int>(games_.size()); ++i) {
@@ -702,6 +723,12 @@ XmbUpdateResult XmbApp::update_brick_home(const InputState& input) {
     return res;
   }
 
+  // Global game search overlay (Y in Games tab).
+  if (brick_game_search_open_) {
+    handle_brick_game_search_input(input);
+    return res;
+  }
+
   auto switch_tab = [&](int dir) {
     const int n = static_cast<int>(BrickTab::Count);
     brick_tab_ = static_cast<BrickTab>((static_cast<int>(brick_tab_) + dir + n) % n);
@@ -796,6 +823,27 @@ XmbUpdateResult XmbApp::update_brick_home(const InputState& input) {
       game_options_target_idx_ = item.index;
       game_options_cursor_ = 0;
     }
+    return res;
+  }
+  // Y in Recent: Quick Resume (start game with auto save state flag).
+  if (brick_tab_ == BrickTab::Recent && input.is_pressed(Action::Square) && count > 0) {
+    const BrickItem item = brick_items(brick_tab_)[cursor];
+    if (item.kind == BrickItem::Kind::Game && item.index >= 0 &&
+        item.index < static_cast<int>(games_.size())) {
+      save_brick_state();
+      quick_resume_requested_ = true;
+      trigger_gameboot(games_[item.index]);
+      state_timer_ = 1.55f;
+    }
+    return res;
+  }
+  // Y in Games tab: open global game search across all consoles.
+  if (brick_tab_ == BrickTab::Games && input.is_pressed(Action::Square)) {
+    play_sfx(sfx_select_);
+    osk_row_ = 1;
+    osk_col_ = 0;
+    osk_shift_ = false;
+    brick_game_search_open_ = true;
     return res;
   }
   if (!input.is_pressed(Action::Confirm) || count <= 0) return res;
@@ -1103,8 +1151,19 @@ void XmbApp::render_brick_home(Renderer& r) {
       if (it.kind == BrickItem::Kind::Game) {
         hints[0].label = tr(lang, "brick.play");
         hints.push_back({"X", tr(lang, "help.options")});
+        hints.push_back({"Y", "Quick Resume"});
       }
     }
+  }
+
+  if (brick_tab_ == BrickTab::Games) {
+    hints.push_back({"Y", tr(lang, "music.search")});
+  }
+
+  if (brick_game_search_open_) {
+    render_brick_game_search(r);
+    r.set_logical_size(Renderer::kWidth, Renderer::kHeight);
+    return;
   }
 
   if (brick_tab_ == BrickTab::Apps) {
@@ -1167,6 +1226,118 @@ void XmbApp::render_brick_settings_page(Renderer& r) {
   draw_footer(r, th, {{"A", tr(lang, action_row ? "help.open" : "help.select")}, {"B", tr(lang, "help.back")}},
               tr(lang, "brick.help_settings"));
   r.set_logical_size(Renderer::kWidth, Renderer::kHeight);
+}
+
+void XmbApp::handle_brick_game_search_input(const InputState& input) {
+  static const char* kRowsLower[4] = {
+      "1234567890-",
+      "qwertyuiop_",
+      "asdfghjkl.@",
+      "zxcvbnm",
+  };
+  static const char* kRowsUpper[4] = {
+      "!@#$%^&*()_+",
+      "QWERTYUIOP+",
+      "ASDFGHJKL:,",
+      "ZXCVBNM",
+  };
+
+  auto apply_and_close = [this]() {
+    brick_game_search_open_ = false;
+    rebuild_brick_systems();
+    if (!brick_game_search_query_.empty() && !brick_systems_.empty() &&
+        brick_systems_[0].id == "SEARCH") {
+      brick_system_ = 0;
+      brick_game_cursor_ = 0;
+      brick_smooth_ = 0.0f;
+    }
+  };
+
+  if (!input.text_input.empty()) {
+    brick_game_search_query_ += input.text_input;
+    rebuild_brick_systems();
+  }
+  if (input.backspace_pressed && !brick_game_search_query_.empty()) {
+    brick_game_search_query_.pop_back();
+    rebuild_brick_systems();
+  }
+  if (input.is_pressed(Action::Options)) {
+    brick_game_search_query_.clear();
+    rebuild_brick_systems();
+    play_sfx(sfx_back_);
+    return;
+  }
+  if (input.is_pressed(Action::Start)) {
+    apply_and_close();
+    play_sfx(sfx_select_);
+    return;
+  }
+  constexpr int kCols = 11;
+  if (input.is_pressed(Action::Up)) {
+    osk_row_ = (osk_row_ - 1 + 4) % 4;
+    play_sfx(sfx_scroll_);
+  }
+  if (input.is_pressed(Action::Down)) {
+    osk_row_ = (osk_row_ + 1) % 4;
+    play_sfx(sfx_scroll_);
+  }
+  if (input.is_pressed(Action::Left)) {
+    osk_col_ = (osk_col_ - 1 + kCols) % kCols;
+    play_sfx(sfx_scroll_);
+  }
+  if (input.is_pressed(Action::Right)) {
+    osk_col_ = (osk_col_ + 1) % kCols;
+    play_sfx(sfx_scroll_);
+  }
+  if (input.is_pressed(Action::Cancel)) {
+    brick_game_search_open_ = false;
+    play_sfx(sfx_back_);
+    return;
+  }
+  if (input.is_pressed(Action::Confirm)) {
+    if (osk_row_ == 3 && osk_col_ >= 7) {
+      if (osk_col_ == 7) {
+        osk_shift_ = !osk_shift_;
+        play_sfx(sfx_scroll_);
+      } else if (osk_col_ == 8) {
+        brick_game_search_query_.push_back(' ');
+        rebuild_brick_systems();
+        play_sfx(sfx_select_);
+      } else if (osk_col_ == 9) {
+        if (!brick_game_search_query_.empty()) {
+          brick_game_search_query_.pop_back();
+          rebuild_brick_systems();
+        }
+        play_sfx(sfx_back_);
+      } else if (osk_col_ == 10) {
+        apply_and_close();
+        play_sfx(sfx_select_);
+      }
+      return;
+    }
+    const char* row_str = osk_shift_ ? kRowsUpper[osk_row_] : kRowsLower[osk_row_];
+    const int len = static_cast<int>(std::strlen(row_str));
+    if (osk_col_ < len) {
+      brick_game_search_query_.push_back(row_str[osk_col_]);
+      rebuild_brick_systems();
+      play_sfx(sfx_select_);
+    }
+  }
+}
+
+void XmbApp::render_brick_game_search(Renderer& r) {
+  const BrickTheme& th = brick_theme(cfg_.brick_theme);
+  const Language lang = cfg_.language;
+  int hits = 0;
+  if (!brick_systems_.empty() && brick_systems_[0].id == "SEARCH") {
+    hits = static_cast<int>(brick_systems_[0].games.size());
+  }
+  const std::string status = std::to_string(hits) + " " + tr(lang, "music.results");
+  brick::page_begin(r, th, cfg_.clock_12h, cfg_.show_battery_percent,
+                    tr(lang, "brick.tab_games"), status, 1);
+  render_brick_osk(r, kContentY - 6.0f, tr(lang, "music.search_hint"), brick_game_search_query_,
+                   tr(lang, "brick.search_start"));
+  brick::page_end(r, th, {{"A", tr(lang, "help.select")}, {"B", tr(lang, "help.back")}}, "");
 }
 
 }  // namespace portal

@@ -167,7 +167,20 @@ export HOME="${SDCARD}"
 export SDL_GAMECONTROLLERCONFIG_FILE="${PPSSPP_DIR}/assets/gamecontrollerdb.txt"
 export LD_LIBRARY_PATH="./:${PPSSPP_DIR}:${SDCARD}:${SDCARD}/lib:/mnt/UDISK:/usr/trimui/lib:/lib:/usr/lib"
 
-echo "[PortalOS TG5040] Launching $(basename "${PPSSPP_BIN}") (${BACKEND}, ${RES}x): ${GAME_PATH}"
+QUICK_RESUME=0
+if [ -f /tmp/portal_quick_resume ]; then
+  QUICK_RESUME=1
+  rm -f /tmp/portal_quick_resume
+fi
+if [ -f "${PPSSPP_INI}" ]; then
+  if grep -q '^AutoLoadSaveState = ' "${PPSSPP_INI}"; then
+    sed -i "s/^AutoLoadSaveState = .*/AutoLoadSaveState = ${QUICK_RESUME}/" "${PPSSPP_INI}"
+  elif [ "${QUICK_RESUME}" = "1" ]; then
+    printf '\nAutoLoadSaveState = 1\n' >> "${PPSSPP_INI}"
+  fi
+fi
+
+echo "[PortalOS TG5040] Launching $(basename "${PPSSPP_BIN}") (${BACKEND}, ${RES}x, qr=${QUICK_RESUME}): ${GAME_PATH}"
 t_start="$(date +%s 2>/dev/null || echo 0)"
 "${PPSSPP_BIN}" --pause-menu-exit "${GAME_PATH}"
 rc=$?

@@ -1452,6 +1452,28 @@ void XmbApp::rebuild_visible_music() {
   };
   const std::string q = lower_str(music_search_query_);
   visible_music_indices_.clear();
+  if (music_playlist_index_ >= 0 &&
+      music_playlist_index_ < static_cast<int>(music_playlists_.size())) {
+    const auto& pl = music_playlists_[music_playlist_index_];
+    for (const auto& tpath : pl.tracks) {
+      for (int i = 0; i < static_cast<int>(music_.size()); ++i) {
+        if (music_[i].path != tpath) continue;
+        const auto& m = music_[i];
+        if (!q.empty()) {
+          const bool hit = lower_str(m.display_name).find(q) != std::string::npos ||
+                           lower_str(m.artist).find(q) != std::string::npos ||
+                           lower_str(m.album).find(q) != std::string::npos;
+          if (!hit) continue;
+        }
+        visible_music_indices_.push_back(i);
+        break;
+      }
+    }
+    const int new_count = item_count_for_category(XmbCategory::Music);
+    int& m_idx = item_index_[static_cast<int>(XmbCategory::Music)];
+    m_idx = std::clamp(m_idx, 0, std::max(0, new_count - 1));
+    return;
+  }
   for (int i = 0; i < static_cast<int>(music_.size()); ++i) {
     const auto& m = music_[i];
     if (!q.empty()) {
@@ -2288,6 +2310,14 @@ XmbUpdateResult XmbApp::update_frame(float dt, const InputState& input) {
       } else {
         std::error_code rm_ec;
         fs::remove("/tmp/portal_launch_retro", rm_ec);
+      }
+      if (quick_resume_requested_) {
+        std::ofstream qrout("/tmp/portal_quick_resume", std::ios::trunc);
+        if (qrout.is_open()) qrout << "1\n";
+        quick_resume_requested_ = false;
+      } else {
+        std::error_code qr_ec;
+        fs::remove("/tmp/portal_quick_resume", qr_ec);
       }
       std::ofstream out("/tmp/portal_launch_game", std::ios::trunc);
       out << pending_game_path_;

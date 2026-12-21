@@ -307,6 +307,8 @@ class XmbApp {
   void render_brick_photo_viewer(Renderer& r);
   void render_brick_music_search(Renderer& r);
   void render_brick_music_delete(Renderer& r);
+  void handle_brick_game_search_input(const InputState& input);
+  void render_brick_game_search(Renderer& r);
   void open_music_player_at(int music_index);
   int brick_photo_cols() const;
   // The menu of an app (X in the Apps tab / My Apps): input of the open menu.
@@ -475,7 +477,11 @@ class XmbApp {
   int music_repeat_mode_ = 1;  // 0=Off, 1=Repeat All, 2=Repeat One, 3=Shuffle
   int music_sleep_preset_ = 0;  // 0=Off, 1=15m, 2=30m, 3=60m
   float music_sleep_remaining_sec_ = 0.0f;
+  std::string brick_game_search_query_;
+  bool brick_game_search_open_ = false;
   std::vector<MusicPlaylist> music_playlists_;
+  int music_playlist_index_ = -1;  // -1 = All songs, >=0 = active .m3u playlist
+  bool quick_resume_requested_ = false;
   std::vector<PspSaveEntry> savedata_list_;
   int savedata_cursor_ = 0;
   bool savedata_confirm_delete_ = false;

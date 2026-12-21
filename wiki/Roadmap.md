@@ -108,10 +108,10 @@ Community feedback, bug reports, translations and pull requests are always welco
 ## Next up after `v0.53.3`
 
 ### PortalRetro
-- **Quick resume:** start straight back into the last game from *Recent* with RetroArch's auto save state.
-- **Per-game options** (`X` on a game): favourite, core, CPU profile, reload cover, delete.
-- **Collections and favourites tile**, plus a search over all consoles.
-- **More systems:** Neo Geo Pocket, WonderSwan, Atari Lynx, Virtual Boy, MSX, with covers.
+- ✅ **Quick resume:** start straight back into the last game from *Recent* (`Y`) with RetroArch's auto save state and PPSSPP `AutoLoadSaveState`.
+- ✅ **Per-game options** (`X` on a game): favourite, delete, and game details.
+- ✅ **Favorites tile (`★`) and global search (`Y` in Games)** across all retro consoles, PSP, and Ports.
+- ✅ **More systems:** Neo Geo Pocket (`NGP`), Neo Geo Pocket Color (`NGPC`), WonderSwan (`WS`), Atari Lynx (`LYNX`), Virtual Boy (`VB`), and MSX (`MSX`), with libretro thumbnail mappings.
 - **Screenshot hotkey** saved straight to *Pictures*.
 - **Theme packs for PortalRetro** in the Theme Store (own colours and fonts).
 
@@ -122,15 +122,16 @@ Community feedback, bug reports, translations and pull requests are always welco
 - **Performance:** more Pokémon Essentials scenes on the GPU, and checking where other XP games spend their time.
 
 ### Media
-- **DAP library extras:** `.m3u` playlists, sleep timer, resume from the last position.
+- ✅ **DAP library extras:** `.m3u` playlist scanner and `R2` playlist selector in PortalRetro Music tab, plus `R2` sleep timer (`Off / 15 / 30 / 60 min` with auto-suspend).
+- Resume from the last playback position.
 
 ---
 
 ## Upcoming milestones on the way to `v1.0`
 
 ### `v0.7` – `v0.9` — Polish and Beta
-- **PSP Saved Data Utility:** view, delete and back up saves.
-- **Quick resume for PSP** with a savestate.
+- ✅ **PSP Saved Data Utility:** view, delete (with confirmation) and back up `/PSP/SAVEDATA/` folders (*Settings → System → PSP Saved Data* or `Y` in *Storage*).
+- ✅ **Quick resume for PSP** (`AutoLoadSaveState` via `Y` from *Recent*).
 - **Font coverage check** for Chinese and Korean titles.
 - **Public beta across `TG5050`, `TG5040`, and `TG3040`** and a fix round for the `v1.0` criteria.
 

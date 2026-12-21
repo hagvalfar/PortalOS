@@ -166,6 +166,12 @@ APPEND_CFG="/tmp/portal_retro_append.cfg"
     echo 'input_toggle_fast_forward_axis = "+5"' # R2
     echo 'input_rewind_axis = "+4"'           # L2
   fi
+  if [ -f /tmp/portal_quick_resume ]; then
+    rm -f /tmp/portal_quick_resume
+    echo 'savestate_auto_load = "true"'
+    echo 'savestate_auto_save = "true"'
+    echo "[launch_retro] quick resume enabled" >>"${LOG}"
+  fi
 } >"${APPEND_CFG}"
 echo "[launch_retro] frame: ${FRAME:-none}" >>"${LOG}"
 

@@ -139,6 +139,21 @@ XmbUpdateResult XmbApp::update_brick_media_tab(const InputState& input) {
     show_toast(std::string(tr(cfg_.language, "music.sort_prefix")) + tr(cfg_.language, skey));
     return res;
   }
+  // R2 cycles active .m3u playlist (All songs -> Playlist 1 -> ... -> All).
+  if (input.is_pressed(Action::R2) && !music_playlists_.empty()) {
+    play_sfx(sfx_scroll_);
+    const int npl = static_cast<int>(music_playlists_.size());
+    music_playlist_index_++;
+    if (music_playlist_index_ >= npl) music_playlist_index_ = -1;
+    rebuild_visible_music();
+    cursor = 0;
+    if (music_playlist_index_ < 0) {
+      show_toast(cfg_.language == Language::German ? "Playlist: Alle Titel" : "Playlist: All songs");
+    } else {
+      show_toast(std::string("Playlist: ") + music_playlists_[music_playlist_index_].name);
+    }
+    return res;
+  }
   if (count == 0) return res;
   const BrickItem& it = items[cursor];
   if (input.is_pressed(Action::Options)) {
@@ -192,6 +207,12 @@ void XmbApp::render_brick_music_tab(Renderer& r, float slide) {
                                               : std::string(tr(lang, "music.search_active")) + music_search_query_;
       row.sub = std::to_string(visible_music_indices_.size()) + " " + tr(lang, "music.results") + "  •  " +
                 tr(lang, "music.sort_prefix") + tr(lang, skey);
+      if (music_playlist_index_ >= 0 &&
+          music_playlist_index_ < static_cast<int>(music_playlists_.size())) {
+        row.sub += "  •  " + music_playlists_[music_playlist_index_].name;
+      } else if (!music_playlists_.empty()) {
+        row.sub += "  •  R2 Playlist";
+      }
       row.icon = cfg_.assets_root + "/icons/cat_music.png";
       row.tag = music_search_query_.empty() ? "" : tr(lang, "brick.search_clear");
       row.tone = brick::Tone::Dim;
