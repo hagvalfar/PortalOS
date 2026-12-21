@@ -35,4 +35,14 @@ std::vector<MediaEntry> scan_media_dir(const std::string& data_root, MediaKind k
 // Safely deletes a media file strictly inside <data_root>/{Pictures,Music,Videos}/.
 bool delete_media_file(const MediaEntry& m, const std::string& data_root);
 
+struct MusicPlaylist {
+  std::string name;
+  std::string path;
+  std::vector<std::string> tracks;  // resolved absolute paths
+};
+
+// Scans <data_root>/Music/ for .m3u / .m3u8 playlists (relative entries resolved
+// against the playlist directory; missing files skipped).
+std::vector<MusicPlaylist> scan_music_playlists(const std::string& data_root);
+
 }  // namespace portal

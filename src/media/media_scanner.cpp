@@ -386,4 +386,42 @@ bool delete_media_file(const MediaEntry& m, const std::string& data_root) {
   return true;
 }
 
+std::vector<MusicPlaylist> scan_music_playlists(const std::string& data_root) {
+  namespace fs = std::filesystem;
+  std::vector<MusicPlaylist> lists;
+  if (data_root.empty()) return lists;
+  std::error_code ec;
+  const fs::path music_root = fs::path(data_root) / "Music";
+  if (!fs::is_directory(music_root, ec)) return lists;
+
+  for (fs::recursive_directory_iterator it(music_root, fs::directory_options::skip_permission_denied, ec), end;
+       it != end; it.increment(ec)) {
+    std::error_code tec;
+    if (!it->is_regular_file(tec)) continue;
+    const std::string ext = lower_ext(it->path());
+    if (ext != ".m3u" && ext != ".m3u8") continue;
+
+    MusicPlaylist pl;
+    pl.name = it->path().stem().string();
+    pl.path = it->path().string();
+
+    std::ifstream in(it->path(), std::ios::binary);
+    std::string line;
+    while (std::getline(in, line)) {
+      while (!line.empty() && (line.back() == '\r' || line.back() == ' ')) line.pop_back();
+      if (line.empty() || line[0] == '#') continue;
+      const fs::path ref(line);
+      const fs::path resolved = (ref.is_absolute() ? ref : it->path().parent_path() / ref).lexically_normal();
+      if (fs::is_regular_file(resolved, tec)) {
+        pl.tracks.push_back(resolved.string());
+      }
+    }
+    if (!pl.tracks.empty()) lists.push_back(std::move(pl));
+  }
+  std::sort(lists.begin(), lists.end(), [](const MusicPlaylist& a, const MusicPlaylist& b) {
+    return a.name < b.name;
+  });
+  return lists;
+}
+
 }  // namespace portal

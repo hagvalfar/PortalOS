@@ -435,6 +435,12 @@ void XmbApp::rebuild_brick_systems() {
     open_id = brick_systems_[brick_system_].id;
   }
   brick_systems_.clear();
+  // Favorites tile (all favorited games across retro consoles, PSP & Ports).
+  BrickSystem fav{"FAV", tr(cfg_.language, "game.filter_fav"), "★", {}};
+  for (int i = 0; i < static_cast<int>(games_.size()); ++i) {
+    if (is_game_favorite(games_[i])) fav.games.push_back(i);
+  }
+  if (!fav.games.empty()) brick_systems_.push_back(std::move(fav));
   // Console order of retro_system_specs(), then PSP.
   for (const auto& spec : retro_system_specs()) {
     BrickSystem sys;

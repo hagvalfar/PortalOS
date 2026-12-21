@@ -102,4 +102,24 @@ bool save_game_stats(const std::string& data_root, const GameStatsMap& stats);
 // Formats playtime seconds as "", "< 1m", "42m", or "3h 15m".
 std::string format_playtime(uint64_t seconds);
 
+struct PspSaveEntry {
+  std::string dir_name;
+  std::string path;        // <data_root>/PSP/SAVEDATA/<dir_name>
+  std::string title;       // From PARAM.SFO TITLE, fallback dir_name
+  std::string subtitle;    // From PARAM.SFO SAVEDATA_TITLE (if present)
+  std::string icon_path;   // <path>/ICON0.PNG if present
+  uint64_t size_bytes = 0;
+  int64_t mtime = 0;
+};
+
+// Scans <data_root>/PSP/SAVEDATA/ for PSP save folders (reads PARAM.SFO + ICON0.PNG).
+std::vector<PspSaveEntry> scan_psp_savedata(const std::string& data_root);
+
+// Copies a PSP save folder into <data_root>/PortalOS/save_backups/<dir>_<timestamp>/.
+bool backup_psp_savedata(const PspSaveEntry& save, const std::string& data_root,
+                         std::string* out_backup_path = nullptr);
+
+// Safely deletes a PSP save folder strictly inside <data_root>/PSP/SAVEDATA/.
+bool delete_psp_savedata(const PspSaveEntry& save, const std::string& data_root);
+
 }  // namespace portal

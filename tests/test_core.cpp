@@ -851,6 +851,50 @@ void test_retro_subfolders(const fs::path& tmp) {
   assert(fs::exists(outside_rom));
 }
 
+void test_savedata_and_playlists(const fs::path& tmp) {
+  const fs::path root = tmp / "v10_helpers";
+  const fs::path save_dir = root / "PSP" / "SAVEDATA" / "ULUS10566DATA00";
+  fs::create_directories(save_dir);
+  { std::ofstream f(save_dir / "DATA.BIN", std::ios::binary); f << "1234567890"; }
+  { std::ofstream f(save_dir / "ICON0.PNG", std::ios::binary); f << "png"; }
+
+  const auto saves = portal::scan_psp_savedata(root.string());
+  assert(saves.size() == 1);
+  assert(saves[0].dir_name == "ULUS10566DATA00");
+  assert(saves[0].size_bytes == 13);
+  assert(!saves[0].icon_path.empty());
+
+  std::string backup_path;
+  assert(portal::backup_psp_savedata(saves[0], root.string(), &backup_path));
+  assert(fs::is_regular_file(fs::path(backup_path) / "DATA.BIN"));
+
+  assert(portal::delete_psp_savedata(saves[0], root.string()));
+  assert(!fs::exists(save_dir));
+  assert(fs::is_regular_file(fs::path(backup_path) / "DATA.BIN"));
+
+  portal::PspSaveEntry bad_save;
+  bad_save.path = (root / "PSP").string();
+  bad_save.dir_name = "PSP";
+  assert(!portal::delete_psp_savedata(bad_save, root.string()));
+
+  // .m3u playlist scan (relative entries, skips comments & missing files)
+  const fs::path music_dir = root / "Music";
+  fs::create_directories(music_dir);
+  { std::ofstream f(music_dir / "a.mp3"); f << "a"; }
+  { std::ofstream f(music_dir / "b.flac"); f << "b"; }
+  {
+    std::ofstream f(music_dir / "Favorites.m3u");
+    f << "#EXTM3U\n"
+      << "a.mp3\n"
+      << "missing.mp3\n"
+      << "b.flac\n";
+  }
+  const auto playlists = portal::scan_music_playlists(root.string());
+  assert(playlists.size() == 1);
+  assert(playlists[0].name == "Favorites");
+  assert(playlists[0].tracks.size() == 2);
+}
+
 int main() {
   const fs::path tmp = fs::temp_directory_path() / "portalos_core_tests";
   std::error_code ec;
@@ -870,6 +914,7 @@ int main() {
   test_ports(tmp);
   test_v050_features(tmp);
   test_retro_subfolders(tmp);
+  test_savedata_and_playlists(tmp);
 
   fs::remove_all(tmp, ec);
   std::cout << "[PortalOS] All core tests passed!\n";

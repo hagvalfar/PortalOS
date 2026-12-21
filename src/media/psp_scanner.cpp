@@ -1306,4 +1306,101 @@ std::string format_playtime(uint64_t seconds) {
   return std::to_string(hrs) + "h " + std::to_string(rem) + "m";
 }
 
+namespace {
+
+bool is_strictly_inside_path(const std::filesystem::path& child,
+                             const std::filesystem::path& parent) {
+  if (parent.empty() || child == parent) return false;
+  auto c_it = child.begin();
+  for (auto r_it = parent.begin(); r_it != parent.end(); ++r_it, ++c_it) {
+    if (c_it == child.end() || *c_it != *r_it) return false;
+  }
+  return c_it != child.end();
+}
+
+}  // namespace
+
+std::vector<PspSaveEntry> scan_psp_savedata(const std::string& data_root) {
+  namespace fs = std::filesystem;
+  std::vector<PspSaveEntry> list;
+  if (data_root.empty()) return list;
+  std::error_code ec;
+  const fs::path save_root = fs::path(data_root) / "PSP" / "SAVEDATA";
+  if (!fs::is_directory(save_root, ec)) return list;
+
+  for (fs::directory_iterator it(save_root, fs::directory_options::skip_permission_denied, ec), end;
+       it != end; it.increment(ec)) {
+    std::error_code tec;
+    if (!it->is_directory(tec)) continue;
+    PspSaveEntry e;
+    e.dir_name = it->path().filename().string();
+    e.path = it->path().string();
+    e.title = e.dir_name;
+    e.mtime = mtime_of(*it);
+
+    const fs::path sfo = it->path() / "PARAM.SFO";
+    if (fs::is_regular_file(sfo, tec)) {
+      std::ifstream in(sfo, std::ios::binary);
+      std::vector<uint8_t> buf((std::istreambuf_iterator<char>(in)),
+                               std::istreambuf_iterator<char>());
+      const PspSfoInfo info = parse_param_sfo(buf);
+      if (info.valid && !info.title.empty()) e.title = info.title;
+    }
+
+    const fs::path icon = it->path() / "ICON0.PNG";
+    if (fs::is_regular_file(icon, tec)) e.icon_path = icon.string();
+
+    for (fs::recursive_directory_iterator f(it->path(), fs::directory_options::skip_permission_denied, tec), fend;
+         f != fend; f.increment(tec)) {
+      std::error_code fec;
+      if (f->is_regular_file(fec)) e.size_bytes += f->file_size(fec);
+    }
+    list.push_back(std::move(e));
+  }
+  std::sort(list.begin(), list.end(), [](const PspSaveEntry& a, const PspSaveEntry& b) {
+    if (a.mtime != b.mtime) return a.mtime > b.mtime;
+    return a.title < b.title;
+  });
+  return list;
+}
+
+bool backup_psp_savedata(const PspSaveEntry& save, const std::string& data_root,
+                         std::string* out_backup_path) {
+  namespace fs = std::filesystem;
+  if (save.path.empty() || save.dir_name.empty() || data_root.empty()) return false;
+  std::error_code ec;
+  const fs::path save_root = fs::weakly_canonical(fs::path(data_root) / "PSP" / "SAVEDATA", ec);
+  const fs::path src = fs::weakly_canonical(fs::path(save.path), ec);
+  if (ec || !is_strictly_inside_path(src, save_root) || !fs::is_directory(src, ec)) {
+    return false;
+  }
+
+  const std::time_t now = std::time(nullptr);
+  std::tm tm{};
+  localtime_r(&now, &tm);
+  char stamp[32];
+  std::strftime(stamp, sizeof(stamp), "%Y%m%d_%H%M%S", &tm);
+
+  const fs::path dest = fs::path(data_root) / "PortalOS" / "save_backups" /
+                        (sanitize_id(save.dir_name) + "_" + stamp);
+  fs::create_directories(dest.parent_path(), ec);
+  fs::copy(src, dest, fs::copy_options::recursive | fs::copy_options::overwrite_existing, ec);
+  if (ec) return false;
+  if (out_backup_path) *out_backup_path = dest.string();
+  return true;
+}
+
+bool delete_psp_savedata(const PspSaveEntry& save, const std::string& data_root) {
+  namespace fs = std::filesystem;
+  if (save.path.empty() || data_root.empty()) return false;
+  std::error_code ec;
+  const fs::path save_root = fs::weakly_canonical(fs::path(data_root) / "PSP" / "SAVEDATA", ec);
+  const fs::path target = fs::weakly_canonical(fs::path(save.path), ec);
+  if (ec || !is_strictly_inside_path(target, save_root) || target.parent_path() != save_root ||
+      !fs::is_directory(target, ec)) {
+    return false;
+  }
+  return fs::remove_all(target, ec) > 0 && !ec;
+}
+
 }  // namespace portal
