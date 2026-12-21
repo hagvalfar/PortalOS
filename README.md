@@ -18,7 +18,7 @@
   <a href="https://ko-fi.com/A3T32CK6UE"><img src="https://ko-fi.com/img/githubbutton_sm.svg" alt="Support me on Ko-fi"></a>
 </p>
 
-> **New in `v0.53.3`:** 100 background music tracks in four styles (*16Bit Zen*, *Retro Games 16Bit*, *GB/GBC Retro*, *PSX Retro*) plus your own music, a reorganized PortalRetro System tab, and no more speaker pops at boot or after standby.
+> **New in `v1.0.0`:** First stable release across the Trimui lineup (`TG5050` with PPSSPP 2.0, `TG5040`, `TG3040`) — featuring PSP Saved Data Utility, DAP Sleep Timer & `.m3u` playlists, PortalRetro global game search & `★` Favorites tile, Quick Resume for PSP & RetroArch, per-game options, and 6 new retro systems (`NGP`, `NGPC`, `WS`, `LYNX`, `VB`, `MSX`).
 
 ---
 
@@ -132,11 +132,11 @@ All shortcuts: **[Controls & Shortcuts](https://github.com/hagvalfar/PortalOS/wi
 
 Download the image for your device from [GitHub Releases](https://github.com/hagvalfar/PortalOS/releases):
 
-| Device | SD image (`v0.53.3`) |
+| Device | SD image (`v1.0.0`) |
 |---|---|
-| Trimui Brick (`TG3040`) | `PortalOS-v0.53.3-TG3040-Brick-SD.img.xz` |
-| Trimui Smart Pro (`TG5040`) | `PortalOS-v0.53.3-TG5040-PPSSPP-2.0.img.xz` |
-| Trimui Smart Pro S (`TG5050`) | `PortalOS-v0.53.3-TG5050-SD.img.xz` |
+| Trimui Brick (`TG3040`) | `PortalOS-v1.0.0-TG3040-Brick-SD.img.xz` |
+| Trimui Smart Pro (`TG5040`) | `PortalOS-v1.0.0-TG5040-PPSSPP-2.0.img.xz` |
+| Trimui Smart Pro S (`TG5050`) | `PortalOS-v1.0.0-TG5050-SD.img.xz` |
 
 Already on PortalOS? **Settings → System Update** installs `PortalOS-TG{3040,5040,5050}-OTA.tar.gz` without touching your ROMs, saves or settings.
 
@@ -161,6 +161,7 @@ See [Building from Source](https://github.com/hagvalfar/PortalOS/wiki/Building-f
 
 **`v1.0` goal: a reliable everyday system on all three Trimui handhelds, in both home screens.** Full plan: [Roadmap in the Wiki](https://github.com/hagvalfar/PortalOS/wiki/Roadmap).
 
+- **`v1.0.0`:** stable Trimui release (`TG5050` PPSSPP 2.0-only, `TG5040`, `TG3040`) — PSP Saved Data Utility, DAP Sleep Timer & `.m3u` playlists, PortalRetro global game search, `★` Favorites tile, per-game options, Quick Resume, and 6 new retro systems.
 - **`v0.53.3`:** background music in four styles and your own music, reorganized System tab, no speaker pops, Wi-Fi reconnect on the Smart Pro S.
 - **`v0.53.2`:** PortalRetro (frames for old consoles, RetroArch hotkeys, background music, multilingual covers), Brick boot speed, covers for 12 consoles, RPG Maker XP compatibility layer (experimental), RTP tab, OldBits Hub, 15 new bootscreens.
 - **Next:** quick resume and per-game options in PortalRetro, more retro systems, an mkxp-z compatibility list, MIDI music for RPG Maker, DAP playlists and sleep timer.

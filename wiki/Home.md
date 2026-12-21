@@ -15,13 +15,13 @@
 
 ---
 
-## Editions (`v0.53.3`)
+## Editions (`v1.0.0`)
 
-| Device | Home screen | Image (`v0.53.3`) | Highlights |
+| Device | Home screen | Image (`v1.0.0`) | Highlights |
 |---|---|---|---|
-| **Trimui Brick (`TG3040`)** | PortalRetro | `PortalOS-v0.53.3-TG3040-Brick-SD.img.xz` | 1024×768 (4:3), 13 retro systems with RetroArch, PortMaster preinstalled, Brick lights, boots in about 12 s; PPSSPP and JukaHub from the App Store |
-| **Trimui Smart Pro (`TG5040`)** | XMB (PortalRetro optional) | `PortalOS-v0.53.3-TG5040-PPSSPP-2.0.img.xz` | A133P / PowerVR GE8300, PPSSPP 2.0 PowerVR, GPU boost |
-| **Trimui Smart Pro S (`TG5050`)** | XMB (PortalRetro optional) | `PortalOS-v0.53.3-TG5050-SD.img.xz` | A523 / Mali-G57, active fan, Wi-Fi 6 |
+| **Trimui Brick (`TG3040`)** | PortalRetro | `PortalOS-v1.0.0-TG3040-Brick-SD.img.xz` | 1024×768 (4:3), 19 retro systems with RetroArch, PortMaster preinstalled, Brick lights, boots in about 12 s; PPSSPP and JukaHub from the App Store |
+| **Trimui Smart Pro (`TG5040`)** | XMB (PortalRetro optional) | `PortalOS-v1.0.0-TG5040-PPSSPP-2.0.img.xz` | A133P / PowerVR GE8300, PPSSPP 2.0 PowerVR, GPU boost |
+| **Trimui Smart Pro S (`TG5050`)** | XMB (PortalRetro optional) | `PortalOS-v1.0.0-TG5050-SD.img.xz` | A523 / Mali-G57, PPSSPP 2.0, active fan, Wi-Fi 6 |
 
 > **Important:** Match the image and OTA package to your device (`TG5050`, `TG5040` or `TG3040`). PortalOS refuses OTA packages for another device.
 
@@ -30,6 +30,12 @@ Download from **[GitHub Releases](https://github.com/hagvalfar/PortalOS/releases
 ---
 
 ## What's New
+
+**v1.0.0 (Stable Trimui Lineup Release):**
+- **PSP Saved Data Utility:** view, back up and delete `/PSP/SAVEDATA/` folders (*Settings → System → PSP Saved Data* or **`Y`** in *Storage*).
+- **DAP Sleep Timer (`R2`) & `.m3u` Playlists (`R2`):** `Off / 15 / 30 / 60 min` sleep timer with auto-suspend in both XMB and PortalRetro; analog `L2`/`R2` trigger edge detection fixed.
+- **PortalRetro upgrades:** global game search (**`Y`** in *Games*), `★` **Favorites** tile, per-game options (**`X`**), **Quick Resume** (**`Y`** in *Recent* for RetroArch & PPSSPP), and 6 new systems (`NGP`, `NGPC`, `WS`, `LYNX`, `VB`, `MSX`).
+- **TG5050:** ships with **PPSSPP 2.0 only** (1.19.3 dropped).
 
 **v0.53.3:**
 - **[Background music](PortalRetro-Background-Music) in four styles:** *16Bit Zen* (20 tracks), *Retro Games 16Bit* (30, SNES era), *GB/GBC Retro* (30, Game Boy sound) and *PSX Retro* (20), all of PortalOS's own; or all mixed, or your own music from the `BGM` folder on the SD card.

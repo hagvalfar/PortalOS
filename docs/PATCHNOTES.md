@@ -1,5 +1,14 @@
 # PortalOS Patch Notes
 
+## v1.0.0 (Stable Trimui Lineup Release — Smart Pro S, Smart Pro & Brick)
+
+- **PSP Saved Data Utility:** View, back up (`/PortalOS/save_backups/`) and delete `/PSP/SAVEDATA/` folders with `ICON0.PNG`, title, subtitle and size (*Settings → System → PSP Saved Data* or **`Y`** in *Storage*).
+- **DAP Sleep Timer & `.m3u` Playlists:** Press **`R2`** inside the Music Player (both XMB and PortalRetro) to cycle `Off / 15 / 30 / 60 min` sleep timer with automatic suspend; press **`R2`** in the PortalRetro Music tab to cycle `.m3u`/`.m3u8` playlists.
+- **Analog `L2`/`R2` Trigger Edge Detection:** Analog triggers now properly emit `pressed` events on hardware.
+- **PortalRetro Global Game Search, Favorites & More Systems:** Press **`Y`** in *Games* to search across all consoles, PSP and Ports (`SEARCH` tile); **`★` Favorites** tile at the front of the console grid; per-game options (**`X`**) and **Quick Resume** (**`Y`** in *Recent* for RetroArch & PPSSPP `AutoLoadSaveState`); 6 new retro systems (`NGP`, `NGPC`, `WS`, `LYNX`, `VB`, `MSX`) with libretro thumbnail mappings.
+- **TG5050 PPSSPP 2.0-only:** Smart Pro S SD images now ship with **PPSSPP 2.0** by default (1.19.3 dropped).
+- **Verified Hardware:** Speaker/headphone switching, Wi-Fi reconnect, standby/wake, MTP, SD auto-resize, clock sync, and safe device-checked OTA rollback across the Trimui lineup.
+
 ## v0.53.4 (Recursive ROM Sub-Folder Scanner)
 
 - **Recursive ROM scanning in PortalRetro:** ROM folders now search up to **3 sub-folder levels deep** (e.g. `Roms/GBA/Pokemon/...`) across all retro systems. Asset/cover folders (`Imgs`, `images`, `media`, `boxart`, `covers`, and hidden folders) are skipped, `.m3u` playlists still list multi-disc games once, and covers are also looked up in `<rom-folder>/Imgs/`.
