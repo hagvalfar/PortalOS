@@ -38,6 +38,7 @@ esac
 CORE_PATH=""
 for d in \
   "${CORE_ARG}" \
+  "/opt/muos/share/core/${CORE_BASE}" \
   "/mnt/mmc/MUOS/core/${CORE_BASE}" \
   "/mnt/sdcard/MUOS/core/${CORE_BASE}" \
   "/usr/lib/libretro/${CORE_BASE}" \
@@ -54,8 +55,13 @@ if [ -z "${CORE_PATH}" ]; then
 fi
 
 # Base RetroArch config on muOS
-RA_CFG="/mnt/mmc/MUOS/retroarch/retroarch.cfg"
-[ -f "${RA_CFG}" ] || RA_CFG=""
+if [ -f /opt/muos/share/info/config/retroarch.cfg ]; then
+  RA_CFG="/opt/muos/share/info/config/retroarch.cfg"
+elif [ -f /mnt/mmc/MUOS/retroarch/retroarch.cfg ]; then
+  RA_CFG="/mnt/mmc/MUOS/retroarch/retroarch.cfg"
+else
+  RA_CFG=""
+fi
 
 # Append config (system dir + Quick Resume)
 APPEND_CFG="/tmp/portal_rg40xxv_retro.cfg"
