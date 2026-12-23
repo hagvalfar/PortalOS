@@ -316,6 +316,33 @@
     },
     {
       "schema": 1,
+      "id": "hollycast",
+      "version": "1.4.6",
+      "type": "app",
+      "name": {
+        "en": "Hollycast (Dreamcast)",
+        "de": "Hollycast (Dreamcast)"
+      },
+      "description": {
+        "en": "Community-built Dreamcast / NAOMI / NAOMI 2 / Atomiswave emulator (v1.4.6, Flycast fork, native aarch64 GLES3) with cover-art browser, DCnet support, CPU/GPU boost & Game-tab integration for /Roms/DC/.",
+        "de": "Community-basierter Dreamcast-/NAOMI-/NAOMI-2-/Atomiswave-Emulator (v1.4.6, Flycast-Fork, nativ aarch64 GLES3) mit Cover-Art-Browser, DCnet-Unterstützung, CPU/GPU-Boost & Game-Tab-Anbindung für /Roms/DC/."
+      },
+      "author": "nexus382 / Hollycast Authors / PortalOS",
+      "category": "Emulation",
+      "homepage": "https://github.com/nexus382/Hollycast",
+      "license": "GPL-2.0-only",
+      "app": {
+        "launch": "launch.sh"
+      },
+      "download": {
+        "url": "https://github.com/hagvalfar/PortalOS-Apps/releases/download/hollycast-v1.4.6/hollycast-1.4.6.zip",
+        "sha256": "1afc23564e577f86234899576aff20f8e1e29539602890be661861f9c3498ce9",
+        "size": 34248475
+      },
+      "icon_url": "https://github.com/hagvalfar/PortalOS-Apps/releases/download/hollycast-v1.4.6/icon-hollycast.png"
+    },
+    {
+      "schema": 1,
       "id": "itchio",
       "version": "1.1.1.1",
       "type": "app",
