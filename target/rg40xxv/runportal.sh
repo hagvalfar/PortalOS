@@ -28,7 +28,7 @@ export PORTAL_PLATFORM="muos"
 export HOME="${PORTAL_DIR}/home"
 mkdir -p "${HOME}"
 export LD_LIBRARY_PATH="/usr/lib:/lib:/usr/local/lib:${PORTAL_DIR}/lib${LD_LIBRARY_PATH:+:${LD_LIBRARY_PATH}}"
-export SDL_VIDEODRIVER="${SDL_VIDEODRIVER:-kmsdrm}"
+export SDL_VIDEODRIVER="${SDL_VIDEODRIVER:-mali}"
 export SDL_AUDIODRIVER="${SDL_AUDIODRIVER:-alsa}"
 
 # Prefer PortalOS controller DB if shipped, otherwise muOS default
