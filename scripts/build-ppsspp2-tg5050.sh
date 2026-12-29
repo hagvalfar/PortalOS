@@ -111,6 +111,10 @@ EOF
     echo "=== 3. Building PPSSPP v2.0 (GLES + Vulkan VK_KHR_display) ==="
     git config --global --add safe.directory /workspace/vendor/ppsspp-src
     cd /workspace/vendor/ppsspp-src
+    # Fix PPSSPP v2.0 SDL3 regression: DetermineVulkanWindowSystem() omits VK_USE_PLATFORM_DISPLAY_KHR
+    if ! grep -q "WINDOWSYSTEM_DISPLAY" SDL/SDLUtil.cpp; then
+      sed -i "/if (errorMessage) {/i #if defined(VK_USE_PLATFORM_DISPLAY_KHR)\n\tdesc->winsys = WINDOWSYSTEM_DISPLAY;\n\tdesc->data1 = nullptr;\n\tdesc->data2 = nullptr;\n\treturn true;\n#endif" SDL/SDLUtil.cpp
+    fi
     if [ ! -f build-tg5050/build.ninja ] || ! grep -q "USE_VULKAN_DISPLAY_KHR:BOOL=ON" build-tg5050/CMakeCache.txt 2>/dev/null; then
       rm -rf build-tg5050
       cmake -S . -B build-tg5050 "${COMMON_CMAKE[@]}" \
