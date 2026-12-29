@@ -164,14 +164,24 @@ if [ -f "${PPSSPP_INI}" ]; then
   esac
 fi
 
-CONTROLS_INI="${SDCARD}/.config/ppsspp/PSP/SYSTEM/controls.ini"
-if [ -f "${CONTROLS_INI}" ]; then
-  if grep -q '^Pause = ' "${CONTROLS_INI}"; then
-    sed -i 's/^Pause = .*/Pause = 1-111,10-109,10-110,10-104,1-122,1-82/' "${CONTROLS_INI}"
-  else
-    printf '\nPause = 1-111,10-109,10-110,10-104,1-122,1-82\n' >> "${CONTROLS_INI}"
-  fi
+# Ensure Pause/Menu bindings are applied to BOTH config locations (PPSSPP 1.19 & 2.0
+# with MemStickDirectory = /mnt/SDCARD/ may read controls.ini from either path).
+PAUSE_BINDINGS="1-111,10-109,10-110,10-104,10-108,10-4,1-122,1-82"
+mkdir -p "${SDCARD}/PSP/SYSTEM" 2>/dev/null || true
+if [ -f "${SDCARD}/.config/ppsspp/PSP/SYSTEM/controls.ini" ] && [ ! -f "${SDCARD}/PSP/SYSTEM/controls.ini" ]; then
+  cp "${SDCARD}/.config/ppsspp/PSP/SYSTEM/controls.ini" "${SDCARD}/PSP/SYSTEM/controls.ini" 2>/dev/null || true
 fi
+for CONTROLS_INI in \
+  "${SDCARD}/.config/ppsspp/PSP/SYSTEM/controls.ini" \
+  "${SDCARD}/PSP/SYSTEM/controls.ini"; do
+  if [ -f "${CONTROLS_INI}" ]; then
+    if grep -q '^Pause = ' "${CONTROLS_INI}"; then
+      sed -i "s/^Pause = .*/Pause = ${PAUSE_BINDINGS}/" "${CONTROLS_INI}"
+    else
+      printf '\nPause = %s\n' "${PAUSE_BINDINGS}" >> "${CONTROLS_INI}"
+    fi
+  fi
+done
 
 cd "${PPSSPP_DIR}" || exit 1
 chmod +x "${PPSSPP_DIR}/PPSSPPSDL" 2>/dev/null || true
