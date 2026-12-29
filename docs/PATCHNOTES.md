@@ -1,5 +1,15 @@
 # PortalOS Patch Notes
 
+## v1.0.2 (Hotfix OTA — TG5050 Verified Fixes & PPSSPP 2.0 Vulkan)
+
+- **Hard-lock / Black Screen on PPSSPP Exit Fixed (#9):** Removed Allwinner A523 GPU/DRAM `devfreq` governor toggling (`performance` ↔ `simple_ondemand`) around PPSSPP exit, dropped blocking `sync` on exit, and detached fan/CPU restore jobs from stdio/log FDs. Verified cleanly returning to XMB on `TG5050`.
+- **Live Fan Control in VSH Menu & Settings (#11):** Added central `apply_fan_mode(FanMode)` in `hardware.cpp` invoked immediately when switching *Quiet / Auto / Performance* in the VSH Menu, Settings, or via FN button. Verified on `TG5050`.
+- **Vulkan Backend Fixed (#12):**
+  - `launch_ppsspp.sh` now writes `GraphicsBackend` & `InternalResolution` under **`[Graphics]`** (not `[General]`) in **both** `.config/ppsspp/PSP/SYSTEM/ppsspp.ini` and `/mnt/SDCARD/PSP/SYSTEM/ppsspp.ini`.
+  - Patched **PPSSPP v2.0** (`SDL/SDLUtil.cpp`) + enabled `-DUSE_VULKAN_DISPLAY_KHR=ON` so `DetermineVulkanWindowSystem()` returns `WINDOWSYSTEM_DISPLAY` for KMSDRM/Mali-G57 Vulkan. Verified running real Vulkan on `TG5050`!
+- **PPSSPP Pause / MENU Bindings:** Applied to both `.config/ppsspp/PSP/SYSTEM/controls.ini` and `/mnt/SDCARD/PSP/SYSTEM/controls.ini`.
+- **Separate Asset:** Also attached `PPSSPP-2.0-TG5050-Vulkan.tar.gz` for users upgrading an older `TG5050` SD card from PPSSPP 1.19.3 to patched PPSSPP 2.0 with working Vulkan.
+
 ## v1.0.1 (Hotfix OTA — TG5050 & TG5040 Fixes)
 
 - **PSP Save Location (#10):** `launch_ppsspp.sh` (`TG5050` & `TG5040`) now explicitly sets `MemStickDirectory = /mnt/SDCARD/` so PPSSPP saves directly to `/mnt/SDCARD/PSP/SAVEDATA/` (matching *PSP Saved Data Utility*). Existing saves in `.config/ppsspp/PSP/SAVEDATA/` are migrated non-destructively on launch.
