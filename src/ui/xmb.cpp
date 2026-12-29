@@ -3462,7 +3462,14 @@ std::vector<SettingRow> XmbApp::build_settings_rows(SettingsEntry page) {
 #endif
       rows.push_back({t("cfw.cpu"), to_string(cfg_.cpu_profile), cycle(cfg_.cpu_profile, 4), {}});
 #ifndef PORTAL_TARGET_A133P
-      rows.push_back({t("cfw.fan"), to_string(cfg_.fan_mode), cycle(cfg_.fan_mode, 3), {}});
+      rows.push_back({t("cfw.fan"), to_string(cfg_.fan_mode),
+                      [this](int dir) {
+                        const int v = (static_cast<int>(cfg_.fan_mode) + (dir < 0 ? -1 : 1) + 3) % 3;
+                        cfg_.fan_mode = static_cast<FanMode>(v);
+                        apply_fan_mode(cfg_.fan_mode);
+                        config_dirty_ = true;
+                      },
+                      {}});
 #endif
       rows.push_back({t("cfw.backend"), to_string(cfg_.ppsspp_backend), cycle(cfg_.ppsspp_backend, 2), {}});
       rows.push_back({t("cfw.res"), std::to_string(cfg_.ppsspp_resolution) + "x PSP (720p)",

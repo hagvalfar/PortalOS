@@ -44,6 +44,9 @@ std::string format_bytes_human(uint64_t bytes);
 // Removes all files/subdirectories inside dir_path (keeping dir_path itself) and returns freed bytes.
 uint64_t clear_directory_contents(const std::string& dir_path);
 
+// Applies fan PWM mode immediately on TG5050 hardware (no-op on fanless/PC targets).
+void apply_fan_mode(FanMode mode);
+
 // Applies RGB LED ring settings to /sys/class/led_anim/ on Trimui Smart Pro S (no-op on PC).
 void apply_rgb_leds(const PortalConfig& cfg, const ThemeSpec& active_theme);
 // Starts or stops the stock firmware's SSH server (runs in the background).

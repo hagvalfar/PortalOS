@@ -77,6 +77,7 @@ VshAction VshMenu::update(const InputState& input, PortalConfig& cfg, bool& conf
 #ifndef PORTAL_TARGET_A133P
     case kRowFan:
       cfg.fan_mode = static_cast<FanMode>(cycle_int(static_cast<int>(cfg.fan_mode), 0, 2, lr));
+      apply_fan_mode(cfg.fan_mode);
       config_dirty = true;
       break;
 #endif

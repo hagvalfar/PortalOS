@@ -116,6 +116,29 @@ bool apply_system_datetime(int year, int month, int day, int hour, int minute) {
 #endif
 }
 
+void apply_fan_mode(FanMode mode) {
+#ifdef PORTAL_TARGET_TG5050
+  const std::string pwm_val = (mode == FanMode::Performance) ? "255"
+                              : (mode == FanMode::Quiet)     ? "80"
+                                                             : "150";
+  for (int i = 0; i < 8; ++i) {
+    const std::string p = "/sys/class/hwmon/hwmon" + std::to_string(i) + "/pwm1";
+    if (path_exists(p)) write_sysfs(p.c_str(), pwm_val);
+  }
+  std::error_code ec;
+  if (std::filesystem::is_directory("/sys/devices/platform", ec)) {
+    for (const auto& entry : std::filesystem::directory_iterator("/sys/devices/platform", ec)) {
+      const std::string name = entry.path().filename().string();
+      if (name.find("fan") == std::string::npos) continue;
+      const std::string pwm = (entry.path() / "pwm1").string();
+      if (path_exists(pwm)) write_sysfs(pwm.c_str(), pwm_val);
+    }
+  }
+#else
+  (void)mode;
+#endif
+}
+
 std::string execute_fn_action(PortalConfig& cfg, const ThemeSpec& active_theme, bool& config_dirty) {
   switch (cfg.fn_action) {
     case FnAction::TogglePerformance:
@@ -130,15 +153,7 @@ std::string execute_fn_action(PortalConfig& cfg, const ThemeSpec& active_theme, 
       return std::string("RGB: ") + to_string(cfg.rgb_mode);
     case FnAction::ToggleFanMax:
       cfg.fan_mode = (cfg.fan_mode == FanMode::Performance) ? FanMode::Auto : FanMode::Performance;
-#ifdef PORTAL_TARGET_TG5050
-      {
-        const std::string pwm_val = (cfg.fan_mode == FanMode::Performance) ? "255" : "150";
-        for (int i = 0; i < 8; ++i) {
-          const std::string p = "/sys/class/hwmon/hwmon" + std::to_string(i) + "/pwm1";
-          if (path_exists(p)) write_sysfs(p.c_str(), pwm_val);
-        }
-      }
-#endif
+      apply_fan_mode(cfg.fan_mode);
       config_dirty = true;
       return std::string("Fan: ") + to_string(cfg.fan_mode);
     case FnAction::MuteAudio: {
