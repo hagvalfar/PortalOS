@@ -90,26 +90,38 @@ if [ -d "${SDCARD}/.config/ppsspp/PSP/SAVEDATA" ]; then
 fi
 
 set_ini_key() {
-  ini="$1"; key="$2"; val="$3"
+  ini="$1"; key="$2"; val="$3"; section="${4:-General}"
   if grep -q "^${key} = " "${ini}"; then
     sed -i "s|^${key} = .*|${key} = ${val}|" "${ini}"
-  elif grep -q "^\[General\]" "${ini}"; then
-    sed -i "/^\[General\]/a ${key} = ${val}" "${ini}"
+  elif grep -q "^\[${section}\]" "${ini}"; then
+    sed -i "/^\[${section}\]/a ${key} = ${val}" "${ini}"
   else
-    printf '\n%s = %s\n' "${key}" "${val}" >> "${ini}"
+    printf '\n[%s]\n%s = %s\n' "${section}" "${key}" "${val}" >> "${ini}"
   fi
 }
 
+# Remove stale failed backend blacklist in BOTH config locations
+rm -f "${SDCARD}/.config/ppsspp/PSP/SYSTEM/FailedGraphicsBackends.txt" \
+      "${SDCARD}/PSP/SYSTEM/FailedGraphicsBackends.txt" 2>/dev/null || true
+
+if [ "${BACKEND}" = "OpenGL ES" ] || [ "${BACKEND}" = "OpenGL" ]; then
+  BACKEND_VAL="2 (OPENGL_ES)"
+else
+  BACKEND_VAL="3 (VULKAN)"
+fi
+
+if [ -f "${SDCARD}/.config/ppsspp/PSP/SYSTEM/ppsspp.ini" ] && [ ! -f "${SDCARD}/PSP/SYSTEM/ppsspp.ini" ]; then
+  cp "${SDCARD}/.config/ppsspp/PSP/SYSTEM/ppsspp.ini" "${SDCARD}/PSP/SYSTEM/ppsspp.ini" 2>/dev/null || true
+fi
+
+for INI_FILE in "${SDCARD}/.config/ppsspp/PSP/SYSTEM/ppsspp.ini" "${SDCARD}/PSP/SYSTEM/ppsspp.ini"; do
+  [ -f "${INI_FILE}" ] || continue
+  set_ini_key "${INI_FILE}" "MemStickDirectory" "${SDCARD}/" "General"
+  set_ini_key "${INI_FILE}" "GraphicsBackend" "${BACKEND_VAL}" "Graphics"
+  set_ini_key "${INI_FILE}" "InternalResolution" "${RES}" "Graphics"
+done
+
 if [ -f "${PPSSPP_INI}" ]; then
-  # Remove stale failed backend blacklist so a newly selected backend is actually tried
-  rm -f "${SDCARD}/.config/ppsspp/PSP/SYSTEM/FailedGraphicsBackends.txt" 2>/dev/null || true
-  set_ini_key "${PPSSPP_INI}" "MemStickDirectory" "${SDCARD}/"
-  if [ "${BACKEND}" = "OpenGL ES" ] || [ "${BACKEND}" = "OpenGL" ]; then
-    set_ini_key "${PPSSPP_INI}" "GraphicsBackend" "2 (OPENGL_ES)"
-  else
-    set_ini_key "${PPSSPP_INI}" "GraphicsBackend" "3 (VULKAN)"
-  fi
-  set_ini_key "${PPSSPP_INI}" "InternalResolution" "${RES}"
   case "${PORTAL_LANG}" in
     German)     PPSSPP_LOCALE="de_DE"; PPSSPP_SYSLANG="4" ;;
     Spanish)    PPSSPP_LOCALE="es_ES"; PPSSPP_SYSLANG="3" ;;
