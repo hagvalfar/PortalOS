@@ -108,16 +108,18 @@ EOF
     cmake --build /tmp/sdl3_ttf-build -j$(nproc)
     cmake --install /tmp/sdl3_ttf-build
 
-    echo "=== 3. Building PPSSPP v2.0 ==="
+    echo "=== 3. Building PPSSPP v2.0 (GLES + Vulkan VK_KHR_display) ==="
     git config --global --add safe.directory /workspace/vendor/ppsspp-src
     cd /workspace/vendor/ppsspp-src
-    if [ ! -f build-tg5050/build.ninja ]; then
+    if [ ! -f build-tg5050/build.ninja ] || ! grep -q "USE_VULKAN_DISPLAY_KHR:BOOL=ON" build-tg5050/CMakeCache.txt 2>/dev/null; then
+      rm -rf build-tg5050
       cmake -S . -B build-tg5050 "${COMMON_CMAKE[@]}" \
         -DARM64=ON \
         -DUSING_GLES2=ON \
         -DUSING_EGL=OFF \
         -DUSING_X11_VULKAN=OFF \
         -DUSE_WAYLAND_WSI=OFF \
+        -DUSE_VULKAN_DISPLAY_KHR=ON \
         -DUSE_FFMPEG=ON \
         -DUSE_DISCORD=OFF \
         -DOPENXR=OFF \
