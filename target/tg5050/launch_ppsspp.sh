@@ -229,15 +229,19 @@ if [ "${rc}" -ne 0 ] && [ "${BACKEND}" != "OpenGL ES" ] && [ "${BACKEND}" != "Op
   fi
 fi
 
-# Clean up any lingering PPSSPP process so KMSDRM/screen returns cleanly to XMB
-killall -TERM PPSSPPSDL 2>/dev/null || true
-sleep 0.2
-killall -9 PPSSPPSDL 2>/dev/null || true
-sync
+# Only clean up if a PPSSPP process is actually still lingering
+if pgrep -x PPSSPPSDL >/dev/null 2>&1; then
+  echo "[PortalOS] Terminating lingering PPSSPPSDL..."
+  killall -TERM PPSSPPSDL 2>/dev/null || true
+  sleep 0.3
+  killall -9 PPSSPPSDL 2>/dev/null || true
+fi
 
 if [ "${rc}" -ne 0 ]; then
   echo "PPSSPP launch failed (exit ${rc})" > /tmp/portal_ppsspp_error
 fi
 
-# Restore balanced clocks and GPU devfreq in background so XMB appears immediately
-( apply_cpu_cluster ondemand 672000 1416000 840000 1800000; restore_devfreq ) &
+# Restore balanced clocks and GPU devfreq detached from log/stdio FDs
+( apply_cpu_cluster ondemand 672000 1416000 840000 1800000; restore_devfreq ) </dev/null >/dev/null 2>&1 &
+echo "[PortalOS] launch_ppsspp.sh finished (rc=${rc})"
+exit "${rc}"
