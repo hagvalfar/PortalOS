@@ -61,29 +61,14 @@ case "${CPU_PROFILE}" in
   *)           apply_cpu_cluster ondemand    672000 1416000 1200000 1992000 ;;
 esac
 
-# GPU / DRAM devfreq boost: prevents simple_ondemand from idling Mali-G57 at min clock.
+# Note: switching Allwinner A523 GPU/DRAM devfreq governors (performance <-> simple_ondemand)
+# around PPSSPP Vulkan teardown can hard-lock the TG5050 SoC on game exit (issue #9).
+# Keep stock devfreq governor untouched; CPU cluster scaling handles performance profiles safely.
 DEVFREQ_SAVED="/tmp/portal_devfreq_saved"
 rm -f "${DEVFREQ_SAVED}"
-if [ "${CPU_PROFILE}" != "Powersave" ]; then
-  for df in /sys/class/devfreq/*; do
-    [ -w "${df}/governor" ] || continue
-    case "${df}" in
-      *gpu*|*mali*|*pvr*|*rgx*|*dram*|*dmc*|*ddrfreq*)
-        old_gov="$(cat "${df}/governor" 2>/dev/null || true)"
-        [ -n "${old_gov}" ] && printf '%s|%s\n' "${df}/governor" "${old_gov}" >> "${DEVFREQ_SAVED}"
-        echo performance > "${df}/governor" 2>/dev/null || true
-        ;;
-    esac
-  done
-fi
 
 restore_devfreq() {
-  if [ -f "${DEVFREQ_SAVED}" ]; then
-    while IFS='|' read -r path gov; do
-      [ -w "${path}" ] && [ -n "${gov}" ] && echo "${gov}" > "${path}" 2>/dev/null || true
-    done < "${DEVFREQ_SAVED}"
-    rm -f "${DEVFREQ_SAVED}"
-  fi
+  rm -f "${DEVFREQ_SAVED}"
 }
 
 # Optional fan control sysfs hook (varies by TG5050 kernel driver)
@@ -241,7 +226,7 @@ if [ "${rc}" -ne 0 ]; then
   echo "PPSSPP launch failed (exit ${rc})" > /tmp/portal_ppsspp_error
 fi
 
-# Restore balanced clocks and GPU devfreq detached from log/stdio FDs
-( apply_cpu_cluster ondemand 672000 1416000 840000 1800000; restore_devfreq ) </dev/null >/dev/null 2>&1 &
+# Restore balanced CPU clocks detached from log/stdio FDs (never touch devfreq)
+( apply_cpu_cluster ondemand 672000 1416000 840000 1800000 ) </dev/null >/dev/null 2>&1 &
 echo "[PortalOS] launch_ppsspp.sh finished (rc=${rc})"
 exit "${rc}"
