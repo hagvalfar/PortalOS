@@ -52,6 +52,23 @@ setup_zram() {
 }
 
 setup_zram
+apply_fan_mode() {
+  FAN_MODE="Auto"
+  if [ -f "${PORTAL_DIR}/portal.conf" ]; then
+    val="$(grep -E '^fan_mode=' "${PORTAL_DIR}/portal.conf" | tail -n 1 | cut -d= -f2-)"
+    [ -n "${val}" ] && FAN_MODE="${val}"
+  fi
+  for fan_pwm in /sys/class/hwmon/hwmon*/pwm1 /sys/devices/platform/*fan*/pwm1; do
+    if [ -w "${fan_pwm}" ]; then
+      case "${FAN_MODE}" in
+        Quiet)       echo 80 > "${fan_pwm}" 2>/dev/null || true ;;
+        Performance) echo 255 > "${fan_pwm}" 2>/dev/null || true ;;
+        *)           echo 150 > "${fan_pwm}" 2>/dev/null || true ;;
+      esac
+    fi
+  done
+}
+apply_fan_mode
 rm -f "${LAUNCH_FLAG}" "${POWER_FLAG}"
 # The background music moved into one folder per style; the old
 # tracks from before (directly in retro_bgm/) are no longer played.
@@ -502,6 +519,7 @@ speaker_hold_until_first_frame() {
 
 EXTRA_ARGS=""
 while true; do
+  apply_fan_mode
   speaker_hold_until_first_frame
   "${BIN}" --data-root "${SDCARD}" --assets "${ASSETS}" --fullscreen ${EXTRA_ARGS}
   rc=$?

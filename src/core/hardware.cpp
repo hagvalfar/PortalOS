@@ -130,6 +130,15 @@ std::string execute_fn_action(PortalConfig& cfg, const ThemeSpec& active_theme, 
       return std::string("RGB: ") + to_string(cfg.rgb_mode);
     case FnAction::ToggleFanMax:
       cfg.fan_mode = (cfg.fan_mode == FanMode::Performance) ? FanMode::Auto : FanMode::Performance;
+#ifdef PORTAL_TARGET_TG5050
+      {
+        const std::string pwm_val = (cfg.fan_mode == FanMode::Performance) ? "255" : "150";
+        for (int i = 0; i < 8; ++i) {
+          const std::string p = "/sys/class/hwmon/hwmon" + std::to_string(i) + "/pwm1";
+          if (path_exists(p)) write_sysfs(p.c_str(), pwm_val);
+        }
+      }
+#endif
       config_dirty = true;
       return std::string("Fan: ") + to_string(cfg.fan_mode);
     case FnAction::MuteAudio: {

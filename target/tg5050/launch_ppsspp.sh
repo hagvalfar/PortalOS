@@ -97,13 +97,34 @@ for fan_pwm in /sys/class/hwmon/hwmon*/pwm1 /sys/devices/platform/*fan*/pwm1; do
   fi
 done
 
-if [ -f "${PPSSPP_INI}" ]; then
-  if [ "${BACKEND}" = "OpenGL ES" ]; then
-    sed -i 's/^GraphicsBackend = .*/GraphicsBackend = 2 (OPENGL_ES)/' "${PPSSPP_INI}"
+# Ensure PSP save data lives at /mnt/SDCARD/PSP/SAVEDATA (matches SaveDataView).
+mkdir -p "${SDCARD}/PSP/SAVEDATA" "${SDCARD}/.config/ppsspp/PSP/SYSTEM" 2>/dev/null || true
+if [ -d "${SDCARD}/.config/ppsspp/PSP/SAVEDATA" ]; then
+  # Non-destructive one-time migration of existing saves
+  cp -rn "${SDCARD}/.config/ppsspp/PSP/SAVEDATA/." "${SDCARD}/PSP/SAVEDATA/" 2>/dev/null || true
+fi
+
+set_ini_key() {
+  ini="$1"; key="$2"; val="$3"
+  if grep -q "^${key} = " "${ini}"; then
+    sed -i "s|^${key} = .*|${key} = ${val}|" "${ini}"
+  elif grep -q "^\[General\]" "${ini}"; then
+    sed -i "/^\[General\]/a ${key} = ${val}" "${ini}"
   else
-    sed -i 's/^GraphicsBackend = .*/GraphicsBackend = 3 (VULKAN)/' "${PPSSPP_INI}"
+    printf '\n%s = %s\n' "${key}" "${val}" >> "${ini}"
   fi
-  sed -i "s/^InternalResolution = .*/InternalResolution = ${RES}/" "${PPSSPP_INI}"
+}
+
+if [ -f "${PPSSPP_INI}" ]; then
+  # Remove stale failed backend blacklist so a newly selected backend is actually tried
+  rm -f "${SDCARD}/.config/ppsspp/PSP/SYSTEM/FailedGraphicsBackends.txt" 2>/dev/null || true
+  set_ini_key "${PPSSPP_INI}" "MemStickDirectory" "${SDCARD}/"
+  if [ "${BACKEND}" = "OpenGL ES" ] || [ "${BACKEND}" = "OpenGL" ]; then
+    set_ini_key "${PPSSPP_INI}" "GraphicsBackend" "2 (OPENGL_ES)"
+  else
+    set_ini_key "${PPSSPP_INI}" "GraphicsBackend" "3 (VULKAN)"
+  fi
+  set_ini_key "${PPSSPP_INI}" "InternalResolution" "${RES}"
   case "${PORTAL_LANG}" in
     German)     PPSSPP_LOCALE="de_DE"; PPSSPP_SYSLANG="4" ;;
     Spanish)    PPSSPP_LOCALE="es_ES"; PPSSPP_SYSLANG="3" ;;
@@ -194,15 +215,25 @@ t_end="$(date +%s 2>/dev/null || echo 0)"
 echo "[PortalOS] PPSSPPSDL exited with code ${rc}"
 
 # Fallback to OpenGL ES if Vulkan failed immediately on start
-if [ "${rc}" -ne 0 ] && [ "${BACKEND}" != "OpenGL ES" ] && [ $((t_end - t_start)) -le 3 ]; then
-  echo "[PortalOS] Vulkan start failed, retrying with OpenGL ES..."
+if [ "${rc}" -ne 0 ] && [ "${BACKEND}" != "OpenGL ES" ] && [ "${BACKEND}" != "OpenGL" ] && [ $((t_end - t_start)) -le 3 ]; then
+  echo "[PortalOS] Vulkan start failed (rc=${rc}), retrying with OpenGL ES for this launch only..."
   if [ -f "${PPSSPP_INI}" ]; then
-    sed -i 's/^GraphicsBackend = .*/GraphicsBackend = 2 (OPENGL_ES)/' "${PPSSPP_INI}"
+    set_ini_key "${PPSSPP_INI}" "GraphicsBackend" "2 (OPENGL_ES)"
   fi
   ./PPSSPPSDL --pause-menu-exit "${GAME_PATH}"
   rc=$?
   echo "[PortalOS] PPSSPPSDL (OpenGL ES) exited with code ${rc}"
+  # Restore user's configured backend in ppsspp.ini so Settings/VSH stays accurate
+  if [ -f "${PPSSPP_INI}" ]; then
+    set_ini_key "${PPSSPP_INI}" "GraphicsBackend" "3 (VULKAN)"
+  fi
 fi
+
+# Clean up any lingering PPSSPP process so KMSDRM/screen returns cleanly to XMB
+killall -TERM PPSSPPSDL 2>/dev/null || true
+sleep 0.2
+killall -9 PPSSPPSDL 2>/dev/null || true
+sync
 
 if [ "${rc}" -ne 0 ]; then
   echo "PPSSPP launch failed (exit ${rc})" > /tmp/portal_ppsspp_error

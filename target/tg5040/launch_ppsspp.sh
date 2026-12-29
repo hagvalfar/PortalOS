@@ -180,6 +180,19 @@ if [ -f "${PPSSPP_INI}" ]; then
   fi
 fi
 
+# Ensure PSP save data lives at /mnt/SDCARD/PSP/SAVEDATA (matches SaveDataView).
+mkdir -p "${SDCARD}/PSP/SAVEDATA" "${SDCARD}/.config/ppsspp/PSP/SYSTEM" 2>/dev/null || true
+if [ -d "${SDCARD}/.config/ppsspp/PSP/SAVEDATA" ]; then
+  cp -rn "${SDCARD}/.config/ppsspp/PSP/SAVEDATA/." "${SDCARD}/PSP/SAVEDATA/" 2>/dev/null || true
+fi
+if [ -f "${PPSSPP_INI}" ]; then
+  if grep -q '^MemStickDirectory = ' "${PPSSPP_INI}"; then
+    sed -i "s|^MemStickDirectory = .*|MemStickDirectory = ${SDCARD}/|" "${PPSSPP_INI}"
+  else
+    printf '\nMemStickDirectory = %s/\n' "${SDCARD}" >> "${PPSSPP_INI}"
+  fi
+fi
+
 echo "[PortalOS TG5040] Launching $(basename "${PPSSPP_BIN}") (${BACKEND}, ${RES}x, qr=${QUICK_RESUME}): ${GAME_PATH}"
 t_start="$(date +%s 2>/dev/null || echo 0)"
 "${PPSSPP_BIN}" --pause-menu-exit "${GAME_PATH}"
