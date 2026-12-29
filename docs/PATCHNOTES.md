@@ -1,5 +1,13 @@
 # PortalOS Patch Notes
 
+## v1.0.1 (Hotfix OTA — TG5050 & TG5040 Fixes)
+
+- **PSP Save Location (#10):** `launch_ppsspp.sh` (`TG5050` & `TG5040`) now explicitly sets `MemStickDirectory = /mnt/SDCARD/` so PPSSPP saves directly to `/mnt/SDCARD/PSP/SAVEDATA/` (matching *PSP Saved Data Utility*). Existing saves in `.config/ppsspp/PSP/SAVEDATA/` are migrated non-destructively on launch.
+- **Vulkan Backend Selection (#12):** Clears stale `FailedGraphicsBackends.txt`, creates/updates `GraphicsBackend` cleanly under `[General]`, and no longer permanently overwrites `ppsspp.ini` back to OpenGL ES after a single-launch fallback.
+- **XMB / Menu Fan Control (#11):** `target/tg5050/runportal.sh` now applies `fan_mode` at boot and on every return to XMB; toggling via the FN button writes `pwm1` immediately.
+- **PPSSPP Exit Cleanup (#9):** Terminates lingering `PPSSPPSDL` processes cleanly after exit (`TERM` + `KILL` + `sync`) so the display returns cleanly to XMB.
+- **Release Naming (#8):** Standardized TG5050 release image name to `PortalOS-<tag>-TG5050-SD.img.xz`.
+
 ## v1.0.0 (Stable Trimui Lineup Release — Smart Pro S, Smart Pro & Brick)
 
 - **PSP Saved Data Utility:** View, back up (`/PortalOS/save_backups/`) and delete `/PSP/SAVEDATA/` folders with `ICON0.PNG`, title, subtitle and size (*Settings → System → PSP Saved Data* or **`Y`** in *Storage*).
